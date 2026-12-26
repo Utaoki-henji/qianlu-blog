@@ -9,7 +9,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "start": "node ./server/entry.mjs",
+    "start": "HOST=${HOST:-127.0.0.1} PORT=${PORT:-4329} NODE_ENV=${NODE_ENV:-production} ADMIN_API_BASE=${ADMIN_API_BASE:-https://api.qianqianlulu.cn} PUBLIC_ADMIN_API_BASE=${PUBLIC_ADMIN_API_BASE:-https://api.qianqianlulu.cn} SITE_DATA_CACHE_TTL_SECONDS=${SITE_DATA_CACHE_TTL_SECONDS:-60} node ./server/entry.mjs",
     "astro": "astro",
     "check": "astro check",
     "test:unit": "node --test scripts/*.test.mjs",
