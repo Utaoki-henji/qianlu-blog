@@ -273,6 +273,71 @@ try {
     'Hero 视差应通过 CSS 变量平移各层'
   )
 
+  // 全站内容区装饰背景层：固定底层、不拦截交互，日/夜两套 + 轻量动画 + reduced-motion
+  assert.ok(
+    homeHtml.includes('class="site-bg" aria-hidden="true"'),
+    '全站应包含 aria-hidden 的固定装饰背景层'
+  )
+  assert.ok(homeHtml.includes('site-bg-grid'), '背景应包含科技网格 / 点阵层')
+  assert.ok(
+    homeHtml.includes('site-bg-orb-a') && homeHtml.includes('site-bg-orb-b') && homeHtml.includes('site-bg-orb-c'),
+    '背景应包含漂移光球 / 云团层'
+  )
+  assert.ok(homeHtml.includes('site-bg-aurora'), '背景应包含极光 / 光束带')
+  assert.ok(
+    homeHtml.includes('site-bg-rings-a') && homeHtml.includes('site-bg-rings-b'),
+    '背景应包含同心圆 / 星轨线条层'
+  )
+  assert.ok(
+    (homeHtml.match(/class="site-bg-star"/g) || []).length >= 10,
+    '背景应包含稀疏星屑 / 光点'
+  )
+  const siteBgRule = heroCss.match(/\.site-bg\s*\{[\s\S]*?\}/)
+  const darkSiteBgRule = heroCss.match(/\.dark \.site-bg\s*\{[\s\S]*?\}/)
+  assert.ok(
+    siteBgRule && darkSiteBgRule && siteBgRule[0] !== darkSiteBgRule[0],
+    '日间默认与 .dark 背景规则应存在且不同'
+  )
+  assert.ok(
+    siteBgRule[0].includes('position: fixed') &&
+      siteBgRule[0].includes('pointer-events: none') &&
+      siteBgRule[0].includes('z-index: 0'),
+    '背景层应固定底层且不拦截交互'
+  )
+  assert.ok(
+    siteBgRule[0].includes('#fdf3fb') && darkSiteBgRule[0].includes('#120e22'),
+    '日 / 夜背景应使用明显不同的渐变底色'
+  )
+  assert.ok(
+    heroCss.includes('.dark .site-bg-grid') &&
+      heroCss.includes('.dark .site-bg-orb-a') &&
+      heroCss.includes('.dark .site-bg-aurora') &&
+      heroCss.includes('.dark .site-bg-star'),
+    '背景网格、光球、极光与星屑应有夜间配色覆盖'
+  )
+  assert.ok(
+    homeHtml.includes('relative z-10 flex-1') && homeHtml.includes('relative z-10 mt-auto'),
+    '主内容区与页脚应在装饰背景层之上'
+  )
+  for (const key of [
+    'site-bg-grid-drift',
+    'site-bg-float-a',
+    'site-bg-float-b',
+    'site-bg-float-c',
+    'site-bg-aurora-drift',
+    'site-bg-spin',
+    'site-bg-spin-rev',
+    'site-bg-twinkle'
+  ]) {
+    assert.ok(heroCss.includes(key), `全站背景应包含动效 ${key}`)
+  }
+  const siteBgReduced = [...heroCss.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/g)]
+    .map((match) => match[0])
+    .join('\n')
+  for (const cls of ['.site-bg-grid', '.site-bg-orb', '.site-bg-aurora', '.site-bg-rings', '.site-bg-star']) {
+    assert.ok(siteBgReduced.includes(cls), `prefers-reduced-motion 应停止背景动画 ${cls}`)
+  }
+
   // 侧栏 Butterfly 风格资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
   for (const { label, html, tagline, labels } of [
     {
@@ -355,6 +420,13 @@ try {
     postsPage.text.includes('class="card timeline-card group"'),
     '文章列表时间线卡应使用 .card 封装效果'
   )
+  for (const [label, html] of [
+    ['首页', homeHtml],
+    ['/posts/', postsPage.text],
+    ['/tools/', toolsLayout.text]
+  ]) {
+    assert.ok(html.includes('class="site-bg"'), `${label} 应包含全站装饰背景层`)
+  }
 
   // 卡片交互脚本：单一全局指针监听 + rAF，跨卡片连续换算局部光斑，不再逐卡绑定
   assert.equal(
@@ -436,6 +508,7 @@ try {
     aboutHtmlDecoded.includes('data-overlay-theme="dark"') && !aboutHtmlDecoded.includes('data-overlay-theme="light"'),
     '关于页 Header 应保持深色横幅叠加主题，不受首页日间主题影响'
   )
+  assert.ok(aboutHtmlDecoded.includes('class="site-bg"'), '关于页应包含全站装饰背景层')
   assert.ok(
     aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
     '中文关于页应渲染两位开发者卡片'

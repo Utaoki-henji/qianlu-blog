@@ -282,6 +282,14 @@ draft: false          # 可选，true 不参与路由/列表
 
 配色取自旧站 favicon 的暖纸底色与赭红点缀（`src/styles/global.css` 的 `:root` 与 `.dark` 令牌）。主题键沿用 `qianlu.theme`，首帧前内联脚本应用暗色类避免闪白。
 
+## 全站背景
+
+`BaseLayout.astro` 在 `<body>` 顶部输出固定装饰背景层 `.site-bg`（`aria-hidden="true"`、`pointer-events: none`、`position: fixed; inset: 0; z-index: 0`），主内容区 `relative z-10`、页脚 `relative z-10`、Header `fixed z-40` 都覆盖其上，不影响布局、点击与卡片 transform；Hero 与文章 / 关于页通栏 banner 自带不透明背景覆盖在最上方，页脚保持原有底色。
+
+- 日间（默认）：柔和粉 / 薰衣草紫 / 天蓝 / 蜜桃 / 奶油渐变网格底色 + 3 个漂移呼吸光球（`site-bg-orb-a/b/c`）+ 斜向极光光束（`site-bg-aurora`）+ 低透明科技网格 / 点阵（`site-bg-grid`，带垂直渐隐）+ 两组缓慢旋转的同心圆 / 星轨（`site-bg-rings-a/b`）+ 18 个微闪星屑（`site-bg-star`）。
+- 夜间（`.dark`）：深紫靛蓝渐变底 + 紫 / 蓝 / 品红星云光球、粉紫极光、偏紫网格与星光，与日间明显不同，切换主题纯 CSS 即时生效。
+- 动画以 `transform` / `opacity` 为主（网格漂移 46s、光球 26–38s、极光 24s、星轨 170s/210s、星屑微闪 3–7s），不使用大面积 `blur` 滤镜；`prefers-reduced-motion: reduce` 下停止全部背景动画，仅保留静态渐变与光点。
+
 ## 卡片交互
 
 - 全站卡片统一使用 `src/styles/global.css` 的 `.card` 封装：3D 翘动变量（`--rx/--ry/--lift/--zoom`）、跟随鼠标的光斑（`--mx/--my`）与 `::after` 光效；文章卡（PostCard）、工具卡（ToolCard）、侧栏各卡片、文章列表时间线卡（`.timeline-card`）以及关于页人物卡（`.about-person-card`）/链接按钮（`.about-link-btn`）/社交卡（`.about-social-link`）/项目卡（`.about-project-card`）都带 `card` 类，自定义强调色、边框、渐变与 `::before` 装饰保留，不再各自写 `hover transform`。

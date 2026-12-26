@@ -1573,10 +1573,261 @@
   object-fit: cover;
 }
 
+/* 全站内容区装饰背景：日间明媚粉紫蓝奶油渐变 + 夜间深紫星云，固定底层不拦截交互 */
+.site-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 46% at 8% 10%, rgb(255 222 243 / 0.92), transparent 62%),
+    radial-gradient(52% 44% at 92% 8%, rgb(206 231 255 / 0.88), transparent 64%),
+    radial-gradient(56% 46% at 86% 84%, rgb(255 224 198 / 0.78), transparent 66%),
+    radial-gradient(50% 42% at 12% 86%, rgb(226 214 255 / 0.8), transparent 64%),
+    linear-gradient(180deg, #fdf3fb 0%, #f8f0ff 38%, #fff3f2 70%, #fff7ec 100%);
+}
+
+.dark .site-bg {
+  background:
+    radial-gradient(60% 50% at 10% 12%, rgb(84 54 140 / 0.55), transparent 64%),
+    radial-gradient(52% 46% at 90% 14%, rgb(44 76 150 / 0.5), transparent 66%),
+    radial-gradient(56% 46% at 84% 84%, rgb(120 52 126 / 0.42), transparent 66%),
+    radial-gradient(50% 42% at 10% 88%, rgb(52 38 104 / 0.55), transparent 64%),
+    linear-gradient(180deg, #120e22 0%, #17122e 45%, #1c1338 78%, #150f2a 100%);
+}
+
+.site-bg-grid {
+  position: absolute;
+  inset: -72px;
+  opacity: 0.55;
+  background-image:
+    linear-gradient(rgb(150 110 190 / 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(150 110 190 / 0.1) 1px, transparent 1px),
+    radial-gradient(rgb(180 130 210 / 0.16) 1px, transparent 1.4px);
+  background-size:
+    72px 72px,
+    72px 72px,
+    18px 18px;
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.35) 60%, transparent 92%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.35) 60%, transparent 92%);
+  animation: site-bg-grid-drift 46s linear infinite;
+  will-change: transform;
+}
+
+.dark .site-bg-grid {
+  opacity: 0.42;
+  background-image:
+    linear-gradient(rgb(170 150 255 / 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(170 150 255 / 0.12) 1px, transparent 1px),
+    radial-gradient(rgb(190 170 255 / 0.2) 1px, transparent 1.4px);
+}
+
+.site-bg-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.site-bg-orb-a {
+  left: -12%;
+  top: 4%;
+  width: 44vmax;
+  height: 44vmax;
+  background: radial-gradient(circle at 40% 40%, rgb(255 196 232 / 0.85), rgb(255 226 242 / 0.45) 45%, transparent 70%);
+  animation: site-bg-float-a 26s ease-in-out infinite alternate;
+}
+
+.site-bg-orb-b {
+  right: -14%;
+  top: 16%;
+  width: 38vmax;
+  height: 38vmax;
+  background: radial-gradient(circle at 50% 50%, rgb(186 222 255 / 0.8), rgb(214 236 255 / 0.4) 46%, transparent 70%);
+  animation: site-bg-float-b 32s ease-in-out infinite alternate-reverse;
+}
+
+.site-bg-orb-c {
+  left: 26%;
+  bottom: -18%;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(circle at 50% 50%, rgb(255 224 190 / 0.7), rgb(255 240 220 / 0.35) 46%, transparent 70%);
+  animation: site-bg-float-c 38s ease-in-out infinite alternate;
+}
+
+.dark .site-bg-orb-a {
+  background: radial-gradient(circle at 40% 40%, rgb(190 120 230 / 0.34), rgb(120 70 180 / 0.16) 46%, transparent 70%);
+}
+
+.dark .site-bg-orb-b {
+  background: radial-gradient(circle at 50% 50%, rgb(90 130 240 / 0.3), rgb(60 90 200 / 0.14) 46%, transparent 70%);
+}
+
+.dark .site-bg-orb-c {
+  background: radial-gradient(circle at 50% 50%, rgb(230 110 190 / 0.24), rgb(130 60 160 / 0.12) 46%, transparent 70%);
+}
+
+.site-bg-aurora {
+  position: absolute;
+  inset: -15%;
+  opacity: 0.55;
+  background:
+    linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 0.52) 41%, rgb(255 226 246 / 0.42) 49%, transparent 63%),
+    linear-gradient(295deg, transparent 34%, rgb(196 228 255 / 0.4) 46%, transparent 60%);
+  animation: site-bg-aurora-drift 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.dark .site-bg-aurora {
+  opacity: 0.38;
+  background:
+    linear-gradient(115deg, transparent 26%, rgb(255 180 236 / 0.3) 40%, rgb(160 170 255 / 0.26) 49%, transparent 63%),
+    linear-gradient(295deg, transparent 32%, rgb(120 200 255 / 0.24) 46%, transparent 60%);
+}
+
+.site-bg-rings {
+  position: absolute;
+  pointer-events: none;
+  color: rgb(168 120 214 / 0.22);
+  will-change: transform;
+}
+
+.site-bg-rings svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.site-bg-rings-a {
+  right: -12vw;
+  top: 6vh;
+  width: min(62vw, 660px);
+  aspect-ratio: 1;
+  animation: site-bg-spin 170s linear infinite;
+}
+
+.site-bg-rings-b {
+  left: -14vw;
+  bottom: -16vh;
+  width: min(54vw, 560px);
+  aspect-ratio: 1;
+  animation: site-bg-spin-rev 210s linear infinite;
+}
+
+.dark .site-bg-rings {
+  color: rgb(190 160 255 / 0.16);
+}
+
+.site-bg-stars {
+  position: absolute;
+  inset: 0;
+}
+
+.site-bg-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 0 8px 2px rgb(255 200 230 / 0.78);
+  opacity: 0.55;
+  animation-name: site-bg-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.dark .site-bg-star {
+  background: rgb(255 240 220 / 0.9);
+  box-shadow: 0 0 8px 2px rgb(255 214 170 / 0.8);
+}
+
+@keyframes site-bg-grid-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-72px, -72px, 0);
+  }
+}
+
+@keyframes site-bg-float-a {
+  from {
+    opacity: 0.85;
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(6%, 4%, 0) scale(1.08);
+  }
+}
+
+@keyframes site-bg-float-b {
+  from {
+    opacity: 0.8;
+    transform: translate3d(4%, -3%, 0) scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-6%, 5%, 0) scale(1);
+  }
+}
+
+@keyframes site-bg-float-c {
+  from {
+    opacity: 0.78;
+    transform: translate3d(-3%, 4%, 0) scale(1.02);
+  }
+  to {
+    opacity: 0.96;
+    transform: translate3d(5%, -5%, 0) scale(1.1);
+  }
+}
+
+@keyframes site-bg-aurora-drift {
+  from {
+    transform: translate3d(-6%, -2%, 0);
+  }
+  to {
+    transform: translate3d(6%, 2%, 0);
+  }
+}
+
+@keyframes site-bg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes site-bg-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes site-bg-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .post-cloud,
   .post-banner-wave-track,
   .post-banner-cover img {
+    animation: none;
+  }
+
+  .site-bg-grid,
+  .site-bg-orb,
+  .site-bg-aurora,
+  .site-bg-rings,
+  .site-bg-star {
     animation: none;
   }
 

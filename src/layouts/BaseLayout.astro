@@ -94,6 +94,14 @@ const structuredData = [
   { '@context': 'https://schema.org', ...personLd },
   ...jsonLd.map((item) => ({ '@context': 'https://schema.org', ...item }))
 ];
+
+const siteBgStars = Array.from({ length: 18 }, (_, i) => ({
+  x: ((i * 43 + 9) % 96) + 2,
+  y: ((i * 61 + 17) % 92) + 3,
+  s: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
+  d: ((i * 11) % 40) / 10,
+  t: (3 + ((i * 7) % 5)).toFixed(1)
+}));
 ---
 
 <!doctype html>
@@ -159,10 +167,39 @@ const structuredData = [
     {structuredData.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
   </head>
   <body class="min-h-screen bg-bg text-ink antialiased">
+    <div class="site-bg" aria-hidden="true">
+      <div class="site-bg-grid"></div>
+      <div class="site-bg-orb site-bg-orb-a"></div>
+      <div class="site-bg-orb site-bg-orb-b"></div>
+      <div class="site-bg-orb site-bg-orb-c"></div>
+      <div class="site-bg-aurora"></div>
+      <div class="site-bg-rings site-bg-rings-a">
+        <svg viewBox="0 0 640 640" fill="none">
+          <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1" stroke-dasharray="2 12"></circle>
+          <circle cx="320" cy="320" r="262" stroke="currentColor" stroke-width="0.8" stroke-dasharray="60 26"></circle>
+          <circle cx="320" cy="320" r="210" stroke="currentColor" stroke-width="0.7" stroke-dasharray="1 16"></circle>
+        </svg>
+      </div>
+      <div class="site-bg-rings site-bg-rings-b">
+        <svg viewBox="0 0 640 640" fill="none">
+          <circle cx="320" cy="320" r="298" stroke="currentColor" stroke-width="0.9" stroke-dasharray="26 22"></circle>
+          <circle cx="320" cy="320" r="228" stroke="currentColor" stroke-width="0.7" stroke-dasharray="4 14"></circle>
+          <circle cx="320" cy="16" r="4" fill="currentColor"></circle>
+        </svg>
+      </div>
+      <div class="site-bg-stars">
+        {siteBgStars.map((star) => (
+          <span
+            class="site-bg-star"
+            style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-delay:${star.d}s;animation-duration:${star.t}s`}
+          />
+        ))}
+      </div>
+    </div>
     <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} overlayTheme={overlayTheme} />
     <main
       class:list={[
-        'flex-1',
+        'relative z-10 flex-1',
         heroOverlay || wide ? 'w-full' : 'mx-auto w-full max-w-6xl px-4 pb-8 pt-28 sm:px-6 sm:pb-10 md:pt-24'
       ]}
     >
