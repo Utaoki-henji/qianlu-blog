@@ -28,6 +28,8 @@ export const GET: APIRoute = async ({ site }) => {
     `- [Open-Source Tools (English)](${url(localizePath('/tools/', 'en'))}): ${ui.en.tools.lead}`,
     `- [关于 / About (中文)](${url(localizePath('/about/', 'zh'))}): ${ui.zh.about.bio1}`,
     `- [About (English)](${url(localizePath('/about/', 'en'))}): ${ui.en.about.bio1}`,
+    `- [友情链接 / Friends (中文)](${url(localizePath('/links/', 'zh'))}): ${ui.zh.links.lead}`,
+    `- [Friends (English)](${url(localizePath('/links/', 'en'))}): ${ui.en.links.lead}`,
     '',
     '## 开源工具 / Open-Source Tools',
     ''

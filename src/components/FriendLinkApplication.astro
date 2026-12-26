@@ -107,6 +107,8 @@ const inputClass =
 </section>
 
 <script>
+  import { validateFriendApplication } from '../lib/friendApplication';
+
   const root = document.querySelector<HTMLElement>('[data-friend-application]');
 
   if (root) {
@@ -133,16 +135,9 @@ const inputClass =
       const avatar = String(data.get('avatar') ?? '').trim();
       const honeypot = String(data.get('honeypot') ?? '').trim();
 
-      if (!name || !url) {
-        setStatus(labels.invalid ?? '', 'error');
-        return;
-      }
-      if (!/^https?:\/\//i.test(url)) {
-        setStatus(labels.urlInvalid ?? '', 'error');
-        return;
-      }
-      if (avatar && !/^https?:\/\//i.test(avatar) && !(avatar.startsWith('/') && !avatar.startsWith('//'))) {
-        setStatus(labels.avatarInvalid ?? '', 'error');
+      const errorCode = validateFriendApplication({ name, url, description, avatar });
+      if (errorCode) {
+        setStatus(labels[errorCode] ?? '', 'error');
         return;
       }
 

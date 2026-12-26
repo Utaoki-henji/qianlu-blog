@@ -37,6 +37,20 @@ npm run test:integration # 本地假后台 + astro build 端到端内容源集�
 npm run test:acceptance  # 构建后运行验收断言（默认标语、已移除接口不回流）
 ```
 
+## 持续集成
+
+`.github/workflows/ci.yml` 在 push 到 `main`、pull request 与手动触发时运行（Node 22，`npm ci`），依次执行 `npm run check`、`npm run test:unit`、`npm run test:integration`、`npm run test:acceptance`（内部执行 `astro build`）。CI 不配置 `ADMIN_API_BASE`，构建期自动回退本地中文 Markdown；集成测试只监听本机临时端口，不依赖外网。
+
+## 部署
+
+`.github/workflows/deploy-site.yml` 在 push 到 `main` 且改动 `src/**`、`public/**`、`astro.config.mjs`、`package*.json` 或该工作流文件时运行，也支持手动 `workflow_dispatch`。
+
+- **必需 Secrets**：`FTP_HOST`、`FTP_USER`、`FTP_PASSWORD`；可选 `FTP_PORT`（默认 `21`）、`FTP_REMOTE_DIR`（默认 `/`）。FTP 账号需 chroot 到 `www.qianqianlulu.cn` 站点根目录，根目录即 FTP 根。
+- **构建参数**：工作流注入 `ADMIN_API_BASE=https://api.qianqianlulu.cn` 与 `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`，构建期从生产公开接口拉取文章与友链（接口不可达时自动回退本地中文 Markdown），浏览器端留言、访问统计与友链申请也调用该公开接口。
+- **同步规则**：`npm ci` + `npm run build` 后使用 `lftp` 显式 TLS（自签名证书不校验）同步 `dist/` 到远端目录，`mirror -R --continue --delete --verbose`，失败最多重试 5 次；同步时通过 `--exclude-glob` 保留站点根目录的 `.user.ini`、`.well-known`、`.htaccess`，其余旧文件会被清理。
+- **线上校验**：构建产物上传后校验 `https://www.qianqianlulu.cn/` 的 `index.html` 与本次 `dist/index.html` 一致、`/links/` 与 `/en/` 返回 200，并抽查 `dist/_astro` 下 ASCII 资源名的线上字节数（跳过中文目录，避免 URL 编码误报）。
+- **缺少 Secrets 时**：仍然完成构建，但跳过上传与线上校验，输出 warning 并写入 step summary，工作流不会误报部署成功。
+
 ## 上线前必改
 
 1. `astro.config.mjs` 的 `site` 与 `src/data/site.ts` 的 `SITE.url` 改成实际域名（canonical、hreflang、sitemap、RSS、JSON-LD、robots 都从这里取）。
