@@ -1,68 +1,27 @@
-import { getCollection } from 'astro:content';
 import { Marked, type Tokens } from 'marked';
-import type { Lang } from '../i18n/ui';
-import { SITE } from '../data/site';
+import { DEFAULT_LANG, LANGS } from '../i18n/ui';
+import { adminApiGet } from './adminApi';
+import { AdminApiPostSource } from './posts/adminApiSource';
+import { FallbackPostSource } from './posts/fallbackPostSource';
+import {
+  LocalMarkdownPostSource,
+  LocalMarkdownTranslationProvider,
+  LocalPostStore
+} from './posts/localPostSource';
+import { composeLocalizedPosts } from './posts/postViews';
+import type {
+  FriendLink,
+  PostHeading,
+  PostSource,
+  RawPost,
+  SitePost
+} from './posts/types';
+
+export type { FriendLink, PostHeading, RawPost, SitePost } from './posts/types';
 
 /** 构建期拉取后台数据的基地址（不设则全部回退到仓库内本地内容） */
 const ADMIN_API_BASE = (import.meta.env.ADMIN_API_BASE ?? process.env.ADMIN_API_BASE ?? '').replace(/\/+$/, '');
 const IS_PROD = import.meta.env.PROD;
-
-export interface PostHeading {
-  depth: number;
-  slug: string;
-  text: string;
-}
-
-export interface SitePost {
-  slug: string;
-  lang: Lang;
-  title: string;
-  description: string;
-  pubDate: Date;
-  updatedDate?: Date;
-  category: string;
-  tags: string[];
-  cover?: string;
-  body: string;
-  html: string;
-  headings: PostHeading[];
-  source: 'api' | 'local';
-}
-
-export interface SiteSettings {
-  heroImage: string;
-  heroImageAlt: string;
-  heroTaglineZh: string;
-  heroTaglineEn: string;
-}
-
-export interface FriendLink {
-  id: string;
-  name: string;
-  url: string;
-  description: string;
-  avatar?: string | null;
-}
-
-const DEFAULT_SETTINGS: SiteSettings = {
-  heroImage: '/photos/photo-20-4k.webp',
-  heroImageAlt: '陆家嘴夜色与月亮',
-  heroTaglineZh: '',
-  heroTaglineEn: ''
-};
-
-interface RawPost {
-  translationKey: string;
-  lang: Lang;
-  title: string;
-  description: string;
-  body: string;
-  category: string;
-  tags: string[];
-  cover?: string | null;
-  pubDate: string;
-  updatedDate?: string | null;
-}
 
 function slugify(text: string): string {
   return text
@@ -100,12 +59,6 @@ function renderMarkdown(markdown: string): { html: string; headings: PostHeading
   return { html, headings };
 }
 
-async function fetchApi<T>(path: string): Promise<T> {
-  const res = await fetch(`${ADMIN_API_BASE}${path}`, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) throw new Error(`admin api ${path} -> HTTP ${res.status}`);
-  return (await res.json()) as T;
-}
-
 // 构建期一次性拉取；开发模式短缓存，方便后台改完后刷新即可看到
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 const DEV_TTL_MS = 1500;
@@ -119,24 +72,6 @@ function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   });
   cache.set(key, { at: Date.now(), value });
   return value;
-}
-
-async function loadLocalPosts(): Promise<RawPost[]> {
-  const entries = await getCollection('posts');
-  return entries
-    .filter((entry) => !entry.data.draft)
-    .map((entry) => ({
-      translationKey: entry.data.translationKey,
-      lang: entry.data.lang,
-      title: entry.data.title,
-      description: entry.data.description,
-      body: entry.body ?? '',
-      category: entry.data.category,
-      tags: entry.data.tags,
-      cover: entry.data.cover ?? null,
-      pubDate: entry.data.pubDate.toISOString(),
-      updatedDate: (entry.data.updatedDate ?? entry.data.pubDate).toISOString()
-    }));
 }
 
 function toSitePost(raw: RawPost, source: SitePost['source']): SitePost {
@@ -160,47 +95,33 @@ function toSitePost(raw: RawPost, source: SitePost['source']): SitePost {
   };
 }
 
-/** 全部文章（中英文），按发布日期倒序。配置 ADMIN_API_BASE 时取自管理后台，否则用仓库内 Markdown 兜底 */
+/**
+ * 全部语言的站点文章视图，按发布日期倒序。
+ * 中文是唯一源文章：配置 ADMIN_API_BASE 时取后台（失败回退本地中文 Markdown），否则用本地中文 Markdown；
+ * 非中文语言使用本地同 translationKey 的译文 Markdown 覆盖，缺失时回退中文源字段。
+ */
 export async function getPosts(): Promise<SitePost[]> {
   const posts = await cached('posts', async () => {
-    let raws: RawPost[];
-    let source: SitePost['source'];
-    if (ADMIN_API_BASE) {
-      try {
-        const data = await fetchApi<{ items: RawPost[] }>('/api/site/posts');
-        raws = data.items;
-        source = 'api';
-      } catch (err) {
-        console.warn(`[content] 拉取后台文章失败，回退本地内容：${(err as Error).message}`);
-        raws = await loadLocalPosts();
-        source = 'local';
-      }
-    } else {
-      raws = await loadLocalPosts();
-      source = 'local';
-    }
-    return raws.map((raw) => toSitePost(raw, source)).sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
+    const localStore = new LocalPostStore();
+    const localSource = new LocalMarkdownPostSource(localStore);
+    const source: PostSource = ADMIN_API_BASE
+      ? new FallbackPostSource(new AdminApiPostSource({ apiBase: ADMIN_API_BASE }), localSource, (err) => {
+          console.warn(`[content] 拉取后台文章失败，回退本地内容：${(err as Error).message}`);
+        })
+      : localSource;
+    const translationProvider = new LocalMarkdownTranslationProvider(localStore);
+
+    const [sourceResult, overrides] = await Promise.all([source.load(), translationProvider.load()]);
+    const localized = composeLocalizedPosts(sourceResult.posts, {
+      langs: LANGS,
+      defaultLang: DEFAULT_LANG,
+      overrides
+    });
+    return localized
+      .map((raw) => toSitePost(raw, sourceResult.source))
+      .sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
   });
   return posts;
-}
-
-/** 站点设置（首页封面图、标语等）；后台不可达时回退默认值 */
-export async function getSettings(): Promise<SiteSettings> {
-  if (!ADMIN_API_BASE) return { ...DEFAULT_SETTINGS };
-  try {
-    return await cached('settings', async () => {
-      const data = await fetchApi<Partial<SiteSettings>>('/api/site/settings');
-      return {
-        heroImage: data.heroImage?.trim() || DEFAULT_SETTINGS.heroImage,
-        heroImageAlt: data.heroImageAlt?.trim() ?? DEFAULT_SETTINGS.heroImageAlt,
-        heroTaglineZh: data.heroTaglineZh?.trim() ?? '',
-        heroTaglineEn: data.heroTaglineEn?.trim() ?? ''
-      };
-    });
-  } catch (err) {
-    console.warn(`[content] 拉取站点设置失败，使用默认值：${(err as Error).message}`);
-    return { ...DEFAULT_SETTINGS };
-  }
 }
 
 /** 友情链接（仅启用的，后台已按排序值升序）；后台不可达时为空 */
@@ -208,7 +129,9 @@ export async function getFriendLinks(): Promise<FriendLink[]> {
   if (!ADMIN_API_BASE) return [];
   try {
     return await cached('friends', async () => {
-      const data = await fetchApi<{ items: FriendLink[] }>('/api/site/friends');
+      const data = await adminApiGet<{ items: FriendLink[] }>('/api/site/friends', {
+        apiBase: ADMIN_API_BASE
+      });
       return data.items;
     });
   } catch (err) {
@@ -216,5 +139,3 @@ export async function getFriendLinks(): Promise<FriendLink[]> {
     return [];
   }
 }
-
-export const SITE_DEFAULT_HERO_IMAGE_ALT = SITE.brand;

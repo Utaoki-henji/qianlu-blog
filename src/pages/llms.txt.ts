@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { ui } from '../i18n/ui';
+import { DEFAULT_LANG, LANG_META, LANGS, ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { TOOLS } from '../data/tools';
 import { SITE } from '../data/site';
@@ -34,10 +34,11 @@ export const GET: APIRoute = async ({ site }) => {
   ];
 
   for (const tool of TOOLS) {
-    for (const lang of ['zh', 'en'] as const) {
+    for (const lang of LANGS) {
       const content = tool.content[lang];
+      const suffix = lang === DEFAULT_LANG ? '' : ` · ${LANG_META[lang].shortLabel}`;
       lines.push(
-        `- [${tool.name} (${tool.englishName})${lang === 'en' ? ' · English' : ''}](${url(localizePath(`/tools/${tool.slug}/`, lang))}): ${content.summary}`
+        `- [${tool.name} (${tool.englishName})${suffix}](${url(localizePath(`/tools/${tool.slug}/`, lang))}): ${content.summary}`
       );
     }
   }

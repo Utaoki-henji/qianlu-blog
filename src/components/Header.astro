@@ -1,6 +1,6 @@
 ---
 import type { Lang } from '../i18n/ui';
-import { ui } from '../i18n/ui';
+import { HTML_LANG, LANG_META, LANGS, ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
 
@@ -14,8 +14,13 @@ interface Props {
 
 const { lang, activeNav, switchBasePath, overlay = false } = Astro.props;
 const t = ui[lang];
-const otherLang: Lang = lang === 'zh' ? 'en' : 'zh';
-const switchHref = localizePath(switchBasePath, otherLang);
+const langLinks = LANGS.filter((target) => target !== lang).map((target) => ({
+  lang: target,
+  href: localizePath(switchBasePath, target),
+  hreflang: HTML_LANG[target],
+  label: LANG_META[target].switchLabel,
+  ariaLabel: t.langSwitchAria.replace('{lang}', t.langNames[target])
+}));
 
 const navItems = [
   { key: 'home', label: t.nav.home, href: localizePath('/', lang) },
@@ -57,7 +62,7 @@ const linkClass = (active: boolean, mobile = false) =>
         <span class="flex flex-col leading-none">
           <span class="whitespace-nowrap text-[15px] font-bold tracking-wide text-[var(--h-text)]">{SITE.brand}</span>
           <span class="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--h-soft)] sm:block">
-            {lang === 'zh' ? '摄影 · 科普 · 开源工具' : 'Photography · Explainers · Tools'}
+            {t.brandTagline}
           </span>
         </span>
       </a>
@@ -73,14 +78,18 @@ const linkClass = (active: boolean, mobile = false) =>
       </nav>
 
       <div class="flex shrink-0 items-center gap-1.5">
-        <a
-          href={switchHref}
-          hreflang={otherLang === 'en' ? 'en' : 'zh-CN'}
-          aria-label={t.langSwitchAria}
-          class="rounded-full border border-[var(--h-border)] px-2.5 py-1 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
-        >
-          {t.langSwitch}
-        </a>
+        {
+          langLinks.map((link) => (
+            <a
+              href={link.href}
+              hreflang={link.hreflang}
+              aria-label={link.ariaLabel}
+              class="rounded-full border border-[var(--h-border)] px-2.5 py-1 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
+            >
+              {link.label}
+            </a>
+          ))
+        }
         <button
           type="button"
           id="theme-toggle"

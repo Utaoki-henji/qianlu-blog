@@ -5,11 +5,12 @@ import PostCard from '../components/PostCard.astro';
 import ToolCard from '../components/ToolCard.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Comments from '../components/Comments.astro';
+import FriendLinkApplication from '../components/FriendLinkApplication.astro';
 import GalleryGrid, { type Photo } from '../components/GalleryGrid.tsx';
-import { LANGS, ui, type Lang } from '../i18n/ui';
+import { HTML_LANG, LANGS, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
-import { formatDate, readingMinutes } from '../lib/format';
-import { getPosts, getSettings, getFriendLinks, type SitePost } from '../lib/content';
+import { formatDate, formatMonth, readingMinutes } from '../lib/format';
+import { getPosts, getFriendLinks, type SitePost } from '../lib/content';
 import { TOOLS, getTool } from '../data/tools';
 import { JOURNEY_STAGES } from '../data/journey';
 import { SOCIAL_LINKS } from '../data/social';
@@ -25,11 +26,14 @@ type PageProps =
   | { kind: 'tool'; lang: Lang; basePath: string; slug: string }
   | { kind: 'about'; lang: Lang; basePath: '/about/' }
   | { kind: 'guestbook'; lang: Lang; basePath: '/guestbook/' }
+  | { kind: 'links'; lang: Lang; basePath: '/links/' }
   | { kind: 'tag'; lang: Lang; basePath: string; tag: string }
   | { kind: 'category'; lang: Lang; basePath: string; category: string };
 
 const photos = (photosData as { photos: Photo[] }).photos;
 const site = Astro.site ?? new URL(SITE.url);
+const siteLink = `${SITE.url.replace(/\/+$/, '')}/`;
+const siteAvatar = `${siteLink}favicon.svg`;
 
 export async function getStaticPaths() {
   const toSlug = (basePath: string, lang: Lang): string | undefined => {
@@ -50,6 +54,7 @@ export async function getStaticPaths() {
     add('/tools/', { kind: 'tools', lang, basePath: '/tools/' });
     add('/about/', { kind: 'about', lang, basePath: '/about/' });
     add('/guestbook/', { kind: 'guestbook', lang, basePath: '/guestbook/' });
+    add('/links/', { kind: 'links', lang, basePath: '/links/' });
 
     for (const tool of TOOLS) {
       add(`/tools/${tool.slug}/`, { kind: 'tool', lang, basePath: `/tools/${tool.slug}/`, slug: tool.slug });
@@ -84,7 +89,6 @@ const { lang, basePath } = props;
 const t = ui[lang];
 
 const posts = await getPosts();
-const settings = await getSettings();
 const friends = await getFriendLinks();
 const allPosts = posts.filter((post) => post.lang === lang);
 const postYears = [
@@ -99,10 +103,6 @@ const postYears = [
       return map;
     }, new Map<number, SitePost[]>())
 ].sort((a, b) => b[0] - a[0]);
-const monthLabel = (date: Date) =>
-  lang === 'zh' ? `${date.getMonth() + 1} 月` : date.toLocaleString('en', { month: 'short' });
-const heroTagline =
-  lang === 'zh' ? settings.heroTaglineZh || t.hero.tagline1 : settings.heroTaglineEn || t.hero.tagline1;
 const heroStars = Array.from({ length: 30 }, (_, i) => ({
   x: (i * 37 + 13) % 100,
   y: ((i * 53 + 7) % 80) + 2,
@@ -166,10 +166,7 @@ let postHeadings: { depth: number; slug: string; text: string }[] = [];
 const tool = props.kind === 'tool' ? getTool(props.slug) : undefined;
 
 if (props.kind === 'home') {
-  pageTitle =
-    lang === 'zh'
-      ? `${SITE.brand} · 摄影作品、计算机科普与开源工具`
-      : `${SITE.brand} · Photography, explainers & open-source tools`;
+  pageTitle = `${SITE.brand} · ${t.home.pageTitleSuffix}`;
   pageDescription = t.siteDescription;
   jsonLd = [
     {
@@ -177,7 +174,7 @@ if (props.kind === 'home') {
       name: pageTitle,
       description: pageDescription,
       url: new URL(localizePath('/', lang), site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      inLanguage: HTML_LANG[lang],
       mainEntity: { '@id': new URL('/#person', site).href }
     }
   ];
@@ -190,7 +187,7 @@ if (props.kind === 'home') {
       name: t.posts.title,
       description: pageDescription,
       url: new URL(postsHref, site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+      inLanguage: HTML_LANG[lang]
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -215,7 +212,7 @@ if (props.kind === 'home') {
       description: post.description,
       datePublished: post.pubDate.toISOString(),
       dateModified: (post.updatedDate ?? post.pubDate).toISOString(),
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      inLanguage: HTML_LANG[lang],
       articleSection: post.category,
       keywords: post.tags.join(', '),
       image: post.cover ? new URL(post.cover, site).href : undefined,
@@ -239,7 +236,7 @@ if (props.kind === 'home') {
       name: t.gallery.title,
       description: pageDescription,
       url: new URL(galleryHref, site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      inLanguage: HTML_LANG[lang],
       numberOfItems: photos.length,
       image: photos.map((photo) => new URL(photo.sizes['2k'].webp, site).href)
     },
@@ -257,7 +254,7 @@ if (props.kind === 'home') {
       name: t.tools.title,
       description: pageDescription,
       url: new URL(toolsHref, site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+      inLanguage: HTML_LANG[lang]
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -281,7 +278,7 @@ if (props.kind === 'home') {
       operatingSystem: tool.platforms,
       softwareVersion: tool.version,
       license: `https://opensource.org/licenses/${tool.license}`,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      inLanguage: HTML_LANG[lang],
       downloadUrl: tool.releasesUrl ?? tool.repoUrl,
       codeRepository: tool.repoUrl,
       image: new URL(tool.cover, site).href,
@@ -304,7 +301,7 @@ if (props.kind === 'home') {
       name: t.about.title,
       description: pageDescription,
       url: new URL(aboutHref, site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      inLanguage: HTML_LANG[lang],
       mainEntity: { '@id': new URL('/#person', site).href }
     },
     {
@@ -331,28 +328,43 @@ if (props.kind === 'home') {
       name: t.guestbook.title,
       description: pageDescription,
       url: new URL(localizePath('/guestbook/', lang), site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+      inLanguage: HTML_LANG[lang]
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
       { name: t.nav.guestbook, basePath: '/guestbook/' }
     ])
   ];
+} else if (props.kind === 'links') {
+  pageTitle = `${t.links.title} | ${SITE.brand}`;
+  pageDescription = t.links.description;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: t.links.title,
+      description: pageDescription,
+      url: new URL(localizePath('/links/', lang), site).href,
+      inLanguage: HTML_LANG[lang]
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.links.title, basePath: '/links/' }
+    ])
+  ];
 } else if (props.kind === 'tag') {
   switchBasePath = '/posts/';
   hasAlternates = false;
   pageTitle = `#${props.tag} · ${t.posts.title} | ${SITE.brand}`;
-  pageDescription =
-    lang === 'zh'
-      ? `关于「${props.tag}」的文章列表 — 纤璐不会玩摄影`
-      : `Posts tagged “${props.tag}” — 纤璐不会玩摄影`;
+  pageDescription = t.posts.tagPageDescription
+    .replace('{tag}', props.tag)
+    .replace('{siteName}', SITE.brand);
   jsonLd = [
     {
       '@type': 'CollectionPage',
       name: `#${props.tag}`,
       description: pageDescription,
       url: new URL(localizePath(basePath, lang), site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+      inLanguage: HTML_LANG[lang]
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -364,17 +376,16 @@ if (props.kind === 'home') {
   switchBasePath = '/posts/';
   hasAlternates = false;
   pageTitle = `${props.category} · ${t.posts.title} | ${SITE.brand}`;
-  pageDescription =
-    lang === 'zh'
-      ? `「${props.category}」分类下的文章列表 — 纤璐不会玩摄影`
-      : `Posts in “${props.category}” — 纤璐不会玩摄影`;
+  pageDescription = t.posts.categoryPageDescription
+    .replace('{category}', props.category)
+    .replace('{siteName}', SITE.brand);
   jsonLd = [
     {
       '@type': 'CollectionPage',
       name: props.category,
       description: pageDescription,
       url: new URL(localizePath(basePath, lang), site).href,
-      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+      inLanguage: HTML_LANG[lang]
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -524,7 +535,7 @@ const featuredPosts = allPosts.slice(0, 3);
               <span class="h-px w-12 bg-gradient-to-l from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
             </div>
 
-            <p class="mt-6 text-lg font-semibold tracking-wide text-white/95 drop-shadow-sm sm:text-2xl">{heroTagline}</p>
+            <p class="mt-6 text-lg font-semibold tracking-wide text-white/95 drop-shadow-sm sm:text-2xl">{t.hero.tagline1}</p>
             <p class="mt-2 max-w-xl text-sm text-white/75 drop-shadow-sm sm:text-base">{t.hero.tagline2}</p>
 
             <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
@@ -669,7 +680,7 @@ const featuredPosts = allPosts.slice(0, 3);
                         <a href={localizePath(`/posts/${item.slug}/`, lang)} class="timeline-card group">
                           <span class="timeline-date">
                             <strong>{item.pubDate.getDate()}</strong>
-                            <span>{monthLabel(item.pubDate)}</span>
+                            <span>{formatMonth(item.pubDate, lang)}</span>
                           </span>
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-[15px] font-semibold text-ink transition-colors group-hover:text-accent">
@@ -938,7 +949,7 @@ const featuredPosts = allPosts.slice(0, 3);
                     <div class="relative aspect-[16/6] overflow-hidden border-b border-line bg-surface-muted">
                       <img
                         src={tool.cover}
-                        alt={lang === 'zh' ? `${tool.name} 封面` : `${tool.englishName} cover`}
+                        alt={t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName)}
                         class="h-full w-full object-cover"
                         loading="eager"
                         decoding="async"
@@ -1169,6 +1180,112 @@ const featuredPosts = allPosts.slice(0, 3);
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0">
             <Comments lang={lang} target="guestbook" />
+          </div>
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'links' && (
+      <>
+        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.links.title }]} />
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.links.title}</h1>
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.links.lead}</p>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="min-w-0 space-y-6">
+            <section class="card p-6 sm:p-8">
+              <h2 class="widget-title">{t.links.siteCardTitle}</h2>
+              <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
+                <img
+                  src={siteAvatar}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  class="h-16 w-16 shrink-0 rounded-full border border-line bg-surface-muted object-contain p-1.5"
+                />
+                <dl class="min-w-0 flex-1 space-y-2.5 text-sm">
+                  <div class="grid gap-1 sm:grid-cols-[84px_minmax(0,1fr)] sm:items-baseline">
+                    <dt class="text-muted">{t.links.labels.name}</dt>
+                    <dd class="font-semibold text-ink">{SITE.brand}</dd>
+                  </div>
+                  <div class="grid gap-1 sm:grid-cols-[84px_minmax(0,1fr)] sm:items-baseline">
+                    <dt class="text-muted">{t.links.labels.url}</dt>
+                    <dd class="break-all">
+                      <a href={siteLink} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">
+                        {siteLink}
+                      </a>
+                    </dd>
+                  </div>
+                  <div class="grid gap-1 sm:grid-cols-[84px_minmax(0,1fr)] sm:items-baseline">
+                    <dt class="text-muted">{t.links.labels.tagline}</dt>
+                    <dd class="leading-relaxed text-ink-soft">{t.links.siteTagline}</dd>
+                  </div>
+                  <div class="grid gap-1 sm:grid-cols-[84px_minmax(0,1fr)] sm:items-baseline">
+                    <dt class="text-muted">{t.links.labels.avatar}</dt>
+                    <dd class="break-all text-xs text-ink-soft">
+                      <code>{siteAvatar}</code>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="mt-5 rounded-xl border border-line bg-surface-muted/60 p-4">
+                <h3 class="text-sm font-bold text-ink">{t.links.requirementTitle}</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{t.links.requirement}</p>
+                <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                  {t.links.requirementDetail.replace('{siteUrl}', siteLink)}
+                </p>
+              </div>
+            </section>
+
+            <section class="card p-6 sm:p-8">
+              <h2 class="widget-title">{t.links.existingTitle}</h2>
+              {friends.length > 0 ? (
+                <ul class="grid gap-4 sm:grid-cols-2">
+                  {friends.map((friend) => (
+                    <li>
+                      <a
+                        href={friend.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="group flex items-start gap-3 rounded-xl border border-line bg-surface-muted/40 p-3 transition hover:border-accent/50"
+                      >
+                        {friend.avatar ? (
+                          <img
+                            src={friend.avatar}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            class="h-9 w-9 shrink-0 rounded-full border border-line object-cover"
+                          />
+                        ) : (
+                          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent ring-1 ring-line">
+                            {friend.name.slice(0, 1)}
+                          </span>
+                        )}
+                        <span class="min-w-0">
+                          <span class="block truncate text-sm font-semibold text-ink transition group-hover:text-accent">
+                            {friend.name}
+                          </span>
+                          {friend.description && (
+                            <span class="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted">
+                              {friend.description}
+                            </span>
+                          )}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p class="text-sm text-muted">{t.links.existingEmpty}</p>
+              )}
+            </section>
+
+            <FriendLinkApplication lang={lang} />
           </div>
           <Sidebar lang={lang} posts={allPosts} friends={friends} />
         </div>

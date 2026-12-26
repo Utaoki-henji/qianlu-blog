@@ -1,5 +1,5 @@
 ---
-import { ui, type Lang } from '../i18n/ui';
+import { HTML_LANG, ui, type Lang } from '../i18n/ui';
 import { SITE_API_BASE } from '../lib/api';
 
 interface Props {
@@ -33,7 +33,7 @@ const inputClass =
   data-comments
   data-api={SITE_API_BASE}
   data-target={target}
-  data-lang={lang}
+  data-html-lang={HTML_LANG[lang]}
   data-labels={JSON.stringify(labels)}
   id="comments"
 >
@@ -118,7 +118,7 @@ const inputClass =
   if (root) {
     const api = root.dataset.api ?? '';
     const target = root.dataset.target ?? 'guestbook';
-    const lang = root.dataset.lang === 'en' ? 'en' : 'zh-CN';
+    const htmlLang = root.dataset.htmlLang || 'zh-CN';
     const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<string, string>;
     const list = root.querySelector<HTMLElement>('[data-comment-list]');
     const count = root.querySelector<HTMLElement>('[data-comment-count]');
@@ -126,7 +126,7 @@ const inputClass =
     const status = root.querySelector<HTMLElement>('[data-comment-status]');
     const submit = root.querySelector<HTMLButtonElement>('[data-comment-submit]');
 
-    const dateFormatter = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'short', day: 'numeric' });
+    const dateFormatter = new Intl.DateTimeFormat(htmlLang, { year: 'numeric', month: 'short', day: 'numeric' });
 
     function setStatus(text: string, kind: 'ok' | 'error' | '') {
       if (!status) return;

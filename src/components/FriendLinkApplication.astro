@@ -1,0 +1,187 @@
+---
+import { ui, type Lang } from '../i18n/ui';
+import { SITE_API_BASE } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = ui[lang].links.form;
+
+const labels = {
+  pending: t.pending,
+  invalid: t.invalid,
+  urlInvalid: t.urlInvalid,
+  avatarInvalid: t.avatarInvalid,
+  failed: t.failed,
+  submitting: t.submitting,
+  submit: t.submit
+};
+
+const inputClass =
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition focus:border-accent focus:outline-none';
+---
+
+<section
+  class="card p-5 sm:p-7"
+  data-friend-application
+  data-api={SITE_API_BASE}
+  data-labels={JSON.stringify(labels)}
+  id="friend-application"
+>
+  <h2 class="widget-title">{t.title}</h2>
+  <p class="mt-1 text-sm text-muted">{t.lead}</p>
+
+  <form
+    class="mt-5 space-y-4"
+    data-friend-application-form
+    novalidate
+  >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="block">
+        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.name}</span>
+        <input
+          type="text"
+          name="name"
+          maxlength="80"
+          required
+          autocomplete="organization"
+          placeholder={t.namePlaceholder}
+          class={inputClass}
+        />
+      </label>
+      <label class="block">
+        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.url}</span>
+        <input
+          type="url"
+          name="url"
+          maxlength="500"
+          required
+          inputmode="url"
+          placeholder={t.urlPlaceholder}
+          class={inputClass}
+        />
+      </label>
+    </div>
+
+    <label class="block">
+      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.description}</span>
+      <input
+        type="text"
+        name="description"
+        maxlength="300"
+        placeholder={t.descriptionPlaceholder}
+        class={inputClass}
+      />
+    </label>
+
+    <label class="block">
+      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.avatar}</span>
+      <input
+        type="text"
+        name="avatar"
+        maxlength="500"
+        inputmode="url"
+        placeholder={t.avatarPlaceholder}
+        class={inputClass}
+      />
+    </label>
+
+    <!-- 蜜罐：正常用户看不见也碰不到，被填写即视为机器人 -->
+    <div class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+      <label>Website <input type="text" name="honeypot" tabindex="-1" autocomplete="off" /></label>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="submit"
+        data-friend-submit
+        class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {t.submit}
+      </button>
+      <p class="min-h-5 text-sm" data-friend-status role="status" aria-live="polite" />
+    </div>
+  </form>
+</section>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-friend-application]');
+
+  if (root) {
+    const api = root.dataset.api ?? '';
+    const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<string, string>;
+    const form = root.querySelector<HTMLFormElement>('[data-friend-application-form]');
+    const status = root.querySelector<HTMLElement>('[data-friend-status]');
+    const submit = root.querySelector<HTMLButtonElement>('[data-friend-submit]');
+
+    function setStatus(text: string, kind: 'ok' | 'error' | '') {
+      if (!status) return;
+      status.textContent = text;
+      status.className = `min-h-5 text-sm ${
+        kind === 'ok' ? 'text-accent' : kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-muted'
+      }`;
+    }
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const name = String(data.get('name') ?? '').trim();
+      const url = String(data.get('url') ?? '').trim();
+      const description = String(data.get('description') ?? '').trim();
+      const avatar = String(data.get('avatar') ?? '').trim();
+      const honeypot = String(data.get('honeypot') ?? '').trim();
+
+      if (!name || !url) {
+        setStatus(labels.invalid ?? '', 'error');
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        setStatus(labels.urlInvalid ?? '', 'error');
+        return;
+      }
+      if (avatar && !/^https?:\/\//i.test(avatar) && !(avatar.startsWith('/') && !avatar.startsWith('//'))) {
+        setStatus(labels.avatarInvalid ?? '', 'error');
+        return;
+      }
+
+      if (submit) {
+        submit.disabled = true;
+        submit.textContent = labels.submitting ?? '';
+      }
+      setStatus('', '');
+      try {
+        const res = await fetch(`${api}/api/site/friend-applications`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            url,
+            description,
+            avatar: avatar || undefined,
+            honeypot: honeypot || undefined
+          })
+        });
+        if (res.status === 201) {
+          setStatus(labels.pending ?? '', 'ok');
+          form.reset();
+        } else {
+          let message = labels.failed ?? '';
+          try {
+            const body = (await res.json()) as { error?: { message?: string } };
+            if (body?.error?.message) message = body.error.message;
+          } catch {}
+          setStatus(message, 'error');
+        }
+      } catch {
+        setStatus(labels.failed ?? '', 'error');
+      } finally {
+        if (submit) {
+          submit.disabled = false;
+          submit.textContent = labels.submit ?? '';
+        }
+      }
+    });
+  }
+</script>

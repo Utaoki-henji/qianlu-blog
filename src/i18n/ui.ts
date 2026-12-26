@@ -5,11 +5,18 @@ export const DEFAULT_LANG: Lang = 'zh';
 export const HTML_LANG: Record<Lang, string> = { zh: 'zh-CN', en: 'en' };
 export const OG_LOCALE: Record<Lang, string> = { zh: 'zh_CN', en: 'en_US' };
 
+/** 语言元数据：新增语言时在 LANGS、本配置与各语言 ui 字典中补齐 */
+export const LANG_META: Record<Lang, { switchLabel: string; shortLabel: string }> = {
+  zh: { switchLabel: '简体中文', shortLabel: '中文' },
+  en: { switchLabel: 'English', shortLabel: 'English' }
+};
+
 export const ui = {
   zh: {
     siteName: '纤璐不会玩摄影',
     siteDescription:
       '纤璐不会玩摄影 —— 摄影作品、计算机科普与开源工具。在搭配师的世界里，消解「暖暖玩家」与「不懂计算机」之间的刻板等号。',
+    brandTagline: '摄影 · 科普 · 开源工具',
     nav: {
       home: '首页',
       posts: '文章',
@@ -18,8 +25,8 @@ export const ui = {
       about: '关于',
       guestbook: '留言'
     },
-    langSwitch: 'English',
-    langSwitchAria: '切换到英文',
+    langSwitchAria: '切换到{lang}',
+    langNames: { zh: '中文', en: '英文' },
     themeToDark: '切换到暗色模式',
     themeToLight: '切换到浅色模式',
     menu: '菜单',
@@ -60,7 +67,45 @@ export const ui = {
       description: '给纤璐不会玩摄影留言：想说的话、建议或只是路过打个招呼。',
       lead: '路过留个脚印吧，审核通过后会展示在这块留言板上。'
     },
+    links: {
+      title: '友情链接',
+      description: '纤璐不会玩摄影的友情链接与申请入口：请先挂上本站友链，再提交互换申请。',
+      lead: '欢迎友链互换。请先在贵站挂上本站友链，再提交申请；提交时会自动检测贵站页面是否已包含本站友链。',
+      siteCardTitle: '本站友链信息',
+      labels: {
+        name: '站点名称',
+        url: '站点地址',
+        tagline: '站点描述',
+        avatar: '头像地址'
+      },
+      siteTagline: '纤璐不会玩摄影 —— 摄影作品、计算机科普与开源工具。',
+      requirementTitle: '申请要求',
+      requirement: '请先在贵站挂上本站友链，再提交申请；提交时会自动检测贵站页面是否已包含本站友链。',
+      requirementDetail: '提交时会抓取贵站页面，确认其中已包含指向 {siteUrl} 的链接。',
+      existingTitle: '友情链接',
+      existingEmpty: '还没有友链，欢迎成为第一个互换友链的站点。',
+      form: {
+        title: '申请友链',
+        lead: '填写贵站信息提交申请，审核通过后会展示在本页与主页侧栏。',
+        name: '站点名称',
+        namePlaceholder: '如：某某的博客',
+        url: '站点地址',
+        urlPlaceholder: 'https://example.com/',
+        description: '站点描述（可选）',
+        descriptionPlaceholder: '一句话介绍贵站',
+        avatar: '头像地址（可选）',
+        avatarPlaceholder: 'https://… 或 /avatar.png',
+        submit: '提交申请',
+        submitting: '提交中…',
+        pending: '申请已提交，等待审核',
+        invalid: '请填写站点名称和站点地址。',
+        urlInvalid: '站点地址须以 http:// 或 https:// 开头。',
+        avatarInvalid: '头像地址须以 http://、https:// 或 / 开头。',
+        failed: '提交失败，请稍后再试。'
+      }
+    },
     home: {
+      pageTitleSuffix: '摄影作品、计算机科普与开源工具',
       latestPosts: '最新文章',
       viewAllPosts: '查看全部文章',
       toolsTitle: '开源工具',
@@ -91,7 +136,9 @@ export const ui = {
       timelineKicker: 'THE TIMELINE',
       timelineTitle: '时光里的记录',
       timelineCount: '本页 {count} 篇',
-      timelineFoot: '继续记录，让时间长出新的枝叶。'
+      timelineFoot: '继续记录，让时间长出新的枝叶。',
+      tagPageDescription: '关于「{tag}」的文章列表 — {siteName}',
+      categoryPageDescription: '「{category}」分类下的文章列表 — {siteName}'
     },
     gallery: {
       title: '作品集',
@@ -120,7 +167,8 @@ export const ui = {
       overview: '项目简介',
       quickStart: '快速开始',
       links: '相关链接',
-      backToList: '返回开源工具'
+      backToList: '返回开源工具',
+      coverAlt: '{name} 封面'
     },
     about: {
       title: '关于',
@@ -146,16 +194,22 @@ export const ui = {
     },
     sidebar: {
       aboutTitle: '关于本站',
+      tagline: '用镜头收藏温度，用代码整理灵感',
       aboutText:
         '这里记录摄影作品、计算机科普与开源工具。用镜头收藏温度，用代码整理灵感。',
       tagsTitle: '标签',
       categoriesTitle: '分类',
       toolsTitle: '开源工具',
       linksTitle: '友情链接',
-      linksMore: '更多'
+      linksApply: '申请友链'
+    },
+    rss: {
+      feedTitle: '{siteName} · 博客',
+      linkTitle: '{siteName} · RSS'
     },
     footer: {
       copyright: '© {year} 纤璐不会玩摄影 · 以 MIT 协议开源',
+      links: '友情链接',
       rss: 'RSS 订阅',
       sitemap: '站点地图',
       builtWith: '基于 Astro 构建'
@@ -170,6 +224,7 @@ export const ui = {
     siteName: '纤璐不会玩摄影',
     siteDescription:
       'Photography, computer-science explainers and open-source tools by 纤璐不会玩摄影 — breaking the stereotype that styling-game players can\'t understand computers.',
+    brandTagline: 'Photography · Explainers · Tools',
     nav: {
       home: 'Home',
       posts: 'Posts',
@@ -178,8 +233,8 @@ export const ui = {
       about: 'About',
       guestbook: 'Guestbook'
     },
-    langSwitch: '简体中文',
-    langSwitchAria: 'Switch to Chinese',
+    langSwitchAria: 'Switch to {lang}',
+    langNames: { zh: 'Chinese', en: 'English' },
     themeToDark: 'Switch to dark mode',
     themeToLight: 'Switch to light mode',
     menu: 'Menu',
@@ -220,7 +275,45 @@ export const ui = {
       description: 'Leave a message for 纤璐不会玩摄影: thoughts, suggestions, or just say hi.',
       lead: 'Drop a note — it will show up here once approved.'
     },
+    links: {
+      title: 'Friends',
+      description: 'Friends and link exchange for 纤璐不会玩摄影: add this site’s link first, then submit an exchange request.',
+      lead: 'Link exchange welcome. Please add this site’s link to your website before applying; your page will be checked automatically for a link back to this site.',
+      siteCardTitle: 'This Site’s Link Info',
+      labels: {
+        name: 'Site name',
+        url: 'Site URL',
+        tagline: 'Description',
+        avatar: 'Avatar URL'
+      },
+      siteTagline: 'Photography, computer-science explainers and open-source tools.',
+      requirementTitle: 'Before You Apply',
+      requirement: 'Please add a link to this site on your website first. When you submit, your page will be checked automatically for a link back to this site.',
+      requirementDetail: 'Your page must contain a link to {siteUrl} to be accepted.',
+      existingTitle: 'Friends',
+      existingEmpty: 'No links yet — be the first to exchange links.',
+      form: {
+        title: 'Apply for a Link Exchange',
+        lead: 'Send your site information; once approved it will appear on this page and in the homepage sidebar.',
+        name: 'Site name',
+        namePlaceholder: 'e.g. My Blog',
+        url: 'Site URL',
+        urlPlaceholder: 'https://example.com/',
+        description: 'Description (optional)',
+        descriptionPlaceholder: 'A one-line intro to your site',
+        avatar: 'Avatar URL (optional)',
+        avatarPlaceholder: 'https://… or /avatar.png',
+        submit: 'Submit',
+        submitting: 'Submitting…',
+        pending: 'Application submitted. Waiting for review.',
+        invalid: 'Please fill in the site name and site URL.',
+        urlInvalid: 'Site URL must start with http:// or https://.',
+        avatarInvalid: 'Avatar URL must start with http://, https://, or /.',
+        failed: 'Submission failed. Please try again later.'
+      }
+    },
     home: {
+      pageTitleSuffix: 'Photography, explainers & open-source tools',
       latestPosts: 'Latest Posts',
       viewAllPosts: 'View all posts',
       toolsTitle: 'Open-Source Tools',
@@ -251,7 +344,9 @@ export const ui = {
       timelineKicker: 'THE TIMELINE',
       timelineTitle: 'Notes through time',
       timelineCount: '{count} posts',
-      timelineFoot: 'Still writing — letting time grow new branches.'
+      timelineFoot: 'Still writing — letting time grow new branches.',
+      tagPageDescription: 'Posts tagged “{tag}” — {siteName}',
+      categoryPageDescription: 'Posts in “{category}” — {siteName}'
     },
     gallery: {
       title: 'Gallery',
@@ -280,7 +375,8 @@ export const ui = {
       overview: 'Overview',
       quickStart: 'Quick Start',
       links: 'Links',
-      backToList: 'Back to tools'
+      backToList: 'Back to tools',
+      coverAlt: '{englishName} cover'
     },
     about: {
       title: 'About',
@@ -306,16 +402,22 @@ export const ui = {
     },
     sidebar: {
       aboutTitle: 'About',
+      tagline: 'Warmth through a lens, inspiration through code',
       aboutText:
         'Photography, computer-science explainers and open-source tools. Collecting warmth through a lens, organizing inspiration with code.',
       tagsTitle: 'Tags',
       categoriesTitle: 'Categories',
       toolsTitle: 'Tools',
       linksTitle: 'Friends',
-      linksMore: 'More'
+      linksApply: 'Apply for a link'
+    },
+    rss: {
+      feedTitle: '{siteName} · Blog',
+      linkTitle: '{siteName} (EN) · RSS'
     },
     footer: {
       copyright: '© {year} 纤璐不会玩摄影 · Open source under the MIT License',
+      links: 'Friends',
       rss: 'RSS Feed',
       sitemap: 'Sitemap',
       builtWith: 'Built with Astro'

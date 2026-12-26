@@ -20,7 +20,7 @@ const href = localizePath(`/tools/${tool.slug}/`, lang);
     <div class="relative aspect-[16/9] overflow-hidden border-b border-line bg-surface-muted">
       <img
         src={tool.cover}
-        alt={lang === 'zh' ? `${tool.name} 封面` : `${tool.englishName} cover`}
+        alt={t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName)}
         loading="lazy"
         decoding="async"
         class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"

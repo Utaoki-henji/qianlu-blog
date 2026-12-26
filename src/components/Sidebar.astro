@@ -43,7 +43,7 @@ const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a
       </span>
       <div>
         <p class="text-base font-bold text-ink">{SITE.brand}</p>
-        <p class="text-xs text-muted">{lang === 'zh' ? '用镜头收藏温度，用代码整理灵感' : 'Warmth through a lens, inspiration through code'}</p>
+        <p class="text-xs text-muted">{t.sidebar.tagline}</p>
       </div>
     </div>
     <h2 class="sr-only">{t.sidebar.aboutTitle}</h2>
@@ -120,10 +120,10 @@ const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a
     )
   }
 
-  {
-    friends.length > 0 && (
-      <section class="card p-5">
-        <h2 class="widget-title">{t.sidebar.linksTitle}</h2>
+  <section class="card p-5">
+    <h2 class="widget-title">{t.sidebar.linksTitle}</h2>
+    {
+      friends.length > 0 ? (
         <ul class="space-y-3">
           {friends.map((friend) => (
             <li>
@@ -157,7 +157,15 @@ const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a
             </li>
           ))}
         </ul>
-      </section>
-    )
-  }
+      ) : (
+        <p class="text-sm leading-relaxed text-muted">{t.links.existingEmpty}</p>
+      )
+    }
+    <a
+      href={localizePath('/links/', lang)}
+      class="mt-4 inline-flex text-sm font-medium text-accent hover:underline"
+    >
+      {t.sidebar.linksApply} →
+    </a>
+  </section>
 </aside>
