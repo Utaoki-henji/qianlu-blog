@@ -118,18 +118,24 @@ jobs:
         # 不会触碰站点根其它文件（.well-known/.user.ini/.htaccess）或 ssr/node_modules 等服务器自有文件。
         run: |
           SSR_DIR="${FTP_REMOTE_DIR%/}/ssr/"
+          # 构建产物时间戳每次都是新的；--ignore-time 按“远端是否存在 + 大小是否一致”增量上传，
+          # 未变更的图片/哈希资源会跳过，只传本次真正变化的文件（配合并行传输缩短同步时间）。
+          # 配置文件与 package 文件体积小且可能“等长变更”，mirror 后再强制覆盖上传，避免 --ignore-time 漏传。
           cat > /tmp/deploy.lftp <<EOF
           set cmd:fail-exit yes
           set ftp:ssl-force yes
           set ssl:verify-certificate no
           set ftp:passive-mode yes
-          set net:timeout 90
-          set net:max-retries 5
-          set net:persist-retries 10
-          set net:reconnect-interval-base 5
-          set net:reconnect-interval-max 30
-          set mirror:parallel-transfer-count 1
-          mirror -R --continue --verbose deploy-ssr/ "$SSR_DIR"
+          set net:timeout 30
+          set net:max-retries 10
+          set net:persist-retries 20
+          set net:reconnect-interval-base 2
+          set net:reconnect-interval-max 10
+          set mirror:parallel-transfer-count 4
+          mirror -R --continue --ignore-time --verbose deploy-ssr/ "$SSR_DIR"
+          put deploy-ssr/.env -o "${SSR_DIR}.env"
+          put deploy-ssr/package.json -o "${SSR_DIR}package.json"
+          put deploy-ssr/package-lock.json -o "${SSR_DIR}package-lock.json"
           bye
           EOF
           ok=0
