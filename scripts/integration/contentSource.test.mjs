@@ -56,7 +56,7 @@ const friend = {
   avatar: null
 }
 
-function startFakeAdminApi({ fail = false } = {}) {
+function startFakeAdminApi({ fail = false, empty = false } = {}) {
   const requests = []
   const server = createServer((req, res) => {
     requests.push(req.url)
@@ -67,11 +67,11 @@ function startFakeAdminApi({ fail = false } = {}) {
       return
     }
     if (req.url === '/api/site/posts') {
-      res.end(JSON.stringify({ items: [backendZhPost, backendOnlyPost, legacyEnRow] }))
+      res.end(JSON.stringify({ items: empty ? [] : [backendZhPost, backendOnlyPost, legacyEnRow] }))
       return
     }
     if (req.url === '/api/site/friends') {
-      res.end(JSON.stringify({ items: [friend] }))
+      res.end(JSON.stringify({ items: empty ? [] : [friend] }))
       return
     }
     res.statusCode = 404
@@ -216,4 +216,55 @@ test('假后台返回 503 时构建仍成功并回退本地中文源，英文译
   assert.ok(!enArticle.includes('后台中文源·摄影之路（验收）'), '回退本地源时不应出现假后台标题')
 
   assert.ok(!existsSync(join(distDir, 'posts/acceptance-api-only/index.html')), '后台失败时不应生成仅后台文章')
+})
+
+test('后台可达但友链与文章均为空：/links/ 与 /en/links/ 生成且侧栏仍提供申请友链入口', async () => {
+  const server = await startFakeAdminApi({ empty: true })
+  try {
+    await runAstroBuild({ ADMIN_API_BASE: server.baseUrl })
+  } finally {
+    await server.close()
+  }
+
+  assert.ok(server.requests.includes('/api/site/posts'), '构建期应请求文章接口')
+  assert.ok(server.requests.includes('/api/site/friends'), '构建期应请求友链接口')
+
+  // 后台返回 200 空文章列表时以后台为准，不回退本地 Markdown
+  assert.ok(!existsSync(join(distDir, 'posts/photography-journey/index.html')), '空文章列表时不应回退生成本地文章页')
+
+  const zhLinks = readDist('links/index.html')
+  assert.ok(zhLinks.includes('data-friend-application'), '中文友链页应包含申请表单组件')
+  for (const field of ['name', 'url', 'description', 'avatar', 'honeypot']) {
+    assert.ok(zhLinks.includes(`name="${field}"`), `中文申请表单应包含字段 ${field}`)
+  }
+  assert.ok(zhLinks.includes('/api/site/friend-applications'), '中文友链页应引用公开申请接口')
+  assert.ok(zhLinks.includes('请先在贵站挂上本站友链'), '中文友链页应说明先挂本站友链的要求')
+  assert.ok(zhLinks.includes('提交时会自动检测'), '中文友链页应说明提交时自动检测')
+  assert.ok(zhLinks.includes('https://www.qianqianlulu.cn/'), '中文友链页应展示本站地址')
+  assert.ok(zhLinks.includes('https://www.qianqianlulu.cn/favicon.svg'), '中文友链页应展示本站头像地址')
+  assert.ok(zhLinks.includes('还没有友链'), '无友链时中文友链页应显示空态')
+
+  const enLinks = readDist('en/links/index.html')
+  assert.ok(enLinks.includes('data-friend-application'), '英文友链页应包含申请表单组件')
+  assert.ok(enLinks.includes('Apply for a Link Exchange'), '英文友链页应使用英文语言包标题')
+  assert.ok(
+    enLinks.includes('Please add a link to this site on your website first.'),
+    '英文友链页应说明先挂本站友链的要求'
+  )
+  assert.ok(enLinks.includes('https://www.qianqianlulu.cn/favicon.svg'), '英文友链页应展示本站头像地址')
+
+  // 侧栏友链卡片始终展示：无友链时仍有「申请友链」入口，并按语言前缀指向 /links/ 或 /en/links/
+  for (const [page, href, label] of [
+    ['index.html', '/links/', '申请友链'],
+    ['en/index.html', '/en/links/', 'Apply for a link']
+  ]) {
+    const html = readDist(page)
+    assert.ok(html.includes('还没有友链') || html.includes('No links yet'), `${page} 应显示无友链空态`)
+    const escapedHref = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    assert.match(
+      html,
+      new RegExp(`<a[^>]*href="${escapedHref}"[^>]*>\\s*${label}`),
+      `${page} 侧栏应有指向 ${href} 的「${label}」入口`
+    )
+  }
 })
