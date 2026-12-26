@@ -1,19 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Photo } from '../lib/photoTypes';
 
-export interface PhotoVariant {
-  avif: string;
-  webp: string;
-  pixelWidth: number;
-  bytes: { avif: number; webp: number };
-}
-
-export interface Photo {
-  id: string;
-  title: string;
-  width: number | null;
-  height: number | null;
-  sizes: { '4k': PhotoVariant; '2k': PhotoVariant };
-}
+export type { Photo, PhotoSizes, PhotoSource, PhotoVariant } from '../lib/photoTypes';
 
 interface Labels {
   cardAria: string;
@@ -23,6 +11,7 @@ interface Labels {
   next: string;
   close: string;
   alt: string;
+  empty: string;
 }
 
 interface Props {
@@ -40,6 +29,7 @@ export default function GalleryGrid({ photos, labels }: Props) {
 
   const visiblePhotos = photos.filter((photo) => !failedIds.includes(photo.id));
   const activePhoto = activeIndex !== null ? visiblePhotos[activeIndex] : undefined;
+  const activeVariant = activePhoto?.sizes['4k'];
 
   const close = useCallback(() => setActiveIndex(null), []);
   const step = useCallback(
@@ -69,44 +59,52 @@ export default function GalleryGrid({ photos, labels }: Props) {
 
   return (
     <>
-      <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
-        {visiblePhotos.map((photo, index) => (
-          <button
-            key={photo.id}
-            type="button"
-            onClick={() => setActiveIndex(index)}
-            aria-label={format(labels.cardAria, { title: photo.title })}
-            className="group relative mb-4 block w-full cursor-zoom-in break-inside-avoid overflow-hidden rounded-xl border border-line bg-surface-muted text-left shadow-[var(--shadow-card)]"
-          >
-            <picture>
-              <source type="image/avif" srcSet={photo.sizes['2k'].avif} />
-              <source type="image/webp" srcSet={photo.sizes['2k'].webp} />
-              <img
-                src={photo.sizes['2k'].webp}
-                alt={format(labels.alt, { title: photo.title })}
-                width={photo.sizes['2k'].pixelWidth}
-                height={
-                  photo.width && photo.height
-                    ? Math.round((photo.sizes['2k'].pixelWidth * photo.height) / photo.width)
-                    : undefined
-                }
-                loading="lazy"
-                decoding="async"
-                onError={() =>
-                  setFailedIds((current) => (current.includes(photo.id) ? current : [...current, photo.id]))
-                }
-                className="block h-auto w-full transition duration-500 group-hover:scale-[1.03]"
-              />
-            </picture>
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/55 to-transparent p-3 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">
-              <span># {photo.title}</span>
-              <span aria-hidden="true">↗</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      {visiblePhotos.length === 0 ? (
+        <p className="card p-6 text-sm text-muted">{labels.empty}</p>
+      ) : (
+        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+          {visiblePhotos.map((photo, index) => {
+            const variant = photo.sizes['2k'];
+            const height =
+              photo.width > 0 && photo.height > 0
+                ? Math.round((variant.pixelWidth * photo.height) / photo.width)
+                : undefined;
+            return (
+              <button
+                key={photo.id}
+                type="button"
+                onClick={() => setActiveIndex(index)}
+                aria-label={format(labels.cardAria, { title: photo.title })}
+                className="group relative mb-4 block w-full cursor-zoom-in break-inside-avoid overflow-hidden rounded-xl border border-line bg-surface-muted text-left shadow-[var(--shadow-card)]"
+              >
+                <picture>
+                  {variant.sources.map((source) => (
+                    <source key={`${source.type}-${source.url}`} type={source.type} srcSet={source.url} />
+                  ))}
+                  <img
+                    src={variant.src}
+                    alt={format(labels.alt, { title: photo.title })}
+                    width={variant.pixelWidth}
+                    height={height}
+                    loading="lazy"
+                    decoding="async"
+                    onError={() =>
+                      setFailedIds((current) => (current.includes(photo.id) ? current : [...current, photo.id]))
+                    }
+                    className="block h-auto w-full transition duration-500 group-hover:scale-[1.03]"
+                  />
+                </picture>
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/55 to-transparent p-3 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">
+                  <span># {photo.title}</span>
+                  <span aria-hidden="true">↗</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {activePhoto && activeIndex !== null && (
+      {activePhoto && activeIndex !== null && activeVariant && (
         <div
           role="dialog"
           aria-modal="true"
@@ -146,10 +144,11 @@ export default function GalleryGrid({ photos, labels }: Props) {
             </button>
 
             <picture key={activePhoto.id}>
-              <source type="image/avif" srcSet={activePhoto.sizes['4k'].avif} />
-              <source type="image/webp" srcSet={activePhoto.sizes['4k'].webp} />
+              {activeVariant.sources.map((source) => (
+                <source key={`${source.type}-${source.url}`} type={source.type} srcSet={source.url} />
+              ))}
               <img
-                src={activePhoto.sizes['4k'].webp}
+                src={activeVariant.src}
                 alt={format(labels.alt, { title: activePhoto.title })}
                 className="max-h-[78vh] max-w-[88vw] rounded-lg object-contain shadow-2xl"
               />

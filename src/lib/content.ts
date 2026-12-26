@@ -9,6 +9,7 @@ import {
   LocalPostStore
 } from './posts/localPostSource';
 import { composeLocalizedPosts } from './posts/postViews';
+import type { Photo } from './photoTypes';
 import type {
   FriendLink,
   PostHeading,
@@ -18,6 +19,7 @@ import type {
 } from './posts/types';
 
 export type { FriendLink, PostHeading, RawPost, SitePost } from './posts/types';
+export type { Photo, PhotoSizes, PhotoSource, PhotoVariant } from './photoTypes';
 
 /** 构建期拉取后台数据的基地址（不设则全部回退到仓库内本地内容） */
 const ADMIN_API_BASE = (import.meta.env.ADMIN_API_BASE ?? process.env.ADMIN_API_BASE ?? '').replace(/\/+$/, '');
@@ -122,6 +124,25 @@ export async function getPosts(): Promise<SitePost[]> {
       .sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
   });
   return posts;
+}
+
+/** 作品集照片（仅启用的，后台已按 sortOrder 升序）；未配置后台、请求失败或非 2xx 时为空 */
+export async function getPhotos(): Promise<Photo[]> {
+  return cached('photos', async () => {
+    if (!ADMIN_API_BASE) {
+      console.warn('[content] 未配置 ADMIN_API_BASE，作品集照片为空');
+      return [];
+    }
+    try {
+      const data = await adminApiGet<{ items?: Photo[] }>('/api/site/photos', {
+        apiBase: ADMIN_API_BASE
+      });
+      return Array.isArray(data.items) ? data.items : [];
+    } catch (err) {
+      console.warn(`[content] 拉取作品集照片失败，回退为空：${(err as Error).message}`);
+      return [];
+    }
+  });
 }
 
 /** 友情链接（仅启用的，后台已按排序值升序）；后台不可达时为空 */

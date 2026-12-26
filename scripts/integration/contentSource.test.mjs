@@ -56,6 +56,39 @@ const friend = {
   avatar: null
 }
 
+const backendUploadBase = 'https://api.example.test/api/site/uploads'
+
+function backendPhoto(id, title, width, height, sortOrder, formats = ['image/avif', 'image/webp']) {
+  const variant = (suffix, pixelWidth) => ({
+    sources: formats.map((type) => ({
+      type,
+      url: `${backendUploadBase}/${id}-${suffix}.${type === 'image/avif' ? 'avif' : 'webp'}`
+    })),
+    src: `${backendUploadBase}/${id}-${suffix}.webp`,
+    pixelWidth
+  })
+  return {
+    id,
+    title,
+    width,
+    height,
+    sortOrder,
+    sizes: {
+      '4k': variant('4k', width),
+      '2k': variant('2k', Math.min(width, 2560))
+    }
+  }
+}
+
+const backendPhotos = [
+  backendPhoto('photo-01', '01', 2996, 3973, 0),
+  backendPhoto('photo-04', '04', 3100, 4000, 1),
+  backendPhoto('photo-09', '09', 3000, 3900, 2),
+  backendPhoto('photo-10', '10', 3000, 3900, 3),
+  backendPhoto('photo-20', '20', 3000, 3900, 4),
+  backendPhoto('photo-webp-only', '新照片', 3000, 2000, 5, ['image/webp'])
+]
+
 function startFakeAdminApi({ fail = false, empty = false } = {}) {
   const requests = []
   const server = createServer((req, res) => {
@@ -72,6 +105,10 @@ function startFakeAdminApi({ fail = false, empty = false } = {}) {
     }
     if (req.url === '/api/site/friends') {
       res.end(JSON.stringify({ items: empty ? [] : [friend] }))
+      return
+    }
+    if (req.url === '/api/site/photos') {
+      res.end(JSON.stringify({ items: empty ? [] : backendPhotos }))
       return
     }
     res.statusCode = 404
@@ -144,6 +181,7 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
 
   assert.ok(server.requests.includes('/api/site/posts'), '构建期应请求 /api/site/posts')
   assert.ok(server.requests.includes('/api/site/friends'), '构建期应请求 /api/site/friends')
+  assert.ok(server.requests.includes('/api/site/photos'), '构建期应请求 /api/site/photos')
   assert.ok(
     !server.requests.some((url) => url.startsWith('/api/site/settings')),
     '构建期不应再请求已移除的 /api/site/settings'
@@ -187,9 +225,89 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
   assert.ok(enList.includes('仅后台文章（验收）'), '英文列表应含回退中文的文章')
 
   // 假后台友链应写入页面；历史非中文行即使接口返回也不应出现在站点
-  assert.ok(readDist('index.html').includes('验收友链 ACCEPT_FRIEND'), '友链应写入页面')
+  const homeHtml = readDist('index.html')
+  assert.ok(homeHtml.includes('验收友链 ACCEPT_FRIEND'), '友链应写入页面')
   const leaked = listHtmlFiles(distDir).filter((file) => readFileSync(file, 'utf8').includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'))
   assert.deepEqual(leaked, [], '历史非中文行不应出现在任何页面')
+
+  // 作品集照片来自后台 /api/site/photos：首页、作品集、关于页、OG 默认图均使用后端绝对 URL 并渲染 sources
+  const galleryHtml = readDist('gallery/index.html')
+  const aboutHtml = readDist('about/index.html')
+  for (const [label, html, files] of [
+    ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],
+    ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']],
+    ['关于页', aboutHtml, ['photo-09-2k.avif', 'photo-09-2k.webp', 'photo-20-2k.webp', 'photo-04-2k.webp']]
+  ]) {
+    for (const file of files) {
+      assert.ok(html.includes(`${backendUploadBase}/${file}`), `${label}应使用后端照片 URL ${file}`)
+    }
+  }
+  assert.match(
+    galleryHtml,
+    /<source[^>]*type="image\/avif"[^>]*srcSet="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
+    '作品集卡片应渲染 avif source'
+  )
+  assert.match(
+    homeHtml,
+    /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
+    '首页预览应渲染 avif source'
+  )
+  assert.match(
+    aboutHtml,
+    /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-09-2k\.avif"/i,
+    '关于页应渲染 avif source'
+  )
+  assert.ok(
+    galleryHtml.includes(`${backendUploadBase}/photo-webp-only-2k.webp`) &&
+      !galleryHtml.includes('photo-webp-only-2k.avif'),
+    '只有 webp source 的新照片应正常渲染'
+  )
+  assert.ok(
+    homeHtml.includes(`${backendUploadBase}/photo-01-4k.webp`),
+    '默认 og:image 应使用首张照片的 4k src'
+  )
+  assert.ok(
+    !galleryHtml.includes('"/photos/') && !homeHtml.includes('"/photos/') && !aboutHtml.includes('"/photos/'),
+    '页面不应再引用静态 /photos/ 路径'
+  )
+
+  // 英文页面同样使用后端照片；作品集 sources 保持后台数组顺序；JSON-LD ImageGallery 跟随后台排序
+  const enHome = readDist('en/index.html')
+  const enGallery = readDist('en/gallery/index.html')
+  for (const [label, html] of [
+    ['英文首页', enHome],
+    ['英文作品集', enGallery]
+  ]) {
+    assert.ok(html.includes(`${backendUploadBase}/photo-01-2k.avif`), `${label}应使用后端照片 avif source`)
+    assert.ok(html.includes(`${backendUploadBase}/photo-webp-only-2k.webp`), `${label}应包含仅 webp 的新照片`)
+  }
+  assert.ok(
+    enHome.includes(`${backendUploadBase}/photo-01-4k.webp`),
+    '英文首页默认 og:image 应使用首张照片的 4k src'
+  )
+
+  const firstPicture = [...galleryHtml.matchAll(/<picture>([\s\S]*?)<\/picture>/g)]
+    .map((match) => match[1])
+    .find((block) => block.includes(`${backendUploadBase}/photo-01-2k.avif`))
+  assert.ok(firstPicture, '作品集应包含 photo-01 的 <picture> 卡片')
+  const avifIndex = firstPicture.indexOf('type="image/avif"')
+  const webpIndex = firstPicture.indexOf('type="image/webp"')
+  assert.ok(
+    avifIndex >= 0 && webpIndex > avifIndex,
+    '作品集卡片 sources 应按后台数组顺序（avif 在 webp 前）渲染'
+  )
+
+  const ldBlocks = [
+    ...galleryHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)
+  ].map((match) => JSON.parse(match[1]))
+  const galleryLd = ldBlocks.find((item) => item['@type'] === 'ImageGallery')
+  assert.ok(galleryLd, '作品集页应输出 ImageGallery JSON-LD')
+  assert.equal(galleryLd.numberOfItems, backendPhotos.length, 'ImageGallery.numberOfItems 应等于照片总数')
+  assert.deepEqual(
+    galleryLd.image,
+    backendPhotos.map((photo) => `${backendUploadBase}/${photo.id}-2k.webp`),
+    'ImageGallery JSON-LD image 应按后台 sortOrder 顺序使用 2k src'
+  )
 })
 
 test('假后台返回 503 时构建仍成功并回退本地中文源，英文译文覆盖继续生效', async () => {
@@ -202,6 +320,7 @@ test('假后台返回 503 时构建仍成功并回退本地中文源，英文译
 
   assert.ok(server.requests.includes('/api/site/posts'), '后台不可用时仍应尝试请求文章接口')
   assert.ok(server.requests.includes('/api/site/friends'), '后台不可用时仍应尝试请求友链接口')
+  assert.ok(server.requests.includes('/api/site/photos'), '后台不可用时仍应尝试请求照片接口')
 
   const localZhRaw = readFileSync(join(root, 'src/content/posts/photography-journey-zh.md'), 'utf8')
   const localZhTitle = /^title:\s*'(.+)'$/m.exec(localZhRaw)?.[1]
@@ -216,6 +335,17 @@ test('假后台返回 503 时构建仍成功并回退本地中文源，英文译
   assert.ok(!enArticle.includes('后台中文源·摄影之路（验收）'), '回退本地源时不应出现假后台标题')
 
   assert.ok(!existsSync(join(distDir, 'posts/acceptance-api-only/index.html')), '后台失败时不应生成仅后台文章')
+
+  // 照片接口失败回退空数组：页面仍构建成功，显示空态/省略配图，OG 回退本地封面
+  assert.ok(readDist('gallery/index.html').includes('还没有照片'), '照片为空时作品集应显示空态')
+  assert.ok(readDist('index.html').includes('还没有照片'), '照片为空时首页应显示空态')
+  const aboutHtml = readDist('about/index.html')
+  assert.ok(aboutHtml.includes('摄影之路'), '照片为空时关于页仍应正常渲染摄影之路')
+  assert.ok(
+    aboutHtml.includes('https://www.qianqianlulu.cn/projects/nikki-cover.webp'),
+    '照片为空时默认 og:image 应回退本地封面'
+  )
+  assert.ok(!existsSync(join(distDir, 'photos')), '构建产物不应包含静态 photos 目录')
 })
 
 test('后台可达但友链与文章均为空：/links/ 与 /en/links/ 生成且侧栏仍提供申请友链入口', async () => {
@@ -228,9 +358,12 @@ test('后台可达但友链与文章均为空：/links/ 与 /en/links/ 生成且
 
   assert.ok(server.requests.includes('/api/site/posts'), '构建期应请求文章接口')
   assert.ok(server.requests.includes('/api/site/friends'), '构建期应请求友链接口')
+  assert.ok(server.requests.includes('/api/site/photos'), '构建期应请求照片接口')
 
   // 后台返回 200 空文章列表时以后台为准，不回退本地 Markdown
   assert.ok(!existsSync(join(distDir, 'posts/photography-journey/index.html')), '空文章列表时不应回退生成本地文章页')
+  assert.ok(readDist('gallery/index.html').includes('还没有照片'), '空照片列表时作品集应显示空态')
+  assert.ok(readDist('index.html').includes('还没有照片'), '空照片列表时首页应显示空态')
 
   const zhLinks = readDist('links/index.html')
   assert.ok(zhLinks.includes('data-friend-application'), '中文友链页应包含申请表单组件')

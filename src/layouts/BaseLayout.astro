@@ -7,6 +7,7 @@ import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
 import { SOCIAL_LINKS } from '../data/social';
 import { SITE_API_BASE } from '../lib/api';
+import { getPhotos } from '../lib/content';
 
 export type NavKey = 'home' | 'posts' | 'gallery' | 'tools' | 'about' | 'guestbook';
 
@@ -58,7 +59,11 @@ const alternates = LANGS.map((item) => ({
 }));
 const defaultAlternateHref = new URL(localizePath(basePath, DEFAULT_LANG), site).href;
 const alternateLocales = LANGS.filter((item) => item !== lang).map((item) => OG_LOCALE[item]);
-const defaultOgImage = new URL('/photos/photo-04-4k.webp', site).href;
+const photos = await getPhotos();
+const firstPhoto = photos[0];
+const defaultOgImage = firstPhoto
+  ? new URL(firstPhoto.sizes['4k'].src, site).href
+  : new URL('/projects/nikki-cover.webp', site).href;
 const ogImageUrl = ogImage ? new URL(ogImage, site).href : defaultOgImage;
 
 const personLd = {

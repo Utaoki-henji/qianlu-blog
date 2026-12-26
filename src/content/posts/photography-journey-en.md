@@ -6,7 +6,6 @@ lang: en
 translationKey: 'photography-journey'
 category: 'Photography'
 tags: ['Photography', 'Composition', 'Light']
-cover: '/photos/photo-20-4k.webp'
 ---
 
 People often ask how I got into photography. Looking back, my path falls into four stages, each solving a more specific problem than the last.

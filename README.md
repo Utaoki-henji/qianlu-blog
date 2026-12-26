@@ -8,7 +8,7 @@
 - React 19（仅作品集灯箱 `GalleryGrid.tsx` 为岛屿，`client:load`）
 - Tailwind CSS 4（`@tailwindcss/vite`，语义令牌 + 日间/夜间主题）
 - `@astrojs/sitemap`、`@astrojs/rss`、`marked`
-- 喵星图管理后台（`MeowStarMap-Admin`）提供文章、友链与友链申请、留言与访问统计接口
+- 喵星图管理后台（`MeowStarMap-Admin`）提供文章、友链与友链申请、作品集相册、留言与访问统计接口
 
 ## 管理后台接入
 
@@ -16,13 +16,13 @@
 
 | 变量 | 作用 |
 | --- | --- |
-| `ADMIN_API_BASE` | 构建期拉取文章与友链；不设则文章只用仓库内本地 Markdown、友链为空 |
-| `PUBLIC_ADMIN_API_BASE` | 浏览器端调用留言与访问统计公开接口 |
+| `ADMIN_API_BASE` | 构建期拉取文章、友链与作品集照片；不设则文章只用仓库内本地 Markdown、友链与照片为空 |
+| `PUBLIC_ADMIN_API_BASE` | 浏览器端调用留言、访问统计与友链申请公开接口 |
 
-- **构建时静态**：`src/lib/content.ts` 从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends` 拉取并写入静态 HTML（Markdown 由 `marked` 渲染，自动生成目录锚点）；后台不可达时文章回退到 `src/content/posts/` 本地中文 Markdown，友链为空。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后需重新 `npm run build` 才生效。
+- **构建时静态**：`src/lib/content.ts` 从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）拉取并写入静态 HTML（Markdown 由 `marked` 渲染，自动生成目录锚点）；后台不可达时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后需重新 `npm run build` 才生效。
 - **运行时动态**：页面加载时 `POST /api/site/views` 记一次访问（同会话同路径去重），并把该路径累计阅读量回填到文章头部的 `data-page-views`；文章底部与 `/guestbook/` 留言板通过 `/api/site/comments` 读取已审留言、`POST` 提交留言（蜜罐 + 待审核）。留言审核在管理后台「个人主页 → 留言管理」完成。
 - 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。
-- 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链为空、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地），接口失败不阻塞页面。
+- 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链与作品集照片为空、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地；照片为空时作品集显示空态），接口失败不阻塞页面。
 
 ## 常用命令
 
@@ -46,7 +46,7 @@ npm run test:acceptance  # 构建后运行验收断言（默认标语、已移�
 `.github/workflows/deploy-site.yml` 在 push 到 `main` 且改动 `src/**`、`public/**`、`astro.config.mjs`、`package*.json` 或该工作流文件时运行，也支持手动 `workflow_dispatch`。
 
 - **必需 Secrets**：`FTP_HOST`、`FTP_USER`、`FTP_PASSWORD`；可选 `FTP_PORT`（默认 `21`）、`FTP_REMOTE_DIR`（默认 `/`）。FTP 账号需 chroot 到 `www.qianqianlulu.cn` 站点根目录，根目录即 FTP 根。
-- **构建参数**：工作流注入 `ADMIN_API_BASE=https://api.qianqianlulu.cn` 与 `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`，构建期从生产公开接口拉取文章与友链（接口不可达时自动回退本地中文 Markdown），浏览器端留言、访问统计与友链申请也调用该公开接口。
+- **构建参数**：工作流注入 `ADMIN_API_BASE=https://api.qianqianlulu.cn` 与 `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`，构建期从生产公开接口拉取文章、友链与作品集照片（接口不可达时文章回退本地中文 Markdown、友链与照片为空），浏览器端留言、访问统计与友链申请也调用该公开接口。
 - **同步规则**：`npm ci` + `npm run build` 后使用 `lftp` 显式 TLS（自签名证书不校验）同步 `dist/` 到远端目录，`mirror -R --continue --delete --verbose`，失败最多重试 5 次；同步时通过 `--exclude-glob` 保留站点根目录的 `.user.ini`、`.well-known`、`.htaccess`，其余旧文件会被清理。
 - **线上校验**：构建产物上传后校验 `https://www.qianqianlulu.cn/` 的 `index.html` 与本次 `dist/index.html` 一致、`/links/` 与 `/en/` 返回 200，并抽查 `dist/_astro` 下 ASCII 资源名的线上字节数（跳过中文目录，避免 URL 编码误报）。
 - **缺少 Secrets 时**：仍然完成构建，但跳过上传与线上校验，输出 warning 并写入 step summary，工作流不会误报部署成功。
@@ -60,14 +60,12 @@ npm run test:acceptance  # 构建后运行验收断言（默认标语、已移�
 
 ```text
 public/
-├── photos/          # 摄影作品（2k/4k，avif + webp，由旧站资源迁移）
 ├── projects/        # 开源工具封面
 └── favicon.svg
 src/
 ├── content/posts/   # 中文源文章（后台不可达时兜底）与非中文译文覆盖 Markdown
 ├── content.config.ts
 ├── data/
-│   ├── photos.json  # 作品清单（尺寸、多格式路径）
 │   ├── tools.ts     # 开源工具数据（中英文内容）
 │   ├── journey.ts   # 摄影之路四阶段
 │   ├── social.ts    # 社交平台链接
@@ -77,7 +75,7 @@ src/
 │   └── utils.ts     # 语言路径映射 localizePath
 ├── layouts/BaseLayout.astro   # head meta / hreflang / OG / JSON-LD / 主题脚本 / 访问统计
 ├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、GalleryGrid
-├── lib/             # 日期格式、阅读时长、RSS；content.ts 后台内容层、api.ts 公开接口地址
+├── lib/             # 日期格式、阅读时长、RSS；content.ts 后台内容层（文章/友链/照片）、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
 ├── pages/
 │   ├── [...slug].astro     # 全部内容路由（含首页/文章/留言板/友情链接申请等，中英文由 getStaticPaths 生成）
 │   ├── 404.astro
@@ -112,6 +110,15 @@ draft: false          # 可选，true 不生成页面
 - 没有译文覆盖时，该语言页面照常生成，标题、摘要、正文、分类、标签回退中文源，界面文案仍用对应语言语言包。
 - 分类页、标签页按各语言实际展示的文章自动生成（中文 `/categories/xxx/`、`/tags/xxx/`，英文在 `/en/` 下）。
 - 文章详情自动生成目录、上一篇/下一篇、阅读时长、BlogPosting 与 BreadcrumbList 结构化数据；评论目标仍是 `post:<translationKey>`。
+
+## 作品集照片
+
+作品集照片由管理后台「个人主页 → 相册管理」托管，仓库不再保存 `public/photos` 与 `src/data/photos.json`，站点只保存数据的展示逻辑。
+
+- 构建期 `getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱、关于页「摄影之路」配图（按 `photo-09/10/20/04` 的 `photoId` 匹配）以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
+- 照片结构为 `Photo { id, title, width, height, sortOrder, sizes }`，`sizes['2k']` / `sizes['4k']` 均包含 `sources`（如 `image/avif`、`image/webp` 的后端绝对 URL 数组）、`src` 回退图与 `pixelWidth`；`GalleryGrid.tsx` 与首页/关于页 `<picture>` 按 `sources` 顺序渲染，`<img src>` 指向 `src`，新照片只有 webp 一个 source 时同样正常展示。
+- 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集显示空态、首页显示空态、关于页省略配图，构建不报错。
+- 迁移上线顺序：**先部署新版后端并执行后端 `photos:import`** 把旧照片导入 `SITE_UPLOAD_DIR` 与 `site_photos`，**再发布新版站点**；新站点不再携带 `/photos` 静态目录，部署时镜像同步会清理线上旧的静态照片。
 
 ## 友情链接申请
 

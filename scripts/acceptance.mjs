@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -71,4 +71,15 @@ for (const file of listTextFiles(srcDir)) {
   )
 }
 
-console.log('[acceptance] 通过：中英文默认标语已写入首页，站点设置接口与相关死代码已移除')
+// 作品集照片已迁到后端托管，仓库与构建产物不再携带静态照片目录或 /photos/ 引用
+assert.ok(!existsSync(join(root, 'public/photos')), 'public/photos 静态照片目录应已移除')
+assert.ok(!existsSync(join(root, 'src/data/photos.json')), 'src/data/photos.json 应已移除')
+assert.ok(!existsSync(join(distDir, 'photos')), 'dist 不应再包含静态 photos 目录')
+for (const file of listTextFiles(srcDir)) {
+  assert.ok(
+    !readFileSync(file, 'utf8').includes('/photos/'),
+    `${relative(root, file)} 不应再引用静态 /photos/ 路径`
+  )
+}
+
+console.log('[acceptance] 通过：中英文默认标语已写入首页，站点设置接口与静态照片引用已移除')

@@ -6,7 +6,6 @@ lang: zh
 translationKey: 'photography-journey'
 category: '摄影'
 tags: ['摄影', '构图', '光影']
-cover: '/photos/photo-20-4k.webp'
 ---
 
 常有人问我怎么开始学摄影。回头看，我的路子大致分成四段，每一段都在解决一个更具体的问题。

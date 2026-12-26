@@ -6,16 +6,15 @@ import ToolCard from '../components/ToolCard.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Comments from '../components/Comments.astro';
 import FriendLinkApplication from '../components/FriendLinkApplication.astro';
-import GalleryGrid, { type Photo } from '../components/GalleryGrid.tsx';
+import GalleryGrid from '../components/GalleryGrid.tsx';
 import { HTML_LANG, LANGS, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { formatDate, formatMonth, readingMinutes } from '../lib/format';
-import { getPosts, getFriendLinks, type SitePost } from '../lib/content';
+import { getPosts, getFriendLinks, getPhotos, type SitePost } from '../lib/content';
 import { TOOLS, getTool } from '../data/tools';
 import { JOURNEY_STAGES } from '../data/journey';
 import { SOCIAL_LINKS } from '../data/social';
 import { SITE } from '../data/site';
-import photosData from '../data/photos.json';
 
 type PageProps =
   | { kind: 'home'; lang: Lang; basePath: '/' }
@@ -30,7 +29,6 @@ type PageProps =
   | { kind: 'tag'; lang: Lang; basePath: string; tag: string }
   | { kind: 'category'; lang: Lang; basePath: string; category: string };
 
-const photos = (photosData as { photos: Photo[] }).photos;
 const site = Astro.site ?? new URL(SITE.url);
 const siteLink = `${SITE.url.replace(/\/+$/, '')}/`;
 const siteAvatar = `${siteLink}favicon.svg`;
@@ -90,6 +88,7 @@ const t = ui[lang];
 
 const posts = await getPosts();
 const friends = await getFriendLinks();
+const photos = await getPhotos();
 const allPosts = posts.filter((post) => post.lang === lang);
 const postYears = [
   ...allPosts
@@ -238,7 +237,7 @@ if (props.kind === 'home') {
       url: new URL(galleryHref, site).href,
       inLanguage: HTML_LANG[lang],
       numberOfItems: photos.length,
-      image: photos.map((photo) => new URL(photo.sizes['2k'].webp, site).href)
+      image: photos.map((photo) => new URL(photo.sizes['2k'].src, site).href)
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -408,7 +407,8 @@ const galleryLabels = {
   prev: t.gallery.prev,
   next: t.gallery.next,
   close: t.gallery.close,
-  alt: t.gallery.alt
+  alt: t.gallery.alt,
+  empty: t.gallery.empty
 };
 const homePhotos = photos.slice(0, 8);
 const featuredPosts = allPosts.slice(0, 3);
@@ -617,26 +617,32 @@ const featuredPosts = allPosts.slice(0, 3);
                 {t.home.galleryMore} →
               </a>
             </div>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {homePhotos.map((photo) => (
-                <a
-                  href={galleryHref}
-                  class="group relative overflow-hidden rounded-lg border border-line bg-surface-muted"
-                  aria-label={t.gallery.cardAria.replace('{title}', photo.title)}
-                >
-                  <picture>
-                    <source type="image/avif" srcset={photo.sizes['2k'].avif} />
-                    <img
-                      src={photo.sizes['2k'].webp}
-                      alt={t.gallery.alt.replace('{title}', photo.title)}
-                      loading="lazy"
-                      decoding="async"
-                      class="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-[1.05]"
-                    />
-                  </picture>
-                </a>
-              ))}
-            </div>
+            {homePhotos.length === 0 ? (
+              <p class="card p-6 text-sm text-muted">{t.gallery.empty}</p>
+            ) : (
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {homePhotos.map((photo) => (
+                  <a
+                    href={galleryHref}
+                    class="group relative overflow-hidden rounded-lg border border-line bg-surface-muted"
+                    aria-label={t.gallery.cardAria.replace('{title}', photo.title)}
+                  >
+                    <picture>
+                      {photo.sizes['2k'].sources.map((source) => (
+                        <source type={source.type} srcset={source.url} />
+                      ))}
+                      <img
+                        src={photo.sizes['2k'].src}
+                        alt={t.gallery.alt.replace('{title}', photo.title)}
+                        loading="lazy"
+                        decoding="async"
+                        class="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-[1.05]"
+                      />
+                    </picture>
+                  </a>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </>
@@ -1136,12 +1142,19 @@ const featuredPosts = allPosts.slice(0, 3);
                   const stagePhoto = photos.find((photo) => photo.id === stage.photoId);
                   const text = stage.text[lang];
                   return (
-                    <li class="grid gap-4 rounded-xl border border-line bg-surface-muted/50 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
+                    <li
+                      class:list={[
+                        'grid gap-4 rounded-xl border border-line bg-surface-muted/50 p-4',
+                        stagePhoto && 'sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center'
+                      ]}
+                    >
                       {stagePhoto && (
                         <picture>
-                          <source type="image/avif" srcset={stagePhoto.sizes['2k'].avif} />
+                          {stagePhoto.sizes['2k'].sources.map((source) => (
+                            <source type={source.type} srcset={source.url} />
+                          ))}
                           <img
-                            src={stagePhoto.sizes['2k'].webp}
+                            src={stagePhoto.sizes['2k'].src}
                             alt={text.photoAlt}
                             loading="lazy"
                             decoding="async"

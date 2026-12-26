@@ -112,7 +112,7 @@ export const ui = {
       toolsLead: '把「暖暖玩家」和「不懂计算机」之间的等号，一点点擦掉',
       galleryTitle: '作品集',
       galleryMore: '进入作品集',
-      galleryLead: '20 张照片，记录光、街区与那些还没想好标题的瞬间',
+      galleryLead: '记录光、街区与那些还没想好标题的瞬间',
       aboutTitle: '关于我',
       aboutMore: '了解更多'
     },
@@ -143,7 +143,8 @@ export const ui = {
     gallery: {
       title: '作品集',
       description: '纤璐不会玩摄影的摄影作品集：人像、夜景与城市街区的光影记录。',
-      lead: '20 张照片，记录光、街区与那些还没想好标题的瞬间',
+      lead: '记录光、街区与那些还没想好标题的瞬间',
+      empty: '还没有照片，敬请期待。',
       cardAria: '查看作品 {title}',
       modalTitle: '作品 {title}',
       modalDesc: '第 {current} 张，共 {total} 张。可使用左右方向键切换。',
@@ -320,7 +321,7 @@ export const ui = {
       toolsLead: 'Erasing, bit by bit, the equals sign between “Infinity Nikki players” and “bad at computers”',
       galleryTitle: 'Gallery',
       galleryMore: 'Enter the gallery',
-      galleryLead: '20 photos of light, city blocks, and moments still waiting for a title',
+      galleryLead: 'Light, city blocks, and moments still waiting for a title',
       aboutTitle: 'About Me',
       aboutMore: 'Learn more'
     },
@@ -351,7 +352,8 @@ export const ui = {
     gallery: {
       title: 'Gallery',
       description: 'Photography by 纤璐不会玩摄影: portraits, night scenes and city light.',
-      lead: '20 photos of light, city blocks, and moments still waiting for a title',
+      lead: 'Light, city blocks, and moments still waiting for a title',
+      empty: 'No photos yet. Stay tuned.',
       cardAria: 'View photo {title}',
       modalTitle: 'Photo {title}',
       modalDesc: 'Photo {current} of {total}. Use the left and right arrow keys to navigate.',
