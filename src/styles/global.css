@@ -98,9 +98,9 @@
     --zoom: 1;
     --mx: 50%;
     --my: 50%;
-    transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--zoom));
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--zoom));
     transition:
-      transform 0.5s cubic-bezier(0.22, 1.2, 0.36, 1),
+      transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1),
       border-color 0.25s ease,
       box-shadow 0.25s ease;
   }
@@ -138,13 +138,15 @@
 
   .card[data-tilting="true"] {
     z-index: 2;
+    backface-visibility: hidden;
     transition:
-      transform 0.1s ease-out,
+      transform 0.09s ease-out,
       border-color 0.25s ease,
       box-shadow 0.25s ease;
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
-      0 18px 42px -20px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent),
+      0 0 30px -6px color-mix(in srgb, var(--accent) 50%, transparent),
+      0 28px 60px -22px color-mix(in srgb, var(--accent) 58%, rgb(32 16 56 / 0.55)),
       var(--shadow-card);
   }
 

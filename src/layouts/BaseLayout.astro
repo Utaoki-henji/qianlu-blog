@@ -175,7 +175,7 @@ const structuredData = [
         var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
         if (cards.length === 0) return;
 
-        var MAX_TILT = 7;
+        var MAX_TILT = 14;
         var GLOW_REACH = 28;
         var pointerX = 0;
         var pointerY = 0;
@@ -277,8 +277,8 @@ const structuredData = [
               var ty = clamp((pointerY - r.top) / info.height, 0, 1);
               el.style.setProperty('--ry', ((tx - 0.5) * MAX_TILT).toFixed(2) + 'deg');
               el.style.setProperty('--rx', ((0.5 - ty) * MAX_TILT).toFixed(2) + 'deg');
-              el.style.setProperty('--lift', '-4px');
-              el.style.setProperty('--zoom', '1.012');
+              el.style.setProperty('--lift', '-8px');
+              el.style.setProperty('--zoom', '1.03');
               el.setAttribute('data-tilting', 'true');
             } else if (el.hasAttribute('data-tilting')) {
               resetTilt(el);

@@ -310,6 +310,19 @@ try {
   assert.ok(homeHtml.includes('requestAnimationFrame(update)'), '卡片交互应使用 rAF 节流')
   assert.ok(homeHtml.includes('getBoundingClientRect()'), '卡片交互应实时读取卡片 rect 换算局部坐标')
   assert.ok(homeHtml.includes('GLOW_REACH'), '卡片光效应有跨卡片邻域过渡')
+  assert.ok(homeHtml.includes('MAX_TILT = 14'), '卡片最大翘动角度应提升到 14°')
+  assert.ok(homeHtml.includes("setProperty('--lift', '-8px')"), '翘动抬起高度应为 -8px')
+  assert.ok(homeHtml.includes("setProperty('--zoom', '1.03')"), '翘动缩放应为 1.03')
+  const cardCss = read('src/styles/global.css')
+  assert.ok(cardCss.includes('perspective(900px)'), '卡片翘动透视应增强为 900px')
+  const tiltingRule = cardCss.match(/\.card\[data-tilting="true"\]\s*\{[\s\S]*?\}/)
+  assert.ok(tiltingRule, '应存在 .card[data-tilting="true"] 样式规则')
+  assert.ok(tiltingRule[0].includes('transform 0.09s ease-out'), '翘动过渡应更跟手（0.09s ease-out）')
+  assert.ok(tiltingRule[0].includes('backface-visibility: hidden'), '翘动卡片应避免背面渲染导致的文字模糊')
+  assert.ok(
+    tiltingRule[0].includes('0 0 30px -6px') && tiltingRule[0].includes('0 28px 60px -22px'),
+    '翘动高光与投影应加强'
+  )
   assert.ok(homeHtml.includes("window.addEventListener('pointerout'"), '离开窗口 / 卡片区域时应统一清除')
   assert.ok(homeHtml.includes("document.addEventListener('visibilitychange'"), '页面隐藏时应清除光效')
 
