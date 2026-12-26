@@ -82,7 +82,8 @@ jobs:
         if: steps.config.outputs.configured == 'true'
         # Pure-FTPd 用自签名证书，关闭证书校验但仍走显式 TLS，避免密码明文传输。
         # 不用 --ignore-time：index.html 可能同尺寸但引用已变更的哈希资源。
-        # --delete 清理远端旧哈希资源；.user.ini / .well-known / .htaccess 必须保留。
+        # 根目录不做 --delete：避免 lftp 尝试删除 .well-known / .user.ini 等站点自有文件导致失败重试与截断；
+        # 旧哈希资源只在 _astro/ 内用 --delete 清理。
         # --exclude-glob 按 glob 排除（不是正则），避免误写导致 mirror 静默跳过。
         run: |
           cat > /tmp/deploy.lftp <<EOF
@@ -96,11 +97,12 @@ jobs:
           set net:reconnect-interval-base 5
           set net:reconnect-interval-max 30
           set mirror:parallel-transfer-count 1
-          mirror -R --continue --delete --verbose \
+          mirror -R --continue --verbose \
             --exclude-glob .user.ini \
             --exclude-glob .well-known \
             --exclude-glob .htaccess \
             dist/ "$FTP_REMOTE_DIR"
+          mirror -R --continue --delete --verbose dist/_astro/ "${FTP_REMOTE_DIR%/}/_astro/"
           bye
           EOF
           ok=0
