@@ -85,6 +85,13 @@ try {
   const homeHtml = decodeHtml(home.text)
   assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '中文首页应包含默认标语')
   assert.ok(homeHtml.includes('申请友链'), '首页侧栏应包含申请友链入口')
+  // 站点信息卡片：离线/未配置后台时仍展示运行天数与文章数，降级隐藏访问量
+  assert.ok(homeHtml.includes('data-site-info'), '首页侧栏应包含站点信息卡片')
+  assert.ok(homeHtml.includes('站点信息'), '站点信息卡片应使用中文标题')
+  assert.match(homeHtml, /data-site-info="running-days"[^>]*>\s*\d+\s*<span/, '站点信息卡片应渲染运行天数')
+  assert.match(homeHtml, /data-site-info="posts"[^>]*>\s*\d+\s*<span/, '站点信息卡片应渲染文章数')
+  assert.ok(!homeHtml.includes('data-site-info="total-views"'), '未配置后台时不应展示总访问量')
+  assert.ok(!homeHtml.includes('data-site-info="today-views"'), '未配置后台时不应展示今日访问量')
   assert.ok(homeHtml.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/">'), '首页应含 canonical')
   assert.ok(homeHtml.includes('hreflang="zh-CN"') && homeHtml.includes('hreflang="en"') && homeHtml.includes('hreflang="x-default"'), '首页应含完整 hreflang 互指')
   assert.equal(home.headers.get('cache-control'), 'public, max-age=0, must-revalidate', 'HTML 应设置必须重新验证的缓存头')
@@ -96,6 +103,7 @@ try {
     '英文首页应包含 i18n 默认标语'
   )
   assert.ok(enHome.text.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/en/">'), '英文首页应含英文 canonical')
+  assert.ok(enHome.text.includes('Site Info') && enHome.text.includes('Running for'), '英文首页应使用英文站点信息文案')
 
   // Hero 打字机：无 JS/初始 HTML 含全文，sr-only + aria-hidden，声明 reduced-motion；中英文页面一致
   const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

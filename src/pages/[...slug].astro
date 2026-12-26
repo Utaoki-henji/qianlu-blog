@@ -12,7 +12,7 @@ import GalleryGrid from '../components/GalleryGrid.tsx';
 import { HTML_LANG, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { formatDate, formatMonth, readingMinutes } from '../lib/format';
-import { getPosts, getFriendLinks, getPhotos, type SitePost } from '../lib/content';
+import { getPosts, getFriendLinks, getPhotos, getSiteStats, type SitePost } from '../lib/content';
 import { parseSlug, type ResolvedRoute } from '../lib/routes';
 import { TOOLS, getTool } from '../data/tools';
 import { JOURNEY_STAGES } from '../data/journey';
@@ -27,7 +27,12 @@ const parsed = parseSlug(Astro.params.slug);
 const lang: Lang = parsed.lang;
 const t = ui[lang];
 
-const [posts, friends, photos] = await Promise.all([getPosts(), getFriendLinks(), getPhotos()]);
+const [posts, friends, photos, stats] = await Promise.all([
+  getPosts(),
+  getFriendLinks(),
+  getPhotos(),
+  getSiteStats()
+]);
 const allPosts = posts.filter((post) => post.lang === lang);
 
 let resolved = parsed.route;
@@ -573,7 +578,7 @@ const featuredPosts = allPosts.slice(0, 3);
               </div>
             </div>
 
-            <Sidebar lang={lang} posts={allPosts} friends={friends} />
+            <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
           </div>
 
           <section class="mt-12">
@@ -695,7 +700,7 @@ const featuredPosts = allPosts.slice(0, 3);
               </p>
             </section>
           </div>
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )
@@ -898,7 +903,7 @@ const featuredPosts = allPosts.slice(0, 3);
               <ToolCard tool={item} lang={lang} />
             ))}
           </div>
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )
@@ -1145,7 +1150,7 @@ const featuredPosts = allPosts.slice(0, 3);
             </section>
           </div>
 
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )
@@ -1163,7 +1168,7 @@ const featuredPosts = allPosts.slice(0, 3);
           <div class="min-w-0">
             <Comments lang={lang} target="guestbook" />
           </div>
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )
@@ -1269,7 +1274,7 @@ const featuredPosts = allPosts.slice(0, 3);
 
             <FriendLinkApplication lang={lang} />
           </div>
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )
@@ -1310,7 +1315,7 @@ const featuredPosts = allPosts.slice(0, 3);
                 <PostCard post={item} lang={lang} />
               ))}
           </div>
-          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>
       </>
     )

@@ -22,6 +22,12 @@ import type {
 export type { FriendLink, PostHeading, RawPost, SitePost } from './posts/types';
 export type { Photo, PhotoSizes, PhotoSource, PhotoVariant } from './photoTypes';
 
+export interface SiteStats {
+  totalViews: number;
+  todayViews: number;
+  asOf?: string;
+}
+
 /** 后台数据接口基地址：运行时优先读取 process.env.ADMIN_API_BASE，兼容 import.meta.env */
 function adminApiBase(): string {
   return (runtimeEnv('ADMIN_API_BASE') ?? '').replace(/\/+$/, '');
@@ -179,6 +185,36 @@ export async function getFriendLinks(): Promise<FriendLink[]> {
     } catch (err) {
       console.warn(`[content] 拉取友链失败：${(err as Error).message}`);
       return [];
+    }
+  });
+}
+
+/** 站点访问统计汇总（公开接口 /api/site/stats）；未配置后台、请求失败或字段非法时为 null */
+export async function getSiteStats(): Promise<SiteStats | null> {
+  return cached('site-stats', async () => {
+    const apiBase = adminApiBase();
+    if (!apiBase) {
+      console.warn('[content] 未配置 ADMIN_API_BASE，站点统计不可用');
+      return null;
+    }
+    try {
+      const data = await adminApiGet<Partial<SiteStats>>('/api/site/stats', { apiBase });
+      if (typeof data?.totalViews !== 'number' || typeof data?.todayViews !== 'number') {
+        console.warn('[content] 站点统计响应字段无效，已忽略');
+        return null;
+      }
+      if (!Number.isFinite(data.totalViews) || !Number.isFinite(data.todayViews)) {
+        console.warn('[content] 站点统计响应字段非有限数字，已忽略');
+        return null;
+      }
+      return {
+        totalViews: Math.max(0, Math.trunc(data.totalViews)),
+        todayViews: Math.max(0, Math.trunc(data.todayViews)),
+        ...(typeof data.asOf === 'string' && data.asOf ? { asOf: data.asOf } : {})
+      };
+    } catch (err) {
+      console.warn(`[content] 拉取站点统计失败：${(err as Error).message}`);
+      return null;
     }
   });
 }

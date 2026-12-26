@@ -5,16 +5,19 @@ import { localizePath } from '../i18n/utils';
 import { TOOLS } from '../data/tools';
 import { SOCIAL_LINKS } from '../data/social';
 import { SITE } from '../data/site';
-import type { FriendLink, SitePost } from '../lib/content';
+import { runningDays } from '../lib/siteInfo';
+import type { FriendLink, SitePost, SiteStats } from '../lib/content';
 
 interface Props {
   lang: Lang;
   posts: SitePost[];
   friends?: FriendLink[];
+  stats?: SiteStats | null;
 }
 
-const { lang, posts, friends = [] } = Astro.props;
+const { lang, posts, friends = [], stats = null } = Astro.props;
 const t = ui[lang];
+const activeDays = runningDays(SITE.startedAt);
 
 const tagCounts = new Map<string, number>();
 const categoryCounts = new Map<string, number>();
@@ -167,5 +170,45 @@ const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a
     >
       {t.sidebar.linksApply} →
     </a>
+  </section>
+
+  <section class="card p-5" data-site-info>
+    <h2 class="widget-title">{t.sidebar.siteInfoTitle}</h2>
+    <dl class="grid grid-cols-2 gap-3">
+      <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
+        <dt class="text-xs text-muted">{t.sidebar.siteInfo.runningDays}</dt>
+        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="running-days">
+          {activeDays}
+          <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.daysUnit}</span>
+        </dd>
+      </div>
+      {
+        stats && (
+          <>
+            <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
+              <dt class="text-xs text-muted">{t.sidebar.siteInfo.totalViews}</dt>
+              <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="total-views">
+                {stats.totalViews}
+                <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
+              </dd>
+            </div>
+            <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
+              <dt class="text-xs text-muted">{t.sidebar.siteInfo.todayViews}</dt>
+              <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="today-views">
+                {stats.todayViews}
+                <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
+              </dd>
+            </div>
+          </>
+        )
+      }
+      <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
+        <dt class="text-xs text-muted">{t.sidebar.siteInfo.posts}</dt>
+        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="posts">
+          {posts.length}
+          <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.postsUnit}</span>
+        </dd>
+      </div>
+    </dl>
   </section>
 </aside>

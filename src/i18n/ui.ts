@@ -202,7 +202,17 @@ export const ui = {
       categoriesTitle: '分类',
       toolsTitle: '开源工具',
       linksTitle: '友情链接',
-      linksApply: '申请友链'
+      linksApply: '申请友链',
+      siteInfoTitle: '站点信息',
+      siteInfo: {
+        runningDays: '已运行',
+        daysUnit: '天',
+        totalViews: '总访问',
+        todayViews: '今日访问',
+        viewsUnit: '次',
+        posts: '文章',
+        postsUnit: '篇'
+      }
     },
     rss: {
       feedTitle: '{siteName} · 博客',
@@ -411,7 +421,17 @@ export const ui = {
       categoriesTitle: 'Categories',
       toolsTitle: 'Tools',
       linksTitle: 'Friends',
-      linksApply: 'Apply for a link'
+      linksApply: 'Apply for a link',
+      siteInfoTitle: 'Site Info',
+      siteInfo: {
+        runningDays: 'Running for',
+        daysUnit: 'days',
+        totalViews: 'Total views',
+        todayViews: 'Today',
+        viewsUnit: 'views',
+        posts: 'Posts',
+        postsUnit: 'posts'
+      }
     },
     rss: {
       feedTitle: '{siteName} · Blog',

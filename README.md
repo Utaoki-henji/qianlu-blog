@@ -16,15 +16,16 @@
 
 | 变量 | 作用 |
 | --- | --- |
-| `ADMIN_API_BASE` | 运行时拉取文章、友链与作品集照片；不设或失败时文章回退本地中文 Markdown、友链与照片为空（优先 `process.env`，兼容 `import.meta.env`） |
+| `ADMIN_API_BASE` | 运行时拉取文章、友链、作品集照片与站点访问统计；不设或失败时文章回退本地中文 Markdown、友链与照片为空、访问统计降级隐藏（优先 `process.env`，兼容 `import.meta.env`） |
 | `PUBLIC_ADMIN_API_BASE` | 构建期注入浏览器端调用留言、访问统计与友链申请公开接口的地址 |
 | `SITE_DATA_CACHE_TTL_SECONDS` | SSR 运行时数据内存缓存 TTL（秒），默认 60，设为 0 可关闭缓存 |
 
-- **服务端渲染数据层**：每次 SSR 请求由 `src/lib/content.ts` 从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）拉取数据（Markdown 由 `marked` 渲染，自动生成目录锚点）；运行时内存缓存按 TTL（默认 60s）复用并合并并发请求。后台可达但返回 200 空列表时以后台为准；未配置或请求失败时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空并 warn，不阻塞渲染。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后 TTL 内自动生效，无需重新构建。
+- **服务端渲染数据层**：每次 SSR 请求由 `src/lib/content.ts` 并行从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）与 `/api/site/stats`（访问统计汇总 `{ totalViews, todayViews, asOf }`）拉取数据（Markdown 由 `marked` 渲染，自动生成目录锚点）；运行时内存缓存按 TTL（默认 60s）复用并合并并发请求。后台可达但返回 200 空列表时以后台为准；未配置或请求失败时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空、站点统计为 `null` 并 warn，不阻塞渲染。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后 TTL 内自动生效，无需重新构建。
+- **站点信息卡片**：侧栏 `src/components/Sidebar.astro` 末尾展示站点信息——已运行天数（按 `src/data/site.ts` 的 `startedAt` 到当前 Asia/Shanghai 日历日、含建站当天，纯函数 `src/lib/siteInfo.ts`）、当前语言文章数，以及运行期 `getSiteStats()` 取到的总访问量/今日访问量；`stats` 为 `null`（未配置后台、接口失败或字段非数字）时只隐藏访问量行，仍展示运行天数与文章数。中英文文案在 `src/i18n/ui.ts` 的 `sidebar.siteInfo`。
 - **路由与规范化**：`[...slug].astro` 按 `Astro.params.slug` 解析语言、页面类型、文章/工具/标签/分类（中文标签/分类会 `decodeURIComponent`）；未知路径或不存在的文章/工具返回 HTTP 404 并渲染 404 页（`noindex`，不输出 canonical/hreflang）。无尾斜杠的页面 URL 通过 `src/middleware.ts` 301 到带尾斜杠规范 URL，静态资源与端点不重定向。
 - **运行时动态**：页面加载时 `POST /api/site/views` 记一次访问（同会话同路径去重），并把该路径累计阅读量回填到文章头部的 `data-page-views`；文章底部与 `/guestbook/` 留言板通过 `/api/site/comments` 读取已审留言、`POST` 提交留言（蜜罐 + 待审核）。留言审核在管理后台「个人主页 → 留言管理」完成。
 - 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。两行标语由 `src/components/HeroTaglines.astro` 做逐字打字机动画（先主标语后副标语，带闪烁光标），`prefers-reduced-motion: reduce` 时直接显示全文；HTML 初始包含完整文本，无 JS 或爬虫也能读到全文，屏幕阅读器读取 `sr-only` 完整文本。
-- 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链与作品集照片为空、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地；照片为空时作品集显示空态），接口失败不阻塞页面。
+- 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链与作品集照片为空、站点信息卡片隐藏访问量、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地；照片为空时作品集显示空态；统计为 0 时显示 0），接口失败不阻塞页面。
 
 ## 常用命令
 
@@ -174,14 +175,14 @@ src/
 │   ├── tools.ts     # 开源工具数据（中英文内容）
 │   ├── journey.ts   # 摄影之路四阶段
 │   ├── social.ts    # 社交平台链接
-│   └── site.ts      # 站点名、作者、占位域名
+│   └── site.ts      # 站点名、作者、占位域名、建站日期 startedAt
 ├── i18n/
 │   ├── ui.ts        # 中英文界面文案字典
 │   └── utils.ts     # 语言路径映射 localizePath
 ├── layouts/BaseLayout.astro   # head meta / hreflang / OG / JSON-LD / 主题脚本 / 访问统计
 ├── middleware.ts    # 尾斜杠 301 规范化、HTML 缓存头
 ├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、HeroTaglines、NotFoundContent、GalleryGrid
-├── lib/             # 日期格式、阅读时长、RSS、动态 sitemap；content.ts 后台内容层（文章/友链/照片，运行时 TTL 缓存）、runtimeEnv.ts、routes.ts 路由解析、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
+├── lib/             # 日期格式、阅读时长、RSS、动态 sitemap；content.ts 后台内容层（文章/友链/照片/站点统计，运行时 TTL 缓存）、siteInfo.ts 运行天数、runtimeEnv.ts、routes.ts 路由解析、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
 ├── pages/
 │   ├── [...slug].astro     # SSR 全部内容路由（首页/文章/图库/工具/关于/留言/友链申请/标签/分类，中英文通配）
 │   ├── sitemap-index.xml.ts / sitemap-0.xml.ts

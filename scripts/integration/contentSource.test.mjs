@@ -57,6 +57,12 @@ const friend = {
 
 const backendUploadBase = 'https://api.example.test/api/site/uploads'
 
+const backendStats = {
+  totalViews: 12680,
+  todayViews: 42,
+  asOf: '2026-12-26T12:00:00.000Z'
+}
+
 function backendPhoto(id, title, width, height, sortOrder, formats = ['image/avif', 'image/webp']) {
   const variant = (suffix, pixelWidth) => ({
     sources: formats.map((type) => ({
@@ -108,6 +114,14 @@ function startFakeAdminApi({ fail = false, empty = false } = {}) {
     }
     if (req.url === '/api/site/photos') {
       res.end(JSON.stringify({ items: empty ? [] : backendPhotos }))
+      return
+    }
+    if (req.url === '/api/site/stats') {
+      res.end(
+        JSON.stringify(
+          empty ? { totalViews: 0, todayViews: 0, asOf: backendStats.asOf } : backendStats
+        )
+      )
       return
     }
     res.statusCode = 404
@@ -197,6 +211,19 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const enHome = await get('/en/')
     assert.equal(enHome.status, 200, '英文首页应返回 200')
     assert.ok(enHome.text.includes('In a stylist'), '英文首页应使用英文界面语言包')
+
+    // 站点信息卡片：运行天数、当前语言文章数与后台 /api/site/stats 的访问量
+    assert.ok(homeHtml.includes('data-site-info'), '首页侧栏应包含站点信息卡片')
+    assert.ok(homeHtml.includes('站点信息'), '站点信息卡片应使用中文标题')
+    assert.match(homeHtml, /data-site-info="running-days"[^>]*>\s*\d+\s*<span/, '站点信息卡片应渲染运行天数')
+    assert.match(homeHtml, /data-site-info="total-views"[^>]*>\s*12680\s*<span/, '站点信息卡片应渲染总访问量')
+    assert.match(homeHtml, /data-site-info="today-views"[^>]*>\s*42\s*<span/, '站点信息卡片应渲染今日访问量')
+    assert.match(homeHtml, /data-site-info="posts"[^>]*>\s*\d+\s*<span/, '站点信息卡片应渲染文章数')
+    assert.ok(
+      enHome.text.includes('Site Info') && enHome.text.includes('Total views'),
+      '英文首页应使用英文站点信息文案'
+    )
+    assert.match(enHome.text, /data-site-info="total-views"[^>]*>\s*12680/, '英文首页应渲染后台统计数字')
 
     assert.equal((await get('/posts/')).status, 200, '文章列表应返回 200')
 
@@ -353,6 +380,7 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     assert.ok(api.requests.includes('/api/site/posts'), '运行时应请求 /api/site/posts')
     assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求 /api/site/friends')
     assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求 /api/site/photos')
+    assert.ok(api.requests.includes('/api/site/stats'), '运行时应请求 /api/site/stats')
     assert.ok(
       !api.requests.some((url) => url.startsWith('/api/site/settings')),
       '不应再请求已移除的 /api/site/settings'
@@ -382,8 +410,17 @@ test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文�
     assert.equal((await get('/en/posts/acceptance-api-only/')).status, 404, '后台失败时英文侧也不应有仅后台文章')
 
     // 照片接口失败回退空数组：页面仍可渲染，显示空态/省略配图，OG 回退本地封面
+    const homeFailHtml = (await get('/')).text
+    assert.ok(homeFailHtml.includes('还没有照片'), '照片为空时首页应显示空态')
+    // 站点统计接口失败降级：页面仍 200，卡片保留运行天数与文章数，不显示访问量
+    assert.equal((await get('/')).status, 200, '统计接口失败时首页仍应返回 200')
+    assert.ok(homeFailHtml.includes('data-site-info'), '统计接口失败时仍应渲染站点信息卡片')
+    assert.ok(homeFailHtml.includes('站点信息'), '统计接口失败时卡片标题仍应展示')
+    assert.match(homeFailHtml, /data-site-info="running-days"[^>]*>\s*\d+\s*<span/, '统计失败时仍应展示运行天数')
+    assert.match(homeFailHtml, /data-site-info="posts"[^>]*>\s*\d+\s*<span/, '统计失败时仍应展示文章数')
+    assert.ok(!homeFailHtml.includes('data-site-info="total-views"'), '统计失败时不应展示总访问量')
+    assert.ok(!homeFailHtml.includes('data-site-info="today-views"'), '统计失败时不应展示今日访问量')
     assert.ok((await get('/gallery/')).text.includes('还没有照片'), '照片为空时作品集应显示空态')
-    assert.ok((await get('/')).text.includes('还没有照片'), '照片为空时首页应显示空态')
     const aboutHtml = (await get('/about/')).text
     assert.ok(aboutHtml.includes('摄影之路'), '照片为空时关于页仍应正常渲染摄影之路')
     assert.ok(
@@ -394,6 +431,7 @@ test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文�
     assert.ok(api.requests.includes('/api/site/posts'), '后台不可用时仍应尝试请求文章接口')
     assert.ok(api.requests.includes('/api/site/friends'), '后台不可用时仍应尝试请求友链接口')
     assert.ok(api.requests.includes('/api/site/photos'), '后台不可用时仍应尝试请求照片接口')
+    assert.ok(api.requests.includes('/api/site/stats'), '后台不可用时仍应尝试请求站点统计接口')
   })
 })
 
@@ -405,7 +443,14 @@ test('后台可达但文章、友链与照片均为空：页面空态正确且�
     assert.equal((await get('/posts/photography-journey/')).status, 404, '空文章列表时本地文章应返回 404')
     assert.equal((await get('/posts/')).status, 200, '空文章列表时文章列表页仍可访问')
     assert.ok((await get('/gallery/')).text.includes('还没有照片'), '空照片列表时作品集应显示空态')
-    assert.ok((await get('/')).text.includes('还没有照片'), '空照片列表时首页应显示空态')
+    const emptyHomeHtml = (await get('/')).text
+    assert.ok(emptyHomeHtml.includes('还没有照片'), '空照片列表时首页应显示空态')
+    // 空数据时后台统计返回 0，卡片显示 0 访问量与 0 篇文章
+    assert.ok(emptyHomeHtml.includes('data-site-info'), '空数据时仍应渲染站点信息卡片')
+    assert.match(emptyHomeHtml, /data-site-info="running-days"[^>]*>\s*\d+\s*<span/, '空数据时仍应展示运行天数')
+    assert.match(emptyHomeHtml, /data-site-info="total-views"[^>]*>\s*0\s*<span/, '空数据时总访问量应为 0')
+    assert.match(emptyHomeHtml, /data-site-info="today-views"[^>]*>\s*0\s*<span/, '空数据时今日访问量应为 0')
+    assert.match(emptyHomeHtml, /data-site-info="posts"[^>]*>\s*0\s*<span/, '空文章列表时文章数应为 0')
 
     const zhLinks = await get('/links/')
     assert.equal(zhLinks.status, 200, '中文友链页应返回 200')
@@ -446,5 +491,6 @@ test('后台可达但文章、友链与照片均为空：页面空态正确且�
     assert.ok(api.requests.includes('/api/site/posts'), '运行时应请求文章接口')
     assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求友链接口')
     assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求照片接口')
+    assert.ok(api.requests.includes('/api/site/stats'), '运行时应请求站点统计接口')
   })
 })
