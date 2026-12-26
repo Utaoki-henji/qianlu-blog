@@ -139,7 +139,19 @@ export const ui = {
       timelineCount: '本页 {count} 篇',
       timelineFoot: '继续记录，让时间长出新的枝叶。',
       tagPageDescription: '关于「{tag}」的文章列表 — {siteName}',
-      categoryPageDescription: '「{category}」分类下的文章列表 — {siteName}'
+      categoryPageDescription: '「{category}」分类下的文章列表 — {siteName}',
+      backToTop: '回到顶部',
+      copyrightTitle: '版权声明',
+      copyrightAuthor: '作者',
+      copyrightPostTitle: '文章标题',
+      copyrightLink: '原文链接',
+      copyrightPublished: '发布日期',
+      copyrightUpdated: '更新日期',
+      copyrightLicense: '许可协议',
+      copyrightLicenseNote: '本文采用 {license} 许可协议，转载请注明出处。',
+      copyLink: '复制链接',
+      linkCopied: '已复制链接',
+      outdatedNotice: '本文最后更新于 {date}，已超过 {days} 天，内容可能已过时。'
     },
     gallery: {
       title: '作品集',
@@ -369,7 +381,20 @@ export const ui = {
       timelineCount: '{count} posts',
       timelineFoot: 'Still writing — letting time grow new branches.',
       tagPageDescription: 'Posts tagged “{tag}” — {siteName}',
-      categoryPageDescription: 'Posts in “{category}” — {siteName}'
+      categoryPageDescription: 'Posts in “{category}” — {siteName}',
+      backToTop: 'Back to top',
+      copyrightTitle: 'Copyright',
+      copyrightAuthor: 'Author',
+      copyrightPostTitle: 'Article',
+      copyrightLink: 'Original link',
+      copyrightPublished: 'Published',
+      copyrightUpdated: 'Updated',
+      copyrightLicense: 'License',
+      copyrightLicenseNote: 'This work is licensed under {license}. Please credit the original source when reposting.',
+      copyLink: 'Copy link',
+      linkCopied: 'Link copied',
+      outdatedNotice:
+        'This article was last updated on {date}. It has been more than {days} days, so some content may be out of date.'
     },
     gallery: {
       title: 'Gallery',

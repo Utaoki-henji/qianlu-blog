@@ -1,0 +1,676 @@
+---
+import type { Lang } from '../i18n/ui';
+import { SEARCH_COPY } from '../data/search';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const copy = SEARCH_COPY[lang];
+---
+
+<div
+  class="search-dialog-root"
+  data-search-root
+  data-lang={lang}
+  data-open="false"
+  data-search-copy={JSON.stringify(copy)}
+>
+  <div class="search-backdrop" data-search-backdrop hidden></div>
+  <section
+    class="search-panel"
+    id="search-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="search-dialog-title"
+    data-search-dialog
+    hidden
+  >
+    <h2 id="search-dialog-title" class="sr-only">{copy.dialogTitle}</h2>
+    <div class="search-panel-head">
+      <svg
+        class="search-input-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input
+        id="search-input"
+        class="search-input"
+        type="search"
+        data-search-input
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder={copy.placeholder}
+        aria-label={copy.inputLabel}
+        aria-controls="search-results"
+        aria-autocomplete="list"
+        role="combobox"
+        aria-expanded="true"
+      />
+      <button type="button" class="search-close" data-search-close aria-label={copy.close}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </div>
+    <p class="search-meta" data-search-meta role="status" aria-live="polite">{copy.idleHint}</p>
+    <ul
+      class="search-results"
+      id="search-results"
+      data-search-results
+      role="listbox"
+      aria-label={copy.resultListLabel}
+    >
+    </ul>
+    <div class="search-foot">
+      <span><kbd class="search-kbd">↑</kbd><kbd class="search-kbd">↓</kbd> {copy.hintNavigate}</span>
+      <span><kbd class="search-kbd">Enter</kbd> {copy.hintOpen}</span>
+      <span><kbd class="search-kbd">Esc</kbd> {copy.hintClose}</span>
+    </div>
+  </section>
+</div>
+
+<script>
+  import {
+    highlightSegments,
+    searchPosts,
+    type SearchIndexItem,
+    type SearchResult,
+    type SnippetSegment
+  } from '../lib/search';
+  import type { SearchCopy } from '../data/search';
+
+  const root = document.querySelector<HTMLElement>('[data-search-root]');
+  if (root) {
+    const dialog = root.querySelector<HTMLElement>('[data-search-dialog]');
+    const backdrop = root.querySelector<HTMLElement>('[data-search-backdrop]');
+    const input = root.querySelector<HTMLInputElement>('[data-search-input]');
+    const meta = root.querySelector<HTMLElement>('[data-search-meta]');
+    const list = root.querySelector<HTMLUListElement>('[data-search-results]');
+    const closeButton = root.querySelector<HTMLButtonElement>('[data-search-close]');
+    const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-search-open]'));
+
+    if (dialog && backdrop && input && meta && list) {
+      const copy = JSON.parse(root.dataset.searchCopy ?? '{}') as SearchCopy;
+      const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+      const shortcutHint = isMac ? '⌘K' : copy.shortcutHint;
+      triggers.forEach((trigger) => {
+        const kbd = trigger.querySelector<HTMLElement>('kbd');
+        if (kbd) kbd.textContent = shortcutHint;
+        trigger.setAttribute('title', `${copy.trigger} (${shortcutHint})`);
+      });
+
+      let indexState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
+      let indexItems: SearchIndexItem[] = [];
+      let currentResults: SearchResult[] = [];
+      let activeIndex = -1;
+      let isOpen = false;
+      let lastFocused: HTMLElement | null = null;
+      let previousBodyOverflow = '';
+
+      const isSearchItem = (value: unknown): value is SearchIndexItem => {
+        if (!value || typeof value !== 'object') return false;
+        const item = value as Record<string, unknown>;
+        const tags = item.tags;
+        return (
+          typeof item.lang === 'string' &&
+          typeof item.title === 'string' &&
+          typeof item.description === 'string' &&
+          typeof item.category === 'string' &&
+          typeof item.url === 'string' &&
+          typeof item.bodyText === 'string' &&
+          Array.isArray(tags) &&
+          tags.every((tag: unknown) => typeof tag === 'string')
+        );
+      };
+
+      const setStatus = (text: string): void => {
+        meta.textContent = text;
+      };
+
+      const clearResults = (): void => {
+        list.replaceChildren();
+        currentResults = [];
+        activeIndex = -1;
+        input.removeAttribute('aria-activedescendant');
+      };
+
+      const appendHighlighted = (container: HTMLElement, segments: SnippetSegment[]): void => {
+        for (const segment of segments) {
+          if (!segment.text) continue;
+          if (segment.highlight) {
+            const mark = document.createElement('mark');
+            mark.className = 'search-mark';
+            mark.textContent = segment.text;
+            container.appendChild(mark);
+          } else {
+            container.appendChild(document.createTextNode(segment.text));
+          }
+        }
+      };
+
+      const syncActive = (): void => {
+        const nodes = list.querySelectorAll<HTMLElement>('.search-result');
+        nodes.forEach((node, index) => {
+          const selected = index === activeIndex;
+          node.classList.toggle('is-active', selected);
+          node.setAttribute('aria-selected', selected ? 'true' : 'false');
+          if (selected) {
+            input.setAttribute('aria-activedescendant', node.id);
+            node.scrollIntoView?.({ block: 'nearest' });
+          }
+        });
+        if (activeIndex < 0) input.removeAttribute('aria-activedescendant');
+      };
+
+      const buildResultNode = (result: SearchResult, index: number): HTMLLIElement => {
+        const item = document.createElement('li');
+        item.className = 'search-result';
+        item.id = `search-result-${index}`;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', 'false');
+        item.dataset.searchResult = String(index);
+
+        const link = document.createElement('a');
+        link.className = 'search-result-link';
+        link.href = result.url;
+
+        const title = document.createElement('span');
+        title.className = 'search-result-title';
+        appendHighlighted(title, highlightSegments(result.title, result.matchedTokens));
+
+        const metaRow = document.createElement('span');
+        metaRow.className = 'search-result-meta';
+        const langBadge = document.createElement('span');
+        langBadge.className = 'search-result-lang';
+        langBadge.textContent = copy.languageNames[result.lang] ?? result.lang;
+        metaRow.appendChild(langBadge);
+        if (result.category) {
+          const category = document.createElement('span');
+          category.className = 'search-result-category';
+          category.textContent = result.category;
+          metaRow.appendChild(category);
+        }
+        for (const tag of result.tags.slice(0, 3)) {
+          const tagNode = document.createElement('span');
+          tagNode.className = 'search-result-tag';
+          tagNode.textContent = `#${tag}`;
+          metaRow.appendChild(tagNode);
+        }
+
+        const snippet = document.createElement('span');
+        snippet.className = 'search-result-snippet';
+        appendHighlighted(snippet, result.snippet);
+
+        link.append(title, metaRow, snippet);
+        item.appendChild(link);
+        item.addEventListener('mouseenter', () => {
+          if (activeIndex !== index) {
+            activeIndex = index;
+            syncActive();
+          }
+        });
+        return item;
+      };
+
+      const render = (): void => {
+        clearResults();
+        if (indexState === 'loading') {
+          setStatus(copy.loading);
+          return;
+        }
+        if (indexState === 'error') {
+          setStatus(copy.loadError);
+          return;
+        }
+        const query = input.value.trim();
+        if (!query) {
+          setStatus(copy.idleHint);
+          return;
+        }
+        if (indexState !== 'ready') {
+          setStatus(copy.loading);
+          return;
+        }
+        const results = searchPosts(indexItems, query);
+        currentResults = results;
+        if (results.length === 0) {
+          setStatus(copy.noResults);
+          return;
+        }
+        setStatus(copy.resultsCount.replace('{count}', String(results.length)));
+        activeIndex = 0;
+        results.forEach((result, index) => {
+          list.appendChild(buildResultNode(result, index));
+        });
+        syncActive();
+      };
+
+      const loadIndex = (): void => {
+        if (indexState === 'loading' || indexState === 'ready') return;
+        indexState = 'loading';
+        render();
+        fetch('/search-index.json', { headers: { accept: 'application/json' } })
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json() as Promise<unknown>;
+          })
+          .then((data: unknown) => {
+            const rawItems = Array.isArray(data)
+              ? data
+              : data &&
+                  typeof data === 'object' &&
+                  Array.isArray((data as { items?: unknown }).items)
+                ? (data as { items: unknown[] }).items
+                : [];
+            indexItems = rawItems.filter(isSearchItem);
+            indexState = 'ready';
+            render();
+          })
+          .catch(() => {
+            indexState = 'error';
+            render();
+          });
+      };
+
+      const focusInput = (): void => {
+        window.requestAnimationFrame(() => {
+          input.focus();
+          input.select();
+        });
+      };
+
+      const openDialog = (): void => {
+        if (isOpen) {
+          focusInput();
+          return;
+        }
+        isOpen = true;
+        lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        root.dataset.open = 'true';
+        backdrop.hidden = false;
+        dialog.hidden = false;
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'true'));
+        previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        input.value = '';
+        if (indexState === 'idle' || indexState === 'error') {
+          indexState = 'idle';
+          loadIndex();
+        } else {
+          render();
+        }
+        focusInput();
+      };
+
+      const closeDialog = (): void => {
+        if (!isOpen) return;
+        isOpen = false;
+        root.dataset.open = 'false';
+        backdrop.hidden = true;
+        dialog.hidden = true;
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+        document.body.style.overflow = previousBodyOverflow;
+        if (lastFocused && lastFocused.isConnected) {
+          lastFocused.focus();
+        } else {
+          triggers[0]?.focus();
+        }
+      };
+
+      const moveActive = (delta: number): void => {
+        if (currentResults.length === 0) return;
+        activeIndex =
+          (activeIndex + delta + currentResults.length) % currentResults.length;
+        syncActive();
+      };
+
+      triggers.forEach((trigger) => {
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.addEventListener('click', (event) => {
+          event.preventDefault();
+          openDialog();
+        });
+      });
+      closeButton?.addEventListener('click', closeDialog);
+      backdrop.addEventListener('click', closeDialog);
+      input.addEventListener('input', render);
+
+      document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          if (isOpen) focusInput();
+          else openDialog();
+          return;
+        }
+        if (!isOpen) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeDialog();
+          return;
+        }
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          moveActive(1);
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          moveActive(-1);
+          return;
+        }
+        if (event.key === 'Enter') {
+          if (activeIndex >= 0 && currentResults[activeIndex]) {
+            event.preventDefault();
+            window.location.assign(currentResults[activeIndex]!.url);
+          }
+          return;
+        }
+        if (event.key === 'Tab') {
+          const focusables: HTMLElement[] = [];
+          if (closeButton) focusables.push(closeButton);
+          focusables.push(input);
+          focusables.push(...Array.from(list.querySelectorAll<HTMLElement>('a')));
+          if (focusables.length === 0) return;
+          const first = focusables[0]!;
+          const last = focusables[focusables.length - 1]!;
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      });
+    }
+  }
+</script>
+
+<style is:global>
+  .search-backdrop[hidden],
+  .search-panel[hidden] {
+    display: none;
+  }
+
+  .search-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .search-panel {
+    position: fixed;
+    top: 10vh;
+    left: 50%;
+    z-index: 91;
+    display: flex;
+    width: min(680px, calc(100vw - 2rem));
+    max-height: min(72vh, 640px);
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(-50%);
+    border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
+    border-radius: 1.1rem;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.65),
+      0 24px 64px -20px rgb(60 32 92 / 0.35),
+      0 8px 22px -12px color-mix(in srgb, var(--accent) 36%, transparent);
+    animation: ms-search-pop 0.18s ease-out;
+  }
+
+  .dark .search-backdrop {
+    background: rgb(8 6 16 / 0.62);
+  }
+
+  .dark .search-panel {
+    border-color: color-mix(in srgb, #ffffff 18%, var(--line));
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 24px 64px -20px rgb(0 0 0 / 0.65),
+      0 8px 22px -12px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  @keyframes ms-search-pop {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+  }
+
+  .search-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  }
+
+  .search-input-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+    color: var(--accent);
+  }
+
+  .search-input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .search-input::placeholder {
+    color: var(--muted);
+  }
+
+  .search-input::-webkit-search-cancel-button,
+  .search-input::-webkit-search-decoration {
+    display: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .search-close {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, #ffffff 45%, var(--line));
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .search-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .search-close:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .search-meta {
+    margin: 0;
+    padding: 0.55rem 1.1rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .search-results {
+    display: flex;
+    margin: 0;
+    padding: 0.45rem;
+    flex-direction: column;
+    gap: 0.15rem;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .search-results:empty {
+    padding: 0;
+  }
+
+  .search-result {
+    min-width: 0;
+  }
+
+  .search-result-link {
+    display: flex;
+    padding: 0.65rem 0.85rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.8rem;
+    color: inherit;
+    text-decoration: none;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .search-result.is-active .search-result-link,
+  .search-result-link:hover {
+    border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+    background: color-mix(in srgb, var(--accent-soft) 62%, transparent);
+  }
+
+  .search-result-title {
+    color: var(--accent);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .search-result.is-active .search-result-title {
+    color: var(--accent-hover);
+  }
+
+  .search-result-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.55rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .search-result-lang {
+    padding: 0 0.45rem;
+    border-radius: 9999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .search-result-category {
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+
+  .search-result-snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .search-mark {
+    padding: 0 1px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    color: var(--ink);
+  }
+
+  .dark .search-mark {
+    background: color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+
+  .search-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    padding: 0.55rem 1.1rem 0.7rem;
+    border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+
+  .search-kbd {
+    display: inline-block;
+    margin-right: 0.15rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--surface) 65%, transparent);
+    color: var(--ink-soft);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.65rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 640px) {
+    .search-panel {
+      top: 4.75rem;
+      width: calc(100vw - 1rem);
+      max-height: calc(100vh - 5.5rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .search-panel {
+      animation: none;
+    }
+
+    .search-close,
+    .search-result-link {
+      transition: none;
+    }
+  }
+</style>

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { fetchPage, startSsrServer } from './lib/ssr-server.mjs'
 import { XMLParser } from 'fast-xml-parser'
 import { SOCIAL_LINKS } from '../src/data/social.ts'
+import { isPostOutdated } from '../src/lib/article.ts'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const distDir = join(root, 'dist')
@@ -711,6 +712,176 @@ try {
   assert.ok(
     siteBgReduced.includes('.toc-link') && siteBgReduced.includes('.code-copy-btn'),
     'prefers-reduced-motion 应禁用目录与复制按钮过渡'
+  )
+
+  // 阅读体验增强：顶部阅读进度条、回到顶部、版权声明卡片与过期提醒
+  assert.ok(
+    articleHtml.includes('class="reading-progress"') &&
+      articleHtml.includes('data-reading-progress') &&
+      articleHtml.includes('transform: scaleX(0)'),
+    '文章页应输出初始为 0 的顶部阅读进度条'
+  )
+  assert.ok(
+    !homeHtml.includes('data-reading-progress') &&
+      !homeHtml.includes('data-back-to-top') &&
+      !homeHtml.includes('data-article-copyright'),
+    '非文章页不应输出阅读进度条 / 回到顶部 / 版权声明'
+  )
+  assert.ok(
+    articleHtml.includes('data-back-to-top') &&
+      articleHtml.includes('aria-label="回到顶部"') &&
+      articleHtml.includes('data-visible="false"') &&
+      articleHtml.includes('M12 19V5') &&
+      articleHtml.includes('m5 12 7-7 7 7'),
+    '文章页应输出带向上箭头图标与 aria-label 的回到顶部悬浮按钮'
+  )
+  assert.ok(
+    articleHtml.includes('data-article-copyright') &&
+      articleHtml.includes('版权声明') &&
+      articleHtml.includes('纤璐不会玩摄影') &&
+      articleHtml.includes('喵星图 3.0：一次彻底的重写') &&
+      articleHtml.includes('https://www.qianqianlulu.cn/posts/meowstarmap-3-0/') &&
+      articleHtml.includes('CC BY-NC-SA 4.0') &&
+      articleHtml.includes('https://creativecommons.org/licenses/by-nc-sa/4.0/') &&
+      articleHtml.includes('data-copy-link="https://www.qianqianlulu.cn/posts/meowstarmap-3-0/"') &&
+      articleHtml.includes('data-copied-label="已复制链接"'),
+    '文章正文后应输出版权声明卡片（作者、标题、原文链接、发布日期、许可协议与复制链接）'
+  )
+  assert.ok(
+    articleHtml.indexOf('data-article-copyright') > articleHtml.indexOf('class="prose"') &&
+      articleHtml.indexOf('data-article-copyright') < articleHtml.indexOf('data-comments'),
+    '版权声明应位于文章正文之后、评论区之前'
+  )
+  const enArticle = await fetchPage(server.baseUrl, '/en/posts/meowstarmap-3-0/')
+  assert.equal(enArticle.status, 200, '英文文章详情页应返回 200')
+  const enArticleHtml = decodeHtml(enArticle.text)
+  assert.ok(
+    enArticleHtml.includes('aria-label="Back to top"') &&
+      enArticleHtml.includes('Copyright') &&
+      enArticleHtml.includes('Original link') &&
+      enArticleHtml.includes('licensed under CC BY-NC-SA 4.0'),
+    '英文文章页应显示英文版权声明、许可与回到顶部文案'
+  )
+  const localArticleOutdated = isPostOutdated('2026-12-16', new Date())
+  if (localArticleOutdated) {
+    assert.ok(
+      articleHtml.includes('data-post-outdated') && articleHtml.includes('内容可能已过时'),
+      '超过 180 天的文章应在正文顶部显示过期提醒'
+    )
+  } else {
+    assert.ok(!articleHtml.includes('data-post-outdated'), '未超过 180 天的文章不应显示过期提醒')
+  }
+  assert.ok(
+    articleHtml.includes('data-reading-progress') &&
+      articleHtml.includes('data-back-to-top') &&
+      articleHtml.includes('BACK_TO_TOP_OFFSET') &&
+      articleHtml.includes('scrollHeight') &&
+      articleHtml.includes("window.addEventListener('scroll'") &&
+      articleHtml.includes('window.scrollTo') &&
+      articleHtml.includes('prefers-reduced-motion: reduce'),
+    '文章页脚本应包含阅读进度计算、回到顶部显示/平滑滚动与 reduced-motion 处理'
+  )
+  const progressCss = cardCss.match(/\.reading-progress\s*\{[\s\S]*?\}/)
+  const progressBarCss = cardCss.match(/\.reading-progress > span\s*\{[\s\S]*?\}/)
+  const backToTopCss = cardCss.match(/\.back-to-top\s*\{[\s\S]*?\}/)
+  assert.ok(
+    progressCss &&
+      progressCss[0].includes('position: fixed') &&
+      progressCss[0].includes('z-index: 60') &&
+      progressCss[0].includes('pointer-events: none') &&
+      progressBarCss &&
+      progressBarCss[0].includes('transform: scaleX(0)') &&
+      progressBarCss[0].includes('linear-gradient'),
+    '阅读进度条应固定顶部、不拦截交互并带 accent 渐变'
+  )
+  assert.ok(
+    backToTopCss &&
+      backToTopCss[0].includes('position: fixed') &&
+      backToTopCss[0].includes('backdrop-filter') &&
+      backToTopCss[0].includes('border-radius: 9999px') &&
+      cardCss.includes('.back-to-top[data-visible="true"]') &&
+      cardCss.includes('@media print'),
+    '回到顶部应为毛玻璃圆钮，按可见状态切换并支持打印隐藏'
+  )
+  assert.ok(
+    cardCss.includes('.article-copyright') &&
+      cardCss.includes('.article-copyright-grid') &&
+      cardCss.includes('.copyright-copy-btn') &&
+      cardCss.includes('.article-outdated') &&
+      cardCss.includes('.dark .article-outdated') &&
+      cardCss.includes('.dark .article-copyright'),
+    '版权声明与过期提醒应有亮暗两套样式'
+  )
+  assert.ok(
+    siteBgReduced.includes('.reading-progress > span') &&
+      siteBgReduced.includes('.back-to-top') &&
+      siteBgReduced.includes('.copyright-copy-btn'),
+    'prefers-reduced-motion 应禁用进度条、回到顶部与复制按钮过渡'
+  )
+  const uiSource = read('src/i18n/ui.ts')
+  assert.ok(
+    uiSource.includes('backToTop:') &&
+      uiSource.includes('copyrightLicenseNote:') &&
+      uiSource.includes('outdatedNotice:') &&
+      uiSource.includes('linkCopied:'),
+    '阅读体验增强文案应提供中英文 i18n key'
+  )
+
+  // 鼠标点击特效：全站固定 overlay + 轻量内联脚本 + 独立样式，不拦截交互
+  const clickEffectSource = read('src/components/ClickEffect.astro')
+  const clickEffectCss = read('src/styles/click-fx.css')
+  const baseLayoutSource = read('src/layouts/BaseLayout.astro')
+  assert.ok(
+    homeHtml.includes('class="click-fx-layer"') &&
+      homeHtml.includes('aria-hidden="true"') &&
+      homeHtml.includes('data-click-fx') &&
+      articleHtml.includes('data-click-fx'),
+    '全站首页与文章页应输出 aria-hidden 的点击特效 overlay 层'
+  )
+  assert.ok(
+    baseLayoutSource.includes("import '../styles/click-fx.css'") &&
+      baseLayoutSource.includes("import ClickEffect from '../components/ClickEffect.astro'") &&
+      baseLayoutSource.includes('<ClickEffect />'),
+    'BaseLayout 应引入 click-fx 样式并渲染 ClickEffect'
+  )
+  assert.ok(
+    clickEffectSource.includes("'pointerdown'") &&
+      clickEffectSource.includes('{ passive: true }') &&
+      clickEffectSource.includes("matchMedia('(hover: hover) and (pointer: fine)')") &&
+      clickEffectSource.includes("matchMedia('(prefers-reduced-motion: reduce)')") &&
+      clickEffectSource.includes('event.button !== 0') &&
+      clickEffectSource.includes('input, textarea, select') &&
+      !clickEffectSource.includes('preventDefault') &&
+      !clickEffectSource.includes('stopPropagation'),
+    '点击特效应仅在主键 / hover+fine 指针 / 非 reduced-motion 下触发，且不拦截默认行为'
+  )
+  for (const color of ['#ff8fc8', '#c9b6f7', '#8fd0ff', '#a8f0e0', '#ffd9a0']) {
+    assert.ok(clickEffectSource.includes(color), `点击特效粒子应使用无限暖暖配色 ${color}`)
+  }
+  assert.ok(
+    clickEffectSource.includes('MAX_PARTICLES = 14') &&
+      clickEffectSource.includes('MIN_PARTICLES = 10') &&
+      clickEffectSource.includes('MAX_ACTIVE_NODES') &&
+      clickEffectSource.includes('animationend') &&
+      clickEffectSource.includes('setTimeout') &&
+      clickEffectSource.includes('removeChild'),
+    '点击特效应每次生成 10–14 个粒子、限制总量并在动画结束后自动清理节点'
+  )
+  assert.ok(
+    clickEffectCss.includes('.click-fx-layer') &&
+      clickEffectCss.includes('position: fixed') &&
+      clickEffectCss.includes('pointer-events: none') &&
+      clickEffectCss.includes('z-index: 55') &&
+      clickEffectCss.includes('.click-fx-ripple') &&
+      clickEffectCss.includes('.click-fx-particle') &&
+      clickEffectCss.includes('@keyframes click-fx-ripple') &&
+      clickEffectCss.includes('@keyframes click-fx-burst') &&
+      clickEffectCss.includes('@media (prefers-reduced-motion: reduce)') &&
+      clickEffectCss.includes('@media (hover: none), (pointer: coarse)') &&
+      !clickEffectCss.includes('http') &&
+      !clickEffectCss.includes('@import') &&
+      !clickEffectSource.includes('http'),
+    '点击特效样式应为固定 pointer-events:none 层、含涟漪与粒子动画/降级且无外部资源'
   )
 
   const about = await fetchPage(server.baseUrl, '/about/')

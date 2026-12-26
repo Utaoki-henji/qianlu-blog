@@ -1,0 +1,92 @@
+---
+// 全站鼠标点击特效：固定 overlay 容器 + 轻量内联脚本，CSS 动画结束后自动清理节点
+---
+
+<div class="click-fx-layer" aria-hidden="true" data-click-fx></div>
+
+<script is:inline>
+  (function () {
+    var layer = document.querySelector('[data-click-fx]');
+    if (!layer || !window.PointerEvent) return;
+    if (layer.getAttribute('data-click-fx-ready') === 'true') return;
+    layer.setAttribute('data-click-fx-ready', 'true');
+
+    var fineQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!fineQuery.matches) return;
+
+    var COLORS = ['#ff8fc8', '#c9b6f7', '#8fd0ff', '#a8f0e0', '#ffd9a0'];
+    var SHAPES = ['is-star', 'is-petal', 'is-dot'];
+    var MAX_PARTICLES = 14;
+    var MIN_PARTICLES = 10;
+    var MAX_ACTIVE_NODES = 140;
+    var CLEANUP_MS = 1100;
+
+    function scheduleCleanup(node) {
+      var removed = false;
+      function remove() {
+        if (removed) return;
+        removed = true;
+        if (node.parentNode === layer) layer.removeChild(node);
+      }
+      node.addEventListener('animationend', remove);
+      window.setTimeout(remove, CLEANUP_MS);
+    }
+
+    function spawnBurst(x, y) {
+      if (layer.childElementCount >= MAX_ACTIVE_NODES) return;
+
+      var ripple = document.createElement('span');
+      ripple.className = 'click-fx-ripple';
+      ripple.style.left = x + 'px';
+      ripple.style.top = y + 'px';
+      layer.appendChild(ripple);
+      scheduleCleanup(ripple);
+
+      var count = MIN_PARTICLES + Math.floor(Math.random() * (MAX_PARTICLES - MIN_PARTICLES + 1));
+      for (var i = 0; i < count; i++) {
+        if (layer.childElementCount >= MAX_ACTIVE_NODES) break;
+        var particle = document.createElement('span');
+        var shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+        var color = COLORS[Math.floor(Math.random() * COLORS.length)];
+        var angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
+        var distance = 34 + Math.random() * 48;
+        var size = 5 + Math.random() * 6;
+        var dx = Math.cos(angle) * distance;
+        var dy = Math.sin(angle) * distance * 0.86;
+        var rotation = (Math.random() * 2 - 1) * 210;
+        var duration = 560 + Math.floor(Math.random() * 320);
+        var delay = Math.floor(Math.random() * 60);
+        particle.className = 'click-fx-particle ' + shape;
+        particle.style.left = x + 'px';
+        particle.style.top = y + 'px';
+        particle.style.setProperty('--dx', dx.toFixed(1) + 'px');
+        particle.style.setProperty('--dy', dy.toFixed(1) + 'px');
+        particle.style.setProperty('--rot', rotation.toFixed(0) + 'deg');
+        particle.style.setProperty('--size', size.toFixed(1) + 'px');
+        particle.style.setProperty('--color', color);
+        particle.style.setProperty('--dur', duration + 'ms');
+        particle.style.setProperty('--delay', delay + 'ms');
+        layer.appendChild(particle);
+        scheduleCleanup(particle);
+      }
+    }
+
+    document.addEventListener(
+      'pointerdown',
+      function (event) {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        if (!fineQuery.matches || reduceQuery.matches) return;
+        var target = event.target;
+        if (
+          target instanceof Element &&
+          target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+        ) {
+          return;
+        }
+        spawnBurst(event.clientX, event.clientY);
+      },
+      { passive: true }
+    );
+  })();
+</script>

@@ -3,6 +3,8 @@ import type { Lang } from '../i18n/ui';
 import { HTML_LANG, LANG_META, LANGS, ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
+import { SEARCH_COPY } from '../data/search';
+import SearchDialog from './SearchDialog.astro';
 
 interface Props {
   lang: Lang;
@@ -16,6 +18,7 @@ interface Props {
 
 const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark' } = Astro.props;
 const t = ui[lang];
+const searchCopy = SEARCH_COPY[lang];
 const langLinks = LANGS.filter((target) => target !== lang).map((target) => ({
   lang: target,
   href: localizePath(switchBasePath, target),
@@ -80,6 +83,34 @@ const linkClass = (active: boolean, mobile = false) =>
       </nav>
 
       <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          data-search-open
+          aria-label={searchCopy.triggerAria}
+          aria-haspopup="dialog"
+          aria-controls="search-dialog"
+          aria-expanded="false"
+          title={`${searchCopy.trigger} (${searchCopy.shortcutHint})`}
+          class="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--h-border)] px-2.5 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
+        >
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <span class="hidden sm:inline">{searchCopy.trigger}</span>
+          <kbd class="hidden rounded border border-[var(--h-border)] px-1 py-0.5 font-sans text-[10px] font-normal leading-none text-[var(--h-soft)] lg:inline">
+            {searchCopy.shortcutHint}
+          </kbd>
+        </button>
         {
           langLinks.map((link) => (
             <a
@@ -122,6 +153,8 @@ const linkClass = (active: boolean, mobile = false) =>
     </nav>
   </div>
 </header>
+
+<SearchDialog lang={lang} />
 
 <script is:inline>
   (function () {

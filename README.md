@@ -302,6 +302,25 @@ draft: false          # 可选，true 不参与路由/列表
 - 表格与媒体：表格卡片化（圆角边框 + accent 淡色表头 + 斑马纹 + 悬停高亮 + 横向滚动）；图片 / 视频圆角居中、细边与阴影；分割线为渐变细线 + 居中星点 `✦`。
 - 目录卡片（`.toc-card` / `.toc-list` / `.toc-link`）：保留右侧栏位置，粉色圆点 + 左侧引导线 + `h3` 层级缩进，悬停与当前项高亮；文章页脚本使用 passive `scroll` 监听 + `requestAnimationFrame` 节流，按标题位置切换 `.is-active` 与 `aria-current="location"`（不干扰全局指针 / 卡片脚本）；`prefers-reduced-motion: reduce` 下禁用目录与复制按钮过渡。
 
+## 阅读体验增强
+
+文章详情页在 Markdown 渲染与目录之外，补充了以下阅读体验能力（仅文章页输出相关元素与脚本，非文章页不显示）：
+
+- 顶部阅读进度条（`.reading-progress` / `data-reading-progress`）：固定在视口顶部（`z-index: 60`、`pointer-events: none` 不拦截点击与导航），SSR 初始 `scaleX(0)`，由文章页内联脚本按 `scrollY / (scrollHeight - innerHeight)` 计算并更新 accent 渐变进度；使用 passive `scroll` / `resize` 监听 + `requestAnimationFrame` 节流，`prefers-reduced-motion: reduce` 下取消过渡即时更新。
+- 回到顶部悬浮按钮（`.back-to-top` / `data-back-to-top`）：右下角毛玻璃圆钮（`backdrop-filter` + 高光内描边 + 柔和投影），滚动超过 `420px`（`BACK_TO_TOP_OFFSET`）后由 `data-visible="true"` 显示；点击回顶部，正常模式平滑滚动、`prefers-reduced-motion` 下即时跳转；打印时隐藏，暗色主题有深色玻璃覆盖。
+- 文章版权声明卡片（`.article-copyright` / `data-article-copyright`）：位于正文结束之后、评论区与上一篇/下一篇之前，展示作者（`SITE.brand`）、文章标题、canonical 原文链接（支持 Clipboard API 渐进增强的「复制链接」按钮，无 JS / 无 Clipboard API 时仅展示链接）、发布日期与更新日期（有更新时）、许可协议 `CC BY-NC-SA 4.0`（链接 `https://creativecommons.org/licenses/by-nc-sa/4.0/`）与中英文许可说明；暗色主题沿用 `.card` 深色玻璃。
+- 文章过期提醒（`.article-outdated` / `data-post-outdated`）：当最后更新时间（`updatedDate ?? pubDate`）距当前超过 `180` 天时，在正文顶部（首段 / 摘要前）显示柔和暖色提示条「本文最后更新于 {date}，已超过 {days} 天，内容可能已过时」及英文对应文案；未超过阈值不输出。阈值判断与日期计算抽为纯函数 `src/lib/article.ts`（`OUTDATED_THRESHOLD_DAYS`、`outdatedDays`、`isPostOutdated`、`getPostLastUpdated`），单测 `scripts/article.test.mjs` 使用固定 `now` 覆盖 180 天边界，不依赖真实当前日期。
+- 文案：相关按钮、版权字段、过期提醒均写入 `src/i18n/ui.ts` 的 `posts`（中英文）；`scripts/acceptance.mjs` 断言进度条、回到顶部、版权声明、复制链接、过期提醒逻辑与亮暗样式、reduced-motion 与打印隐藏。
+
+## 鼠标点击特效
+
+全站由 `ClickEffect.astro` 输出一个 `aria-hidden="true"` 的固定特效层（`.click-fx-layer`，`position: fixed; inset: 0; z-index: 55; pointer-events: none`），样式在 `src/styles/click-fx.css`（BaseLayout 引入），不影响布局、滚动、点击与 `prefers-reduced-motion`：
+
+- 触发条件：仅 `pointerdown` 主键（`event.button === 0` 且 `isPrimary !== false`）、`matchMedia('(hover: hover) and (pointer: fine)')` 设备且 `prefers-reduced-motion: reduce` 未开启时生效；输入框 / 文本域 / 下拉框 / `contenteditable` 内点击跳过；监听为 `{ passive: true }`，不调用 `preventDefault` / `stopPropagation`，不干扰链接、按钮、搜索弹窗、卡片与文本选择。
+- 效果：每次点击在指针位置生成一圈液态玻璃涟漪（`.click-fx-ripple`：细白玻璃边 + 粉紫冷光 + 560ms 扩散淡出）与 10–14 个向外飞散的粉彩粒子（`.click-fx-particle`，四角星 `is-star` / 花瓣 `is-petal` / 圆点 `is-dot` 混合，使用粉 `#ff8fc8`、薰衣草 `#c9b6f7`、天蓝 `#8fd0ff`、薄荷 `#a8f0e0`、金 `#ffd9a0`，随机角度 / 距离 / 大小 / 旋转 / 延迟，560–880ms 内带轻微下落与透明度衰减）。
+- 性能与清理：纯 CSS `transform` / `opacity` 动画，无 rAF 循环；单次最多 14 个粒子，同时存在的节点超过 140 个时跳过新特效；每个节点在 `animationend` 或 1100ms 兜底定时器后从 overlay 移除；触摸设备与 reduced-motion 下隐藏 overlay 且脚本不启用；无 JS 时仅为空的 `pointer-events: none` 容器，不影响页面。
+- `scripts/acceptance.mjs` 断言特效层标记、BaseLayout 引入、触发条件（主键 / hover+fine / reduced-motion / 输入框跳过 / 无 preventDefault）、粉彩配色、粒子数量上限与清理逻辑、样式动画与无外部资源。
+
 ## 液态玻璃与毛玻璃 UI
 
 - 卡片：`.card` 统一为毛玻璃 / 液态玻璃底——半透明玻璃背景（`color-mix(in srgb, var(--surface) 72%, transparent)` + 白色高光渐层）、`backdrop-filter: blur(16px) saturate(1.35)`（含 `-webkit-` 前缀）、细白/淡彩高光描边、`inset 0 1px 0` 顶部高光与彩色柔和投影；`.dark .card` 使用低透明深色玻璃底 + 亮边高光。所有 `.card`（文章卡、工具卡、侧栏卡、时间线卡、关于页人物/链接/社交/项目卡、TOC、留言 / 友链表单、404 等）共享该玻璃质感，同时保留各自强调色、`::before` 装饰与卡片翘动/光效（`backdrop-filter` 不影响 `transform` 翘动）。

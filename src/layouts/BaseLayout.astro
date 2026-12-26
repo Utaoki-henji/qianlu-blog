@@ -1,7 +1,10 @@
 ---
 import '../styles/global.css';
+import '../styles/glass-fx.css';
+import '../styles/click-fx.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import ClickEffect from '../components/ClickEffect.astro';
 import { DEFAULT_LANG, HTML_LANG, LANGS, OG_LOCALE, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
@@ -276,6 +279,7 @@ const siteBgStars = Array.from({ length: 18 }, (_, i) => ({
       <div class="site-bg-vignette"></div>
       <div class="site-bg-noise"></div>
     </div>
+    <ClickEffect />
     <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} overlayTheme={overlayTheme} />
     <main
       class:list={[

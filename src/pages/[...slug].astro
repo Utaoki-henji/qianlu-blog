@@ -13,6 +13,12 @@ import GalleryGrid from '../components/GalleryGrid.tsx';
 import { HTML_LANG, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { formatDate, formatMonth, readingMinutes } from '../lib/format';
+import {
+  ARTICLE_LICENSE,
+  OUTDATED_THRESHOLD_DAYS,
+  getPostLastUpdated,
+  isPostOutdated
+} from '../lib/article';
 import { getPosts, getFriendLinks, getPhotos, getSiteStats, type SitePost } from '../lib/content';
 import { parseSlug, type ResolvedRoute } from '../lib/routes';
 import { TOOLS, getTool } from '../data/tools';
@@ -136,6 +142,9 @@ let hasAlternates = true;
 
 let post: SitePost | undefined;
 let postHeadings: { depth: number; slug: string; text: string }[] = [];
+let postCanonicalUrl = '';
+let postLastUpdated: Date | undefined;
+let postOutdated = false;
 const tool = props.kind === 'tool' ? getTool(props.slug) : undefined;
 
 if (notFound) {
@@ -176,20 +185,24 @@ if (notFound) {
   post = allPosts.find((item) => item.slug === props.slug);
   if (!post) throw new Error(`Post not found: ${props.slug} (${lang})`);
   postHeadings = post.headings;
+  postCanonicalUrl = new URL(localizePath(basePath, lang), site).href;
+  const lastUpdated = getPostLastUpdated(post);
+  postLastUpdated = lastUpdated;
+  postOutdated = isPostOutdated(lastUpdated);
   pageTitle = `${post.title} | ${SITE.brand}`;
   pageDescription = post.description;
   ogType = 'article';
   ogImage = post.cover;
   publishedTime = post.pubDate.toISOString();
-  modifiedTime = (post.updatedDate ?? post.pubDate).toISOString();
-  const postUrl = new URL(localizePath(basePath, lang), site).href;
+  modifiedTime = lastUpdated.toISOString();
+  const postUrl = postCanonicalUrl;
   jsonLd = [
     {
       '@type': 'BlogPosting',
       headline: post.title,
       description: post.description,
       datePublished: post.pubDate.toISOString(),
-      dateModified: (post.updatedDate ?? post.pubDate).toISOString(),
+      dateModified: lastUpdated.toISOString(),
       inLanguage: HTML_LANG[lang],
       articleSection: post.category,
       keywords: post.tags.join(', '),
@@ -793,6 +806,9 @@ const featuredPosts = allPosts.slice(0, 3);
   {
     props.kind === 'post' && post && (
       <>
+        <div class="reading-progress" aria-hidden="true" data-reading-progress>
+          <span style="transform: scaleX(0)"></span>
+        </div>
         <header class="post-banner relative isolate overflow-hidden">
           {post.cover ? (
             <div aria-hidden="true" class="post-banner-cover absolute inset-0">
@@ -884,6 +900,19 @@ const featuredPosts = allPosts.slice(0, 3);
           <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div class="min-w-0 space-y-6">
               <article class="card min-w-0 p-5 sm:p-9">
+                {postOutdated && postLastUpdated && (
+                  <div class="article-outdated" role="note" data-post-outdated>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                      <circle cx="12" cy="12" r="9"></circle>
+                      <path d="M12 7v5l3 2"></path>
+                    </svg>
+                    <p>
+                      {t.posts.outdatedNotice
+                        .replace('{date}', formatDate(postLastUpdated, lang))
+                        .replace('{days}', String(OUTDATED_THRESHOLD_DAYS))}
+                    </p>
+                  </div>
+                )}
                 <div class="prose" set:html={post.html} />
 
                 <footer class="mt-10 border-t border-line pt-5">
@@ -900,6 +929,67 @@ const featuredPosts = allPosts.slice(0, 3);
                   </a>
                 </footer>
               </article>
+
+              <section class="card article-copyright p-5 sm:p-7" data-article-copyright>
+                <h2 class="widget-title">{t.posts.copyrightTitle}</h2>
+                <dl class="article-copyright-grid">
+                  <div class="article-copyright-item">
+                    <dt>{t.posts.copyrightAuthor}</dt>
+                    <dd>{SITE.brand}</dd>
+                  </div>
+                  <div class="article-copyright-item">
+                    <dt>{t.posts.copyrightPostTitle}</dt>
+                    <dd>{post.title}</dd>
+                  </div>
+                  <div class="article-copyright-item article-copyright-wide">
+                    <dt>{t.posts.copyrightLink}</dt>
+                    <dd class="article-copyright-link-row">
+                      <a href={postCanonicalUrl} class="article-copyright-link">
+                        {postCanonicalUrl}
+                      </a>
+                      <button
+                        type="button"
+                        class="copyright-copy-btn"
+                        data-copy-link={postCanonicalUrl}
+                        data-copied-label={t.posts.linkCopied}
+                        hidden
+                      >
+                        {t.posts.copyLink}
+                      </button>
+                    </dd>
+                  </div>
+                  <div class="article-copyright-item">
+                    <dt>{t.posts.copyrightPublished}</dt>
+                    <dd>
+                      <time datetime={post.pubDate.toISOString()}>{formatDate(post.pubDate, lang)}</time>
+                    </dd>
+                  </div>
+                  {post.updatedDate && (
+                    <div class="article-copyright-item">
+                      <dt>{t.posts.copyrightUpdated}</dt>
+                      <dd>
+                        <time datetime={post.updatedDate.toISOString()}>{formatDate(post.updatedDate, lang)}</time>
+                      </dd>
+                    </div>
+                  )}
+                  <div class="article-copyright-item">
+                    <dt>{t.posts.copyrightLicense}</dt>
+                    <dd>
+                      <a
+                        href={ARTICLE_LICENSE.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="article-copyright-license"
+                      >
+                        {ARTICLE_LICENSE.name}
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+                <p class="article-copyright-note">
+                  {t.posts.copyrightLicenseNote.replace('{license}', ARTICLE_LICENSE.name)}
+                </p>
+              </section>
 
               <Comments lang={lang} target={`post:${post.slug}`} />
             </div>
@@ -957,7 +1047,21 @@ const featuredPosts = allPosts.slice(0, 3);
           )}
         </div>
 
-        {/* 文章正文增强：代码块头部 / 复制按钮与目录滚动高亮（渐进增强，无 JS 可读） */}
+        <button
+          type="button"
+          class="back-to-top"
+          data-back-to-top
+          data-visible="false"
+          aria-label={t.posts.backToTop}
+          title={t.posts.backToTop}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 19V5"></path>
+            <path d="m5 12 7-7 7 7"></path>
+          </svg>
+        </button>
+
+        {/* 文章正文增强：代码块头部 / 复制按钮、目录滚动高亮、阅读进度与回到顶部（渐进增强，无 JS 可读） */}
         <script is:inline>
     (function () {
       var prose = document.querySelector('.prose');
@@ -1014,47 +1118,94 @@ const featuredPosts = allPosts.slice(0, 3);
         wrapper.appendChild(pre);
       });
 
+      Array.prototype.forEach.call(document.querySelectorAll('[data-copy-link]'), function (copyLinkBtn) {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+        copyLinkBtn.hidden = false;
+        var copyLinkLabel = copyLinkBtn.textContent;
+        var linkCopiedLabel = copyLinkBtn.getAttribute('data-copied-label') || copyLinkLabel;
+        var linkResetTimer = null;
+        copyLinkBtn.addEventListener('click', function () {
+          var url = copyLinkBtn.getAttribute('data-copy-link') || '';
+          navigator.clipboard.writeText(url).then(
+            function () {
+              copyLinkBtn.textContent = linkCopiedLabel;
+              copyLinkBtn.dataset.copied = 'true';
+              if (linkResetTimer) window.clearTimeout(linkResetTimer);
+              linkResetTimer = window.setTimeout(function () {
+                copyLinkBtn.textContent = copyLinkLabel;
+                delete copyLinkBtn.dataset.copied;
+              }, 1600);
+            },
+            function () {}
+          );
+        });
+      });
+
       var tocEntries = [];
       Array.prototype.forEach.call(document.querySelectorAll('[data-toc] a[href^="#"]'), function (link) {
         var id = decodeURIComponent(link.getAttribute('href').slice(1));
         var heading = document.getElementById(id);
         if (heading) tocEntries.push({ link: link, heading: heading });
       });
-      if (tocEntries.length) {
-        var activeId = null;
-        var setActive = function (id) {
-          if (id === activeId) return;
-          activeId = id;
-          tocEntries.forEach(function (entry) {
-            var on = entry.heading.id === id;
-            entry.link.classList.toggle('is-active', on);
-            if (on) entry.link.setAttribute('aria-current', 'location');
-            else entry.link.removeAttribute('aria-current');
-          });
-        };
-        var updateToc = function () {
-          var current = tocEntries[0].heading.id;
-          for (var i = 0; i < tocEntries.length; i++) {
-            if (tocEntries[i].heading.getBoundingClientRect().top <= 140) current = tocEntries[i].heading.id;
-            else break;
-          }
-          setActive(current);
-        };
-        var ticking = false;
-        window.addEventListener(
-          'scroll',
-          function () {
-            if (ticking) return;
-            ticking = true;
-            window.requestAnimationFrame(function () {
-              ticking = false;
-              updateToc();
-            });
-          },
-          { passive: true }
-        );
-        updateToc();
+      var activeId = null;
+      var updateToc = function () {
+        if (!tocEntries.length) return;
+        var current = tocEntries[0].heading.id;
+        for (var i = 0; i < tocEntries.length; i++) {
+          if (tocEntries[i].heading.getBoundingClientRect().top <= 140) current = tocEntries[i].heading.id;
+          else break;
+        }
+        if (current === activeId) return;
+        activeId = current;
+        tocEntries.forEach(function (entry) {
+          var on = entry.heading.id === current;
+          entry.link.classList.toggle('is-active', on);
+          if (on) entry.link.setAttribute('aria-current', 'location');
+          else entry.link.removeAttribute('aria-current');
+        });
+      };
+
+      var progressBar = document.querySelector('[data-reading-progress] > span');
+      var backToTop = document.querySelector('[data-back-to-top]');
+      var BACK_TO_TOP_OFFSET = 420;
+      var updateProgress = function () {
+        if (!progressBar) return;
+        var doc = document.documentElement;
+        var scrollTop = window.scrollY || window.pageYOffset || doc.scrollTop || 0;
+        var max = (doc.scrollHeight || 0) - window.innerHeight;
+        var progress = max > 0 ? scrollTop / max : 0;
+        progress = Math.max(0, Math.min(1, progress));
+        progressBar.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+      };
+      var updateBackToTop = function () {
+        if (!backToTop) return;
+        var scrollTop = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        backToTop.setAttribute('data-visible', scrollTop > BACK_TO_TOP_OFFSET ? 'true' : 'false');
+      };
+      if (backToTop) {
+        backToTop.addEventListener('click', function () {
+          var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        });
       }
+
+      var ticking = false;
+      var updateOnScroll = function () {
+        updateToc();
+        updateProgress();
+        updateBackToTop();
+      };
+      var requestUpdate = function () {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+          ticking = false;
+          updateOnScroll();
+        });
+      };
+      window.addEventListener('scroll', requestUpdate, { passive: true });
+      window.addEventListener('resize', requestUpdate, { passive: true });
+      requestUpdate();
     })();
   </script>
       </>
