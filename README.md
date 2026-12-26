@@ -175,7 +175,7 @@ src/
 ├── data/
 │   ├── tools.ts     # 开源工具数据（中英文内容）
 │   ├── journey.ts   # 摄影之路四阶段
-│   ├── people.ts    # 关于页双人开发者资料（纤璐不会玩摄影 / 痕迹）
+│   ├── people.ts    # 关于页双人开发者资料（纤璐不会玩摄影 / 本兮味的紫诏）
 │   ├── social.ts    # 社交平台链接
 │   └── site.ts      # 站点名、作者、占位域名、建站日期 startedAt
 ├── i18n/
@@ -225,9 +225,9 @@ draft: false          # 可选，true 不参与路由/列表
 
 `/about/` 与 `/en/about/` 展示两位共同维护者：资料集中在 `src/data/people.ts`（姓名、GitHub 头像、角色、中英文简介与站外链接），页面在 `[...slug].astro` 的 `about` 分支渲染。
 
-- 页头保留「关于」标题与双人 lead；「我们是谁 / Who we are」为响应式双列卡片：纤璐不会玩摄影（独立创作者 · 开发者，GitHub `QianQianLuLu1`）与痕迹（开发者 · 喵星图 3.0 架构师，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色标签、简介与 `target="_blank" rel="noopener noreferrer"` 站外链接。
+- 页头保留「关于」标题与双人 lead；「我们是谁 / Who we are」为响应式双列卡片：纤璐不会玩摄影（独立创作者 · 开发者，GitHub `QianQianLuLu1`）与本兮味的紫诏（开发者 · 喵星图 3.0 插件化架构设计者，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`；简介含兮饭、弘建通前架构师与多个线上项目大规模重构、国家美术学院与厦门某大宗商品贸易公司客串 AI 讲师、CSDN 摆烂博主、喵星图 3.0 插件化架构设计者并与纤璐共同维护喵星图生态、无限暖暖/星际战甲/永劫无间玩家），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色标签、简介与 `target="_blank" rel="noopener noreferrer"` 站外链接。
 - 保留「在做的事」标签区、「全网同名：纤璐不会玩摄影」社交链接盒与页面下方的「摄影之路」（`JOURNEY_STAGES`）版块。
-- 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与痕迹 `/#person-henji`），两人的 `jobTitle` 随语言切换，痕迹附 GitHub 与个人站 `sameAs`。
+- 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与本兮味的紫诏 `/#person-henji`，`alternateName` 为 `Utaoki-henji`），两人的 `jobTitle` 随语言切换，本兮味的紫诏附 GitHub 与个人站 `sameAs`。
 
 ## 作品集照片
 

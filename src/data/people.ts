@@ -48,18 +48,20 @@ export const PEOPLE: readonly Person[] = [
   },
   {
     id: 'henji',
-    name: '痕迹',
+    name: '本兮味的紫诏',
     avatar: 'https://github.com/Utaoki-henji.png?size=200',
     role: {
-      zh: '开发者 · 喵星图 3.0 架构师',
-      en: 'Developer · MeowStarMap 3.0 Architect'
+      zh: '开发者 · 喵星图 3.0 插件化架构设计者',
+      en: 'Developer · MeowStarMap 3.0 Plugin Architecture Designer'
     },
     bio: {
       zh: [
-        '我是痕迹，一名开发者，和纤璐一样写代码。我在喵星图 3.0 中担任架构师，与纤璐一起维护喵星图、瞬选灵眸等开源工具和这个站点。'
+        '我是本兮味的紫诏，兮饭一枚；弘建通前架构师，曾负责过多个线上项目的大规模重构。国家美术学院、厦门某大宗商品贸易公司客串 AI 讲师，CSDN 摆烂博主。',
+        '喵星图 3.0 插件化架构设计者，与纤璐不会玩摄影共同维护喵星图生态；也是一名无限暖暖玩家、星际战甲玩家、永劫无间玩家。'
       ],
       en: [
-        "I'm 痕迹 (Henji), a developer who writes code like QianLu. I serve as the architect of MeowStarMap 3.0, maintaining open-source tools such as MeowStarMap and FlashGaze — and this site — together with QianLu."
+        "I'm 本兮味的紫诏, a 兮饭 (fan of Benxi); former architect at 弘建通 (Hongjiantong), where I led large-scale refactors of multiple production projects. I've also been a guest AI lecturer at 国家美术学院 (National Academy of Fine Arts) and a major commodities trading company in Xiamen, and I'm a self-described slacking blogger on CSDN.",
+        'I designed the plugin architecture for MeowStarMap 3.0 and co-maintain the MeowStarMap ecosystem with 纤璐不会玩摄影; off the clock, I play Infinity Nikki, Warframe, and Naraka: Bladepoint.'
       ]
     },
     links: [

@@ -273,15 +273,28 @@ try {
   for (const text of [
     '我们是谁',
     '纤璐不会玩摄影',
-    '痕迹',
+    '本兮味的紫诏',
     '独立创作者 · 开发者',
-    '开发者 · 喵星图 3.0 架构师',
+    '开发者 · 喵星图 3.0 插件化架构设计者',
+    '兮饭一枚',
+    '弘建通前架构师',
+    '大规模重构',
+    '国家美术学院',
+    '厦门某大宗商品贸易公司',
+    'AI 讲师',
+    'CSDN 摆烂博主',
+    '共同维护喵星图生态',
+    '无限暖暖玩家',
+    '星际战甲玩家',
+    '永劫无间玩家',
     '在做的事',
     '全网同名：纤璐不会玩摄影',
     '摄影之路'
   ]) {
     assert.ok(aboutHtmlDecoded.includes(text), `中文关于页应包含「${text}」`)
   }
+  assert.ok(!aboutHtmlDecoded.includes('痕迹'), '中文关于页不应再出现旧名「痕迹」')
+  assert.ok(!aboutHtmlDecoded.includes('喵星图 3.0 架构师'), '中文关于页不应再出现旧角色「喵星图 3.0 架构师」')
   assert.ok(aboutHtmlDecoded.includes('两位开发者共同维护'), '中文关于页 description 应体现两位开发者')
   assert.ok(
     aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
@@ -289,7 +302,7 @@ try {
   )
   const aboutAvatars = [
     ['https://github.com/QianQianLuLu1.png?size=200', '纤璐不会玩摄影'],
-    ['https://github.com/Utaoki-henji.png?size=200', '痕迹']
+    ['https://github.com/Utaoki-henji.png?size=200', '本兮味的紫诏']
   ]
   for (const [label, html] of [
     ['中文关于页', aboutHtmlDecoded],
@@ -308,14 +321,28 @@ try {
   for (const text of [
     'Who we are',
     '纤璐不会玩摄影',
-    '痕迹',
+    '本兮味的紫诏',
     'Independent Creator · Developer',
-    'Developer · MeowStarMap 3.0 Architect',
+    'Developer · MeowStarMap 3.0 Plugin Architecture Designer',
+    '兮饭 (fan of Benxi)',
+    'former architect at 弘建通 (Hongjiantong)',
+    'large-scale refactors',
+    'National Academy of Fine Arts',
+    'Xiamen',
+    'guest AI lecturer',
+    'CSDN',
+    'plugin architecture for MeowStarMap 3.0',
+    'MeowStarMap ecosystem',
+    'Infinity Nikki',
+    'Warframe',
+    'Naraka: Bladepoint',
     "What we're working on",
     'The Photography Journey'
   ]) {
     assert.ok(enAboutHtml.includes(text), `英文关于页应包含「${text}」`)
   }
+  assert.ok(!enAboutHtml.includes('痕迹'), '英文关于页不应再出现旧名「痕迹」')
+  assert.ok(!enAboutHtml.includes('MeowStarMap 3.0 Architect'), '英文关于页不应再出现旧角色')
   assert.ok(enAboutHtml.includes('two developers'), '英文关于页 description 应体现两位开发者')
   for (const [label, html] of [
     ['中文关于页', aboutHtmlDecoded],
@@ -336,7 +363,10 @@ try {
     }
     assert.ok(html.includes('GitHub'), `${label}应显示 GitHub 链接文案`)
   }
-  assert.ok(aboutHtmlDecoded.includes('个人站') && enAboutHtml.includes('Website'), '痕迹个人站链接应使用对应语言文案')
+  assert.ok(
+    aboutHtmlDecoded.includes('个人站') && enAboutHtml.includes('Website'),
+    '本兮味的紫诏个人站链接应使用对应语言文案'
+  )
 
   const ldBlocksOf = (html) =>
     [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
@@ -344,23 +374,30 @@ try {
   const aboutPageLd = aboutLdBlocks.find((item) => item['@type'] === 'AboutPage')
   assert.ok(aboutPageLd, '关于页应输出 AboutPage JSON-LD')
   assert.ok(Array.isArray(aboutPageLd.mainEntity) && aboutPageLd.mainEntity.length === 2, 'AboutPage.mainEntity 应引用两位开发者')
-  const aboutHenjiLd = aboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '痕迹')
-  assert.ok(aboutHenjiLd, '关于页 JSON-LD 应包含痕迹 Person')
-  assert.ok(aboutHenjiLd.jobTitle.includes('喵星图 3.0 架构师'), '痕迹 jobTitle 应体现喵星图 3.0 架构师')
+  const aboutHenjiLd = aboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '本兮味的紫诏')
+  assert.ok(aboutHenjiLd, '关于页 JSON-LD 应包含本兮味的紫诏 Person')
+  assert.ok(
+    aboutHenjiLd.jobTitle.includes('喵星图 3.0 插件化架构设计者'),
+    '本兮味的紫诏 jobTitle 应体现喵星图 3.0 插件化架构设计者'
+  )
+  const henjiAlternate = Array.isArray(aboutHenjiLd.alternateName)
+    ? aboutHenjiLd.alternateName
+    : [aboutHenjiLd.alternateName]
+  assert.ok(henjiAlternate.includes('Utaoki-henji'), '本兮味的紫诏 alternateName 应保留 Utaoki-henji')
   assert.ok(
     aboutHenjiLd.sameAs.includes('https://github.com/Utaoki-henji') &&
       aboutHenjiLd.sameAs.includes('https://www.utaoki.online'),
-    '痕迹 Person 应包含 GitHub 与个人站'
+    '本兮味的紫诏 Person 应包含 GitHub 与个人站'
   )
   const aboutQianluLd = aboutLdBlocks.find(
     (item) => item['@type'] === 'Person' && typeof item.jobTitle === 'string' && item.jobTitle.includes('独立创作者')
   )
   assert.ok(aboutQianluLd, '关于页 JSON-LD 应包含纤璐 Person 与角色')
   const enAboutLdBlocks = ldBlocksOf(enAbout.text)
-  const enAboutHenjiLd = enAboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '痕迹')
+  const enAboutHenjiLd = enAboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '本兮味的紫诏')
   assert.ok(
-    enAboutHenjiLd?.jobTitle?.includes('MeowStarMap 3.0 Architect'),
-    '英文关于页 JSON-LD 应包含英文架构师角色'
+    enAboutHenjiLd?.jobTitle?.includes('MeowStarMap 3.0 Plugin Architecture Designer'),
+    '英文关于页 JSON-LD 应包含英文插件化架构设计者角色'
   )
 
   // 页脚 ICP 备案：中英文与各页面页脚都显示备案号并链接工信部备案系统

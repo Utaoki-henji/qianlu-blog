@@ -304,12 +304,12 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     assert.equal(aboutRes.status, 200, '关于页应返回 200')
     const aboutHtml = aboutRes.text
     assert.ok(
-      aboutHtml.includes('痕迹') && aboutHtml.includes('喵星图 3.0 架构师'),
-      '关于页应包含两位开发者信息与痕迹的角色'
+      aboutHtml.includes('本兮味的紫诏') && aboutHtml.includes('喵星图 3.0 插件化架构设计者'),
+      '关于页应包含两位开发者信息与本兮味的紫诏的角色'
     )
     assert.ok(
       aboutHtml.includes('https://github.com/Utaoki-henji') && aboutHtml.includes('https://www.utaoki.online'),
-      '关于页应包含痕迹的 GitHub 与个人站链接'
+      '关于页应包含本兮味的紫诏的 GitHub 与个人站链接'
     )
     for (const [label, html, files] of [
       ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],

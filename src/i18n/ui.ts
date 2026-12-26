@@ -172,7 +172,7 @@ export const ui = {
     },
     about: {
       title: '关于',
-      description: '关于纤璐不会玩摄影与痕迹：两位开发者共同维护的个人主页，记录摄影作品、计算机科普与喵星图、瞬选灵眸等开源工具。',
+      description: '关于纤璐不会玩摄影与本兮味的紫诏：两位开发者共同维护的个人主页，记录摄影作品、计算机科普与喵星图、瞬选灵眸等开源工具。',
       lead: '两位开发者，一起记录光、代码与开源工具',
       whoTitle: '我们是谁',
       doingTitle: '在做的事',
@@ -390,7 +390,7 @@ export const ui = {
     },
     about: {
       title: 'About',
-      description: 'About 纤璐不会玩摄影 and 痕迹 (Henji): two developers sharing this personal site, photography, computer-science explainers, and open-source tools including MeowStarMap and FlashGaze.',
+      description: 'About 纤璐不会玩摄影 and 本兮味的紫诏: two developers sharing this personal site, photography, computer-science explainers, and open-source tools including MeowStarMap and FlashGaze.',
       lead: 'Two developers — photography, code, and open-source tools',
       whoTitle: 'Who we are',
       doingTitle: "What we're working on",
