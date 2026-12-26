@@ -339,6 +339,39 @@ try {
     aboutHtmlDecoded.includes('data-about-person="qianlu"') && aboutHtmlDecoded.includes('data-about-person="henji"'),
     '中文关于页页头应包含两位人物视觉锚点'
   )
+  // 顶部复用文章详情页通栏 post-banner 横幅（天空 + 云团 + 星星 + 波浪 + 白色标题/描述）
+  for (const [label, html, title] of [
+    ['中文关于页', aboutHtmlDecoded, '关于'],
+    ['英文关于页', enAboutHtml, 'About']
+  ]) {
+    assert.match(
+      html,
+      /<header[^>]*class="post-banner[^"]*"[^>]*data-about-hero/,
+      `${label}顶部应为通栏 post-banner 横幅`
+    )
+    assert.ok(html.includes('post-banner-sky'), `${label}横幅应包含暮色天空背景`)
+    assert.ok(
+      html.includes('post-cloud-a') && html.includes('post-cloud-d'),
+      `${label}横幅应包含云团装饰`
+    )
+    assert.ok(html.includes('post-banner-stars') && html.includes('hero-star'), `${label}横幅应包含星星`)
+    assert.ok(
+      html.includes('post-banner-wave') && html.includes('post-banner-wave-track'),
+      `${label}横幅应包含底部波浪`
+    )
+    assert.ok(html.includes('post-banner-title'), `${label}横幅应包含白色大标题结构`)
+    assert.ok(html.includes('post-banner-desc'), `${label}横幅应包含 lead 描述结构`)
+    assert.match(
+      html,
+      new RegExp(`<h1[^>]*class="post-banner-title[^"]*"[^>]*>${title}</h1>`),
+      `${label}横幅应渲染 h1 白色标题「${title}」`
+    )
+    assert.ok(
+      !html.includes('about-hero-title') && !html.includes('about-hero-watermark'),
+      `${label}不应残留旧 about-hero 标记`
+    )
+    assert.ok(!html.includes('post-pill-accent'), `${label}横幅不应再出现品牌胶囊标签`)
+  }
   const aboutAvatars = [
     ['qianlu', 'https://github.com/QianQianLuLu1.png?size=200', '纤璐不会玩摄影'],
     ['henji', 'https://github.com/Utaoki-henji.png?size=200', '本兮味的紫诏']

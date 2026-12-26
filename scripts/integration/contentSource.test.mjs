@@ -319,6 +319,20 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       assert.ok(aboutHtml.includes(marker), `关于页应包含新设计区块 ${marker}`)
     }
     assert.ok(
+      aboutHtml.includes('post-banner') &&
+        aboutHtml.includes('post-banner-sky') &&
+        aboutHtml.includes('post-banner-clouds') &&
+        aboutHtml.includes('post-banner-stars') &&
+        aboutHtml.includes('post-banner-wave') &&
+        aboutHtml.includes('post-banner-title'),
+      '关于页顶部应复用文章详情页通栏 post-banner 横幅'
+    )
+    assert.ok(
+      !aboutHtml.includes('about-hero-title') && !aboutHtml.includes('about-hero-watermark'),
+      '关于页不应残留旧 about-hero 标记'
+    )
+    assert.ok(!aboutHtml.includes('post-pill-accent'), '关于页横幅不应再出现品牌胶囊标签')
+    assert.ok(
       !aboutHtml.includes('data-about-journey') && !aboutHtml.includes('摄影之路'),
       '关于页不应再渲染摄影之路区块'
     )

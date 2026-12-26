@@ -81,13 +81,6 @@ const ringStars = Array.from({ length: 12 }, (_, i) => {
     r: i % 3 === 0 ? 3.4 : 1.8
   };
 });
-const aboutStars = Array.from({ length: 14 }, (_, i) => ({
-  x: ((i * 29 + 7) % 94) + 3,
-  y: ((i * 41 + 11) % 76) + 8,
-  s: i % 4 === 0 ? 2.5 : 1.5,
-  d: ((i * 13) % 50) / 10
-}));
-
 const activeNav: NavKey | undefined = notFound
   ? undefined
   : props.kind === 'home'
@@ -422,8 +415,8 @@ const featuredPosts = allPosts.slice(0, 3);
   jsonLd={jsonLd}
   noindex={notFound}
   hasAlternates={notFound ? false : hasAlternates}
-  heroOverlay={!notFound && (props.kind === 'home' || props.kind === 'post')}
-  wide={!notFound && props.kind === 'post'}
+  heroOverlay={!notFound && (props.kind === 'home' || props.kind === 'post' || props.kind === 'about')}
+  wide={!notFound && (props.kind === 'post' || props.kind === 'about')}
 >
   {notFound ? (
     <NotFoundContent lang={lang} />
@@ -1092,42 +1085,37 @@ const featuredPosts = allPosts.slice(0, 3);
   {
     props.kind === 'about' && (
       <>
-        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.about }]} />
-
-        <section class="about-hero" data-about-hero aria-labelledby="about-title">
-          <div aria-hidden="true" class="about-hero-watermark">ABOUT</div>
-          <svg aria-hidden="true" focusable="false" class="about-hero-rings" viewBox="0 0 400 400" fill="none">
-            <circle cx="200" cy="200" r="170" stroke="currentColor" stroke-width="1" stroke-dasharray="2 10"></circle>
-            <circle cx="200" cy="200" r="130" stroke="currentColor" stroke-width="0.8" opacity="0.7"></circle>
-            <circle cx="200" cy="200" r="86" stroke="currentColor" stroke-width="0.6" opacity="0.5"></circle>
-          </svg>
-          <div aria-hidden="true" class="about-hero-stars">
-            {aboutStars.map((star) => (
+        <header class="post-banner relative isolate overflow-hidden" data-about-hero>
+          <div aria-hidden="true" class="post-banner-sky absolute inset-0" />
+          <div aria-hidden="true" class="post-banner-clouds absolute inset-0">
+            <span class="post-cloud post-cloud-a" />
+            <span class="post-cloud post-cloud-b" />
+            <span class="post-cloud post-cloud-c" />
+            <span class="post-cloud post-cloud-d" />
+          </div>
+          <div aria-hidden="true" class="post-banner-stars absolute inset-0">
+            {heroStars.slice(0, 16).map((star) => (
               <span
-                class="about-hero-star"
-                style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-delay:${star.d}s`}
+                class="hero-star"
+                style={`left:${star.x}%;top:${star.y}%;width:${Math.max(1.5, star.s - 0.5)}px;height:${Math.max(1.5, star.s - 0.5)}px;animation-delay:${star.d}s`}
               />
             ))}
           </div>
-          <div class="relative z-10 px-5 py-9 sm:px-9 sm:py-11">
-            <p class="about-hero-kicker">
-              <span aria-hidden="true" class="text-accent">✦</span>
-              {SITE.brand}
-              <span aria-hidden="true" class="text-accent">✦</span>
-            </p>
-            <h1 id="about-title" class="about-hero-title">{t.about.title}</h1>
-            <p class="about-hero-lead">{t.about.lead}</p>
+
+          <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-24 pt-36 sm:px-6 md:pb-28 md:pt-32">
+            <h1 id="about-title" class="post-banner-title">{t.about.title}</h1>
+            <p class="post-banner-desc mt-4 max-w-2xl">{t.about.lead}</p>
             <div class="mt-7 flex flex-wrap gap-3">
               {PEOPLE.map((person) => (
                 <a
                   href={`#person-${person.id}`}
-                  class="about-hero-person group"
+                  class="about-banner-person"
                   data-about-person={person.id}
                 >
-                  <span class="relative grid h-11 w-11 shrink-0 place-items-center">
+                  <span class="relative grid h-9 w-9 shrink-0 place-items-center">
                     <span
                       aria-hidden="true"
-                      class="absolute inset-0 grid place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent ring-1 ring-line"
+                      class="absolute inset-0 grid place-items-center rounded-full bg-white/20 text-xs font-bold text-white ring-1 ring-white/30"
                     >
                       {person.name.slice(0, 1)}
                     </span>
@@ -1137,23 +1125,34 @@ const featuredPosts = allPosts.slice(0, 3);
                       loading="lazy"
                       decoding="async"
                       referrerpolicy="no-referrer"
-                      class="relative h-11 w-11 rounded-full border border-line object-cover"
+                      class="relative h-9 w-9 rounded-full border border-white/35 object-cover"
                       onerror="this.remove()"
                     />
                   </span>
                   <span class="min-w-0">
-                    <span class="block text-sm font-semibold text-ink transition group-hover:text-accent">
-                      {person.name}
-                    </span>
-                    <span class="block truncate text-xs text-muted">{person.role[lang]}</span>
+                    <span class="block text-sm font-semibold leading-snug text-white">{person.name}</span>
+                    <span class="block truncate text-xs leading-snug text-white/75">{person.role[lang]}</span>
                   </span>
                 </a>
               ))}
             </div>
           </div>
-        </section>
 
-        <div class="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div aria-hidden="true" class="post-banner-wave">
+            <div class="post-banner-wave-track">
+              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
+              </svg>
+              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
+              </svg>
+            </div>
+          </div>
+        </header>
+
+        <div class="mx-auto w-full max-w-6xl px-4 pb-10 pt-7 sm:px-6">
+          <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.about }]} />
+          <div class="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0 space-y-7">
             <section aria-labelledby="about-who-title" data-about-who>
               <div class="flex flex-wrap items-end justify-between gap-2">
@@ -1314,6 +1313,7 @@ const featuredPosts = allPosts.slice(0, 3);
           </div>
 
           <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
+          </div>
         </div>
       </>
     )

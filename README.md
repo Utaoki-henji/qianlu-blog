@@ -225,19 +225,19 @@ draft: false          # 可选，true 不参与路由/列表
 
 `/about/` 与 `/en/about/` 展示两位共同维护者：资料集中在 `src/data/people.ts`（姓名、GitHub 头像、角色、中英文简介与站外链接），页面在 `[...slug].astro` 的 `about` 分支渲染。
 
-- 页头为有氛围的 About 封面区（`data-about-hero`：粉紫渐变、淡星点与 SVG 光环、ABOUT 水印，标题「关于」、lead 与两位人物头像/名字锚点，点击可跳到人物卡）；下方保持左主栏 + 右侧 `Sidebar` 布局，分区块以 `data-about-*` 标记。
+- 顶部复用文章详情页的通栏 `post-banner` 横幅（`data-about-hero`：`.post-banner-sky` 暮色天空、4 个 `.post-cloud` 云团、`.hero-star` 星星与 `.post-banner-wave` 底部波浪，无封面图；BaseLayout 对关于页开启 `wide` 与 Header `overlay`）。横幅内容区直接以白色 `.post-banner-title` 大标题「关于 / About」开头（无品牌胶囊标签），下接 `.post-banner-desc` lead 与两位人物头像/名字/角色胶囊锚点（点击跳到下方 `#person-*` 人物卡）；横幅下方恢复 `max-w-6xl` 正常宽度容器，`Breadcrumbs` 与文章页一致放在横幅下方，随后进入 `items-start` 两栏布局（左主栏 + 右侧 `Sidebar`），分区块以 `data-about-*` 标记。
 - 「我们是谁 / Who we are」为响应式双列 Bento 资料卡（`data-about-who`，卡片带各自强调色与顶部渐变条）：纤璐不会玩摄影（开发者 · 摄影创作者 / Developer · Photographer，GitHub `QianQianLuLu1`）与本兮味的紫诏（开发者 · 喵星图 3.0 插件化架构设计者，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`；简介含兮饭、弘建通前架构师与多个线上项目大规模重构、国家美术学院与厦门某大宗商品贸易公司客串 AI 讲师、CSDN 摆烂博主、喵星图 3.0 插件化架构设计者并与纤璐共同维护喵星图生态、无限暖暖/星际战甲/永劫无间玩家），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色 pill、简介与按钮式站外链接（`target="_blank" rel="noopener noreferrer"`）。
 - 「在做的事」标签区与「全网同名：纤璐不会玩摄影」社交链接盒（改用 `SocialIcon` 图标卡片，中英文文案不变）并排成 Bento 行；下方「项目与生态」区块（`data-about-projects`）提供喵星图官网 `https://meow.qianqianlulu.cn` 与瞬选灵眸仓库 `https://github.com/QianQianLuLu1/FlashGaze` 入口。关于页不再渲染「摄影之路」区块（`src/data/journey.ts` 数据暂保留，`about.journeyTitle/journeyLead` 文案已移除）。
 - 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与本兮味的紫诏 `/#person-henji`，`alternateName` 为 `Utaoki-henji`），两人的 `jobTitle` 随语言切换（纤璐为「开发者 · 摄影创作者 / Developer · Photographer」），本兮味的紫诏附 GitHub 与个人站 `sameAs`。
-- 新增样式集中在 `src/styles/global.css` 的「关于页」段落（`.about-hero*`、`.about-person-card`、`.about-journey*` 等），使用主题 CSS 变量与 `color-mix`，适配亮/暗主题与 `prefers-reduced-motion`；不引入新依赖或外部图片，无 JS 也能完整阅读。
+- 关于页专属样式集中在 `src/styles/global.css` 的「关于页」段落（`.about-banner-person`、`.about-section-heading`、`.about-person-card`、`.about-social-link`、`.about-project-card` 等；顶部背景/云/星/波浪直接复用 `.post-banner*` 现成样式与媒体查询），使用主题 CSS 变量与 `color-mix`，适配亮/暗主题与 `prefers-reduced-motion`；不引入新依赖或外部图片，无 JS 也能完整阅读。
 
 ## 作品集照片
 
 作品集照片由管理后台「个人主页 → 相册管理」托管，仓库不再保存 `public/photos` 与 `src/data/photos.json`，站点只保存数据的展示逻辑。
 
 - 运行期（带 TTL 缓存）`getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
-- 照片结构为 `Photo { id, title, width, height, sortOrder, sizes }`，`sizes['2k']` / `sizes['4k']` 均包含 `sources`（如 `image/avif`、`image/webp` 的后端绝对 URL 数组）、`src` 回退图与 `pixelWidth`；`GalleryGrid.tsx` 与首页/关于页 `<picture>` 按 `sources` 顺序渲染，`<img src>` 指向 `src`，新照片只有 webp 一个 source 时同样正常展示。
-- 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集显示空态、首页显示空态、关于页省略配图，页面正常渲染。
+- 照片结构为 `Photo { id, title, width, height, sortOrder, sizes }`，`sizes['2k']` / `sizes['4k']` 均包含 `sources`（如 `image/avif`、`image/webp` 的后端绝对 URL 数组）、`src` 回退图与 `pixelWidth`；`GalleryGrid.tsx` 与首页 `<picture>` 按 `sources` 顺序渲染，`<img src>` 指向 `src`，新照片只有 webp 一个 source 时同样正常展示。
+- 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集与首页显示空态，页面正常渲染。
 - 迁移上线顺序：**先部署新版后端并执行后端 `photos:import`** 把旧照片导入 `SITE_UPLOAD_DIR` 与 `site_photos`，**再发布新版 SSR 站点**（上传 `ssr/` 并切换 Nginx 反代）；旧静态 `/photos` 在 SSR 生效前不要提前删除，确认新站图库正常后再清理。
 
 ## 友情链接申请
