@@ -9,6 +9,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "start": "node ./server/entry.mjs",
     "astro": "astro",
     "check": "astro check",
     "test:unit": "node --test scripts/*.test.mjs",
