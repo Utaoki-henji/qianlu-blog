@@ -954,10 +954,309 @@
   margin: 2em 0;
 }
 
+/* 关于页：封面 Hero、双人 Bento 资料卡与项目入口 */
+.about-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(70% 120% at 10% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    radial-gradient(55% 100% at 92% 10%, color-mix(in srgb, #8f7cf5 24%, transparent), transparent 60%),
+    radial-gradient(80% 120% at 50% 118%, color-mix(in srgb, #ffb27a 18%, transparent), transparent 62%),
+    linear-gradient(155deg, var(--surface) 0%, var(--surface-muted) 58%, color-mix(in srgb, var(--accent-soft) 65%, var(--surface)) 100%);
+  box-shadow: var(--shadow-card);
+}
+
+.dark .about-hero {
+  background:
+    radial-gradient(70% 120% at 10% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 64%),
+    radial-gradient(55% 100% at 92% 10%, color-mix(in srgb, #8f7cf5 20%, transparent), transparent 62%),
+    radial-gradient(80% 120% at 50% 118%, color-mix(in srgb, #ffb27a 12%, transparent), transparent 64%),
+    linear-gradient(155deg, var(--surface) 0%, var(--surface-muted) 60%, color-mix(in srgb, var(--accent-soft) 45%, var(--surface)) 100%);
+}
+
+.about-hero-watermark {
+  position: absolute;
+  right: -0.04em;
+  bottom: -0.18em;
+  font-family: "Inter", "Arial Black", Arial, sans-serif;
+  font-size: clamp(4rem, 12vw, 8.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+.about-hero-rings {
+  position: absolute;
+  right: -70px;
+  top: -90px;
+  width: min(62vw, 380px);
+  aspect-ratio: 1;
+  color: color-mix(in srgb, var(--accent) 50%, transparent);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.about-hero-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.about-hero-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: var(--accent);
+  opacity: 0.22;
+  animation: about-twinkle 4.5s ease-in-out infinite;
+}
+
+@keyframes about-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.15);
+  }
+}
+
+.about-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  padding: 0.28rem 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.about-hero-title {
+  margin-top: 0.9rem;
+  font-size: clamp(2rem, 4.6vw, 3.1rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.12;
+  background: linear-gradient(120deg, var(--ink) 10%, color-mix(in srgb, var(--accent) 72%, var(--ink)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.about-hero-lead {
+  margin-top: 0.65rem;
+  max-width: 34rem;
+  font-size: 0.95rem;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.about-hero-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+  text-align: left;
+  box-shadow: 0 10px 26px -20px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.about-hero-person:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+
+.about-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.about-section-heading::before {
+  content: "";
+  width: 0.28rem;
+  height: 1.05rem;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--accent), #9b8afb);
+}
+
+.about-person-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--pc) 28%, var(--line));
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--pc) 16%, transparent), transparent 58%),
+    var(--surface);
+  box-shadow: var(--shadow-card);
+  padding: 1.5rem;
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.about-person-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 85%, white), transparent 85%);
+}
+
+.about-person-card:hover {
+  border-color: color-mix(in srgb, var(--pc) 55%, var(--line));
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 40px -24px color-mix(in srgb, var(--pc) 60%, transparent),
+    var(--shadow-card);
+}
+
+.about-person-card[data-person='qianlu'] {
+  --pc: var(--accent);
+}
+
+.about-person-card[data-person='henji'] {
+  --pc: #7c6cf0;
+}
+
+.dark .about-person-card[data-person='henji'] {
+  --pc: #a79bff;
+}
+
+.about-person-avatar img {
+  border: 2px solid color-mix(in srgb, var(--pc) 55%, var(--line));
+}
+
+.about-role-pill {
+  border-color: color-mix(in srgb, var(--pc) 42%, var(--line));
+  background: color-mix(in srgb, var(--pc) 12%, var(--surface));
+  color: color-mix(in srgb, var(--pc) 78%, var(--ink));
+  font-weight: 600;
+}
+
+.about-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--pc) 36%, var(--line));
+  background: color-mix(in srgb, var(--pc) 10%, var(--surface));
+  padding: 0.42rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.about-link-btn:hover {
+  border-color: color-mix(in srgb, var(--pc) 65%, var(--line));
+  background: color-mix(in srgb, var(--pc) 16%, var(--surface));
+  color: color-mix(in srgb, var(--pc) 80%, var(--ink));
+  transform: translateY(-1px);
+}
+
+.about-social-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-muted));
+  padding: 0.55rem 0.7rem;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.about-social-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--surface);
+  transform: translateX(2px);
+}
+
+.about-project-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+  padding: 0.6rem;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.about-project-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--surface);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -24px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.about-project-cover {
+  height: 3.75rem;
+  width: 5.5rem;
+  flex-shrink: 0;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .post-cloud,
   .post-banner-wave-track,
-  .post-banner-cover img {
+  .post-banner-cover img,
+  .about-hero-star {
     animation: none;
+  }
+
+  .about-hero-person,
+  .about-person-card,
+  .about-link-btn,
+  .about-social-link,
+  .about-project-card {
+    transition: none;
+  }
+
+  .about-hero-person:hover,
+  .about-person-card:hover,
+  .about-link-btn:hover,
+  .about-social-link:hover,
+  .about-project-card:hover {
+    transform: none;
   }
 }

@@ -177,10 +177,20 @@ export const ui = {
       whoTitle: '我们是谁',
       doingTitle: '在做的事',
       interests: ['人像摄影', '夜景', '无限暖暖', 'PC 画质与帧率优化', '开源工具', '计算机科普'],
-      journeyTitle: '摄影之路',
-      journeyLead: '从摸清手里的设备，到拍出认得出是自己拍的片子',
       socialTitle: '全网同名：纤璐不会玩摄影',
-      socialSub: '在下面这些地方也能找到我'
+      socialSub: '在下面这些地方也能找到我',
+      projectsTitle: '项目与生态',
+      projectsLead: '我们正在维护的开源项目与站点入口',
+      projects: {
+        meowstarmap: {
+          name: '喵星图官网',
+          desc: '无限暖暖相册管理工具 MeowStarMap 的官方网站'
+        },
+        flashgaze: {
+          name: '瞬选灵眸仓库',
+          desc: '本地图像评分 CLI FlashGaze 的 GitHub 仓库'
+        }
+      }
     },
     social: {
       douyin: '抖音',
@@ -395,10 +405,20 @@ export const ui = {
       whoTitle: 'Who we are',
       doingTitle: "What we're working on",
       interests: ['Portrait photography', 'Night scenes', 'Infinity Nikki', 'PC graphics & frame-rate tuning', 'Open-source tools', 'Computer science explainers'],
-      journeyTitle: 'The Photography Journey',
-      journeyLead: 'From figuring out the gear in my hands to shots you can tell are mine',
       socialTitle: 'Same name everywhere: 纤璐不会玩摄影',
-      socialSub: 'You can also find me here'
+      socialSub: 'You can also find me here',
+      projectsTitle: 'Projects & Ecosystem',
+      projectsLead: 'Open-source projects and sites we maintain',
+      projects: {
+        meowstarmap: {
+          name: 'MeowStarMap Website',
+          desc: 'Official website of MeowStarMap, the Infinity Nikki album manager'
+        },
+        flashgaze: {
+          name: 'FlashGaze Repository',
+          desc: 'GitHub repository of FlashGaze, a local image-scoring CLI'
+        }
+      }
     },
     social: {
       douyin: 'Douyin',

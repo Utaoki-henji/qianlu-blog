@@ -296,7 +296,7 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const fetchedTexts = [homeHtml, enHome.text, zhArticle.text, enArticle.text, apiOnlyZh.text, apiOnlyEn.text, enList.text]
     assert.ok(!fetchedTexts.some((text) => text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR')), '历史非中文行不应出现在页面')
 
-    // 作品集照片来自后台 /api/site/photos：首页、作品集、关于页、OG 默认图均使用后端绝对 URL 并渲染 sources
+    // 作品集照片来自后台 /api/site/photos：首页、作品集与默认 OG 图使用后端绝对 URL 并渲染 sources
     const galleryRes = await get('/gallery/')
     assert.equal(galleryRes.status, 200, '作品集页应返回 200')
     const galleryHtml = galleryRes.text
@@ -308,13 +308,28 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       '关于页应包含两位开发者信息与本兮味的紫诏的角色'
     )
     assert.ok(
+      aboutHtml.includes('开发者 · 摄影创作者') && !aboutHtml.includes('独立创作者'),
+      '关于页应使用新角色「开发者 · 摄影创作者」且不再出现「独立创作者」'
+    )
+    assert.ok(
       aboutHtml.includes('https://github.com/Utaoki-henji') && aboutHtml.includes('https://www.utaoki.online'),
       '关于页应包含本兮味的紫诏的 GitHub 与个人站链接'
     )
+    for (const marker of ['data-about-hero', 'data-about-who', 'data-about-doing', 'data-about-projects']) {
+      assert.ok(aboutHtml.includes(marker), `关于页应包含新设计区块 ${marker}`)
+    }
+    assert.ok(
+      !aboutHtml.includes('data-about-journey') && !aboutHtml.includes('摄影之路'),
+      '关于页不应再渲染摄影之路区块'
+    )
+    assert.ok(
+      aboutHtml.includes('https://meow.qianqianlulu.cn') &&
+        aboutHtml.includes('https://github.com/QianQianLuLu1/FlashGaze'),
+      '关于页项目与生态区块应包含喵星图官网与瞬选灵眸仓库链接'
+    )
     for (const [label, html, files] of [
       ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],
-      ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']],
-      ['关于页', aboutHtml, ['photo-09-2k.avif', 'photo-09-2k.webp', 'photo-20-2k.webp', 'photo-04-2k.webp']]
+      ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']]
     ]) {
       for (const file of files) {
         assert.ok(html.includes(`${backendUploadBase}/${file}`), `${label}应使用后端照片 URL ${file}`)
@@ -329,11 +344,6 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       homeHtml,
       /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
       '首页预览应渲染 avif source'
-    )
-    assert.match(
-      aboutHtml,
-      /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-09-2k\.avif"/i,
-      '关于页应渲染 avif source'
     )
     assert.ok(
       galleryHtml.includes(`${backendUploadBase}/photo-webp-only-2k.webp`) &&
@@ -492,8 +502,11 @@ test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文�
     assert.ok(!homeFailHtml.includes('data-site-info="total-views"'), '统计失败时不应展示总访问量')
     assert.ok(!homeFailHtml.includes('data-site-info="today-views"'), '统计失败时不应展示今日访问量')
     assert.ok((await get('/gallery/')).text.includes('还没有照片'), '照片为空时作品集应显示空态')
-    const aboutHtml = (await get('/about/')).text
-    assert.ok(aboutHtml.includes('摄影之路'), '照片为空时关于页仍应正常渲染摄影之路')
+    const aboutFailRes = await get('/about/')
+    assert.equal(aboutFailRes.status, 200, '照片为空时关于页仍应返回 200')
+    const aboutHtml = aboutFailRes.text
+    assert.ok(aboutHtml.includes('本兮味的紫诏') && aboutHtml.includes('data-about-hero'), '照片为空时关于页仍应正常渲染双人卡片')
+    assert.ok(!aboutHtml.includes('摄影之路') && !aboutHtml.includes('data-about-journey'), '关于页不应再渲染摄影之路区块')
     assert.ok(
       aboutHtml.includes('https://www.qianqianlulu.cn/projects/nikki-cover.webp'),
       '照片为空时默认 og:image 应回退本地封面'

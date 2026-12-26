@@ -263,9 +263,31 @@ try {
   assert.equal(gallery.status, 200, '作品集页应返回 200')
   assert.ok(gallery.text.includes('还没有照片'), '未配置后台时作品集应显示空态')
 
+  // 两栏布局回归：带侧栏的外层 grid 需 items-start，避免左侧内容卡片被侧栏高度拉伸
+  const twoColGridRe = /<div class="[^"]*items-start[^"]*lg:grid-cols-\[minmax\(0,1fr\)_300px\]/
+  for (const path of [
+    '/',
+    '/en/',
+    '/posts/',
+    '/en/posts/',
+    '/tools/',
+    '/about/',
+    '/guestbook/',
+    '/links/',
+    '/tags/%E6%91%84%E5%BD%B1/',
+    '/categories/%E5%BC%80%E6%BA%90%E5%B7%A5%E5%85%B7/'
+  ]) {
+    const page = await fetchPage(server.baseUrl, path)
+    assert.equal(page.status, 200, `${path} 应返回 200`)
+    assert.match(page.text, twoColGridRe, `${path} 外层两栏 grid 应包含 items-start，避免被侧栏拉伸`)
+  }
+  const toolsLayout = await fetchPage(server.baseUrl, '/tools/')
+  assert.ok(toolsLayout.text.includes('content-start'), '/tools/ 工具卡网格应设置 content-start 防止拉伸')
+
   const about = await fetchPage(server.baseUrl, '/about/')
   assert.equal(about.status, 200, '关于页应返回 200')
-  assert.ok(about.text.includes('摄影之路'), '关于页应包含摄影之路内容')
+  assert.ok(!about.text.includes('data-about-journey'), '关于页不应再渲染摄影之路区块')
+  assert.ok(!about.text.includes('摄影之路'), '关于页不应再出现摄影之路文案')
   const enAbout = await fetchPage(server.baseUrl, '/en/about/')
   assert.equal(enAbout.status, 200, '英文关于页应返回 200')
   const aboutHtmlDecoded = decodeHtml(about.text)
@@ -274,7 +296,7 @@ try {
     '我们是谁',
     '纤璐不会玩摄影',
     '本兮味的紫诏',
-    '独立创作者 · 开发者',
+    '开发者 · 摄影创作者',
     '开发者 · 喵星图 3.0 插件化架构设计者',
     '兮饭一枚',
     '弘建通前架构师',
@@ -289,27 +311,46 @@ try {
     '永劫无间玩家',
     '在做的事',
     '全网同名：纤璐不会玩摄影',
-    '摄影之路'
+    '项目与生态',
+    '喵星图官网',
+    '瞬选灵眸仓库'
   ]) {
     assert.ok(aboutHtmlDecoded.includes(text), `中文关于页应包含「${text}」`)
   }
+  for (const marker of [
+    'data-about-hero',
+    'data-about-who',
+    'data-about-doing',
+    'data-about-social',
+    'data-about-projects'
+  ]) {
+    assert.ok(aboutHtmlDecoded.includes(marker), `中文关于页应包含区块 ${marker}`)
+  }
   assert.ok(!aboutHtmlDecoded.includes('痕迹'), '中文关于页不应再出现旧名「痕迹」')
   assert.ok(!aboutHtmlDecoded.includes('喵星图 3.0 架构师'), '中文关于页不应再出现旧角色「喵星图 3.0 架构师」')
+  assert.ok(!aboutHtmlDecoded.includes('独立创作者'), '中文关于页不应再出现「独立创作者」表述')
+  assert.ok(!aboutHtmlDecoded.includes('独立开发者'), '中文关于页不应再出现「独立开发者」表述')
   assert.ok(aboutHtmlDecoded.includes('两位开发者共同维护'), '中文关于页 description 应体现两位开发者')
   assert.ok(
     aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
     '中文关于页应渲染两位开发者卡片'
   )
+  assert.ok(
+    aboutHtmlDecoded.includes('data-about-person="qianlu"') && aboutHtmlDecoded.includes('data-about-person="henji"'),
+    '中文关于页页头应包含两位人物视觉锚点'
+  )
   const aboutAvatars = [
-    ['https://github.com/QianQianLuLu1.png?size=200', '纤璐不会玩摄影'],
-    ['https://github.com/Utaoki-henji.png?size=200', '本兮味的紫诏']
+    ['qianlu', 'https://github.com/QianQianLuLu1.png?size=200', '纤璐不会玩摄影'],
+    ['henji', 'https://github.com/Utaoki-henji.png?size=200', '本兮味的紫诏']
   ]
   for (const [label, html] of [
     ['中文关于页', aboutHtmlDecoded],
     ['英文关于页', enAboutHtml]
   ]) {
-    for (const [src, alt] of aboutAvatars) {
-      const img = html.match(new RegExp(`<img[^>]*src="${escapeRegExp(src)}"[^>]*>`))
+    for (const [id, src, alt] of aboutAvatars) {
+      const card = html.match(new RegExp(`<article[^>]*data-person="${id}"[^>]*>[\\s\\S]*?<\\/article>`))
+      assert.ok(card, `${label}应包含 ${id} 人物卡`)
+      const img = card[0].match(new RegExp(`<img[^>]*src="${escapeRegExp(src)}"[^>]*>`))
       assert.ok(img, `${label}人物卡应包含 GitHub 头像 ${src}`)
       assert.ok(img[0].includes(`alt="${alt}"`), `${label}头像 alt 应为「${alt}」`)
       assert.ok(img[0].includes('loading="lazy"'), `${label}头像应懒加载`)
@@ -322,7 +363,7 @@ try {
     'Who we are',
     '纤璐不会玩摄影',
     '本兮味的紫诏',
-    'Independent Creator · Developer',
+    'Developer · Photographer',
     'Developer · MeowStarMap 3.0 Plugin Architecture Designer',
     '兮饭 (fan of Benxi)',
     'former architect at 弘建通 (Hongjiantong)',
@@ -337,12 +378,19 @@ try {
     'Warframe',
     'Naraka: Bladepoint',
     "What we're working on",
-    'The Photography Journey'
+    'Projects & Ecosystem',
+    'MeowStarMap Website',
+    'FlashGaze Repository'
   ]) {
     assert.ok(enAboutHtml.includes(text), `英文关于页应包含「${text}」`)
   }
+  assert.ok(!enAboutHtml.includes('The Photography Journey'), '英文关于页不应再出现摄影之路文案')
   assert.ok(!enAboutHtml.includes('痕迹'), '英文关于页不应再出现旧名「痕迹」')
   assert.ok(!enAboutHtml.includes('MeowStarMap 3.0 Architect'), '英文关于页不应再出现旧角色')
+  assert.ok(
+    !enAboutHtml.includes('Independent Creator') && !enAboutHtml.includes('independent creator'),
+    '英文关于页不应再出现 independent creator 表述'
+  )
   assert.ok(enAboutHtml.includes('two developers'), '英文关于页 description 应体现两位开发者')
   for (const [label, html] of [
     ['中文关于页', aboutHtmlDecoded],
@@ -351,7 +399,9 @@ try {
     for (const href of [
       'https://github.com/QianQianLuLu1',
       'https://github.com/Utaoki-henji',
-      'https://www.utaoki.online'
+      'https://www.utaoki.online',
+      'https://meow.qianqianlulu.cn',
+      'https://github.com/QianQianLuLu1/FlashGaze'
     ]) {
       const anchor = html.match(new RegExp(`<a[^>]*href="${escapeRegExp(href)}"[^>]*>[\\s\\S]*?<\\/a>`))
       assert.ok(anchor, `${label}应包含链接 ${href}`)
@@ -390,15 +440,21 @@ try {
     '本兮味的紫诏 Person 应包含 GitHub 与个人站'
   )
   const aboutQianluLd = aboutLdBlocks.find(
-    (item) => item['@type'] === 'Person' && typeof item.jobTitle === 'string' && item.jobTitle.includes('独立创作者')
+    (item) => item['@type'] === 'Person' && typeof item.jobTitle === 'string' && item.jobTitle.includes('摄影创作者')
   )
-  assert.ok(aboutQianluLd, '关于页 JSON-LD 应包含纤璐 Person 与角色')
+  assert.ok(aboutQianluLd, '关于页 JSON-LD 应包含纤璐 Person 与新角色「开发者 · 摄影创作者」')
+  assert.ok(!aboutQianluLd.jobTitle.includes('独立'), '纤璐 jobTitle 不应包含「独立」')
   const enAboutLdBlocks = ldBlocksOf(enAbout.text)
   const enAboutHenjiLd = enAboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '本兮味的紫诏')
   assert.ok(
     enAboutHenjiLd?.jobTitle?.includes('MeowStarMap 3.0 Plugin Architecture Designer'),
     '英文关于页 JSON-LD 应包含英文插件化架构设计者角色'
   )
+  const enAboutQianluLd = enAboutLdBlocks.find(
+    (item) => item['@type'] === 'Person' && typeof item.jobTitle === 'string' && item.jobTitle.includes('Photographer')
+  )
+  assert.ok(enAboutQianluLd, '英文关于页 JSON-LD 应包含纤璐 Person 与新角色 Developer · Photographer')
+  assert.ok(!enAboutQianluLd.jobTitle.includes('Independent'), '英文纤璐 jobTitle 不应包含 Independent')
 
   // 页脚 ICP 备案：中英文与各页面页脚都显示备案号并链接工信部备案系统
   for (const path of ['/', '/en/', '/links/', '/en/links/', '/gallery/', '/about/', '/definitely-missing/']) {

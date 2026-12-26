@@ -174,7 +174,7 @@ src/
 ├── content.config.ts
 ├── data/
 │   ├── tools.ts     # 开源工具数据（中英文内容）
-│   ├── journey.ts   # 摄影之路四阶段
+│   ├── journey.ts   # 摄影之路四阶段（关于页已不渲染，数据暂保留）
 │   ├── people.ts    # 关于页双人开发者资料（纤璐不会玩摄影 / 本兮味的紫诏）
 │   ├── social.ts    # 社交平台链接
 │   └── site.ts      # 站点名、作者、占位域名、建站日期 startedAt
@@ -225,15 +225,17 @@ draft: false          # 可选，true 不参与路由/列表
 
 `/about/` 与 `/en/about/` 展示两位共同维护者：资料集中在 `src/data/people.ts`（姓名、GitHub 头像、角色、中英文简介与站外链接），页面在 `[...slug].astro` 的 `about` 分支渲染。
 
-- 页头保留「关于」标题与双人 lead；「我们是谁 / Who we are」为响应式双列卡片：纤璐不会玩摄影（独立创作者 · 开发者，GitHub `QianQianLuLu1`）与本兮味的紫诏（开发者 · 喵星图 3.0 插件化架构设计者，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`；简介含兮饭、弘建通前架构师与多个线上项目大规模重构、国家美术学院与厦门某大宗商品贸易公司客串 AI 讲师、CSDN 摆烂博主、喵星图 3.0 插件化架构设计者并与纤璐共同维护喵星图生态、无限暖暖/星际战甲/永劫无间玩家），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色标签、简介与 `target="_blank" rel="noopener noreferrer"` 站外链接。
-- 保留「在做的事」标签区、「全网同名：纤璐不会玩摄影」社交链接盒与页面下方的「摄影之路」（`JOURNEY_STAGES`）版块。
-- 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与本兮味的紫诏 `/#person-henji`，`alternateName` 为 `Utaoki-henji`），两人的 `jobTitle` 随语言切换，本兮味的紫诏附 GitHub 与个人站 `sameAs`。
+- 页头为有氛围的 About 封面区（`data-about-hero`：粉紫渐变、淡星点与 SVG 光环、ABOUT 水印，标题「关于」、lead 与两位人物头像/名字锚点，点击可跳到人物卡）；下方保持左主栏 + 右侧 `Sidebar` 布局，分区块以 `data-about-*` 标记。
+- 「我们是谁 / Who we are」为响应式双列 Bento 资料卡（`data-about-who`，卡片带各自强调色与顶部渐变条）：纤璐不会玩摄影（开发者 · 摄影创作者 / Developer · Photographer，GitHub `QianQianLuLu1`）与本兮味的紫诏（开发者 · 喵星图 3.0 插件化架构设计者，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`；简介含兮饭、弘建通前架构师与多个线上项目大规模重构、国家美术学院与厦门某大宗商品贸易公司客串 AI 讲师、CSDN 摆烂博主、喵星图 3.0 插件化架构设计者并与纤璐共同维护喵星图生态、无限暖暖/星际战甲/永劫无间玩家），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色 pill、简介与按钮式站外链接（`target="_blank" rel="noopener noreferrer"`）。
+- 「在做的事」标签区与「全网同名：纤璐不会玩摄影」社交链接盒（改用 `SocialIcon` 图标卡片，中英文文案不变）并排成 Bento 行；下方「项目与生态」区块（`data-about-projects`）提供喵星图官网 `https://meow.qianqianlulu.cn` 与瞬选灵眸仓库 `https://github.com/QianQianLuLu1/FlashGaze` 入口。关于页不再渲染「摄影之路」区块（`src/data/journey.ts` 数据暂保留，`about.journeyTitle/journeyLead` 文案已移除）。
+- 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与本兮味的紫诏 `/#person-henji`，`alternateName` 为 `Utaoki-henji`），两人的 `jobTitle` 随语言切换（纤璐为「开发者 · 摄影创作者 / Developer · Photographer」），本兮味的紫诏附 GitHub 与个人站 `sameAs`。
+- 新增样式集中在 `src/styles/global.css` 的「关于页」段落（`.about-hero*`、`.about-person-card`、`.about-journey*` 等），使用主题 CSS 变量与 `color-mix`，适配亮/暗主题与 `prefers-reduced-motion`；不引入新依赖或外部图片，无 JS 也能完整阅读。
 
 ## 作品集照片
 
 作品集照片由管理后台「个人主页 → 相册管理」托管，仓库不再保存 `public/photos` 与 `src/data/photos.json`，站点只保存数据的展示逻辑。
 
-- 运行期（带 TTL 缓存）`getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱、关于页「摄影之路」配图（按 `photo-09/10/20/04` 的 `photoId` 匹配）以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
+- 运行期（带 TTL 缓存）`getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
 - 照片结构为 `Photo { id, title, width, height, sortOrder, sizes }`，`sizes['2k']` / `sizes['4k']` 均包含 `sources`（如 `image/avif`、`image/webp` 的后端绝对 URL 数组）、`src` 回退图与 `pixelWidth`；`GalleryGrid.tsx` 与首页/关于页 `<picture>` 按 `sources` 顺序渲染，`<img src>` 指向 `src`，新照片只有 webp 一个 source 时同样正常展示。
 - 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集显示空态、首页显示空态、关于页省略配图，页面正常渲染。
 - 迁移上线顺序：**先部署新版后端并执行后端 `photos:import`** 把旧照片导入 `SITE_UPLOAD_DIR` 与 `site_photos`，**再发布新版 SSR 站点**（上传 `ssr/` 并切换 Nginx 反代）；旧静态 `/photos` 在 SSR 生效前不要提前删除，确认新站图库正常后再清理。

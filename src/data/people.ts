@@ -23,17 +23,17 @@ export const PEOPLE: readonly Person[] = [
     name: '纤璐不会玩摄影',
     avatar: 'https://github.com/QianQianLuLu1.png?size=200',
     role: {
-      zh: '独立创作者 · 开发者',
-      en: 'Independent Creator · Developer'
+      zh: '开发者 · 摄影创作者',
+      en: 'Developer · Photographer'
     },
     bio: {
       zh: [
-        '我是纤璐，全网同名「纤璐不会玩摄影」——用镜头收藏温度、用代码整理灵感的独立创作者。平时拍照，也写代码。',
+        '我是纤璐，全网同名「纤璐不会玩摄影」——用镜头收藏温度、用代码整理灵感的创作者与开发者。平时拍照，也写代码。',
         '在搭配师的世界里做轻量计算机科普：把无限暖暖的画质、帧率、闪退这些问题，拆成一步步能照着做的设置，发在 B 站、小红书等平台。',
         '后来把经验做成了开源工具：喵星图（MeowStarMap，前身 NikkiGallery）把散落的游戏截图与录像管成一本本地相册，瞬选灵眸（FlashGaze）用 AI 在本机批量给照片打分。'
       ],
       en: [
-        "I'm QianLu, known everywhere as “纤璐不会玩摄影” — an independent creator who collects warmth through a lens and organizes inspiration with code. I take photos, and I write code.",
+        "I'm QianLu, known everywhere as “纤璐不会玩摄影” — a creator and developer who collects warmth through a lens and organizes inspiration with code. I take photos, and I write code.",
         "I make bite-sized computer explainers for the styling community: turning Infinity Nikki's graphics, frame rates, and crashes into step-by-step settings anyone can follow, published on Bilibili, Xiaohongshu, and more.",
         "Eventually I turned that experience into open-source tools: MeowStarMap keeps players' scattered screenshots and recordings as one local album, and FlashGaze uses AI to batch-score photos on your own machine."
       ]
