@@ -286,9 +286,17 @@ draft: false          # 可选，true 不参与路由/列表
 
 `BaseLayout.astro` 在 `<body>` 顶部输出固定装饰背景层 `.site-bg`（`aria-hidden="true"`、`pointer-events: none`、`position: fixed; inset: 0; z-index: 0`），主内容区 `relative z-10`、页脚 `relative z-10`、Header `fixed z-40` 都覆盖其上，不影响布局、点击与卡片 transform；Hero 与文章 / 关于页通栏 banner 自带不透明背景覆盖在最上方，页脚保持原有底色。
 
-- 日间（默认）：《无限暖暖》式梦幻清新配色——天蓝 / 晴空蓝 / 薄荷青 / 淡粉 / 薰衣草紫 / 奶油白渐变网格底色（已去掉偏橙的蜜桃色块）+ 3 个漂移呼吸光球（天空蓝 `site-bg-orb-a`、淡粉紫 `site-bg-orb-b`、薄荷青 + 奶油暖光 `site-bg-orb-c`）+ 淡粉 / 淡紫 / 薄荷天蓝斜向极光光束（`site-bg-aurora`）+ 低透明蓝紫科技网格 / 点阵（`site-bg-grid`，带垂直渐隐）+ 两组缓慢旋转的同心圆 / 星轨（`site-bg-rings-a/b`）+ 18 个白 / 淡蓝微闪星屑（`site-bg-star`）。
-- 夜间（`.dark`）：深紫靛蓝渐变底 + 紫 / 蓝 / 品红与青蓝星云光球、粉紫极光、偏紫网格与星光，与日间明显不同，切换主题纯 CSS 即时生效。
-- 动画以 `transform` / `opacity` 为主（网格漂移 46s、光球 26–38s、极光 24s、星轨 170s/210s、星屑微闪 3–7s），不使用大面积 `blur` 滤镜；`prefers-reduced-motion: reduce` 下停止全部背景动画，仅保留静态渐变与光点。
+- 日间（默认）：清透的《无限暖暖》粉彩底——天空蓝 `#bfe4ff` / 薰衣草紫 `#d8ccff` / 淡粉 `#ffd6ef` / 薄荷 `#cdf7ef` / 奶油 `#fff6e8` 柔和渐变与角落柔光，中心内容区干净（不再使用任何巨大 3D 光球 / 气泡与 bokeh 大光斑）。层次：远景蓝紫科技网格 / 点阵（`site-bg-grid`）+ 极淡山丘 / 云海剪影（`site-bg-hills`）+ 柔焦极光帘幕（`site-bg-aurora-curtain-a/b`）与斜向极光带（`site-bg-aurora`）+ 缓转星轨同心圆（`site-bg-rings-a/b`）+ 18 个稀疏星屑（`site-bg-star`）；画面上下边缘为 2 条液态玻璃丝带（`site-bg-ribbon-a/b`，内联 SVG：天蓝→淡粉→薰衣草渐变 + 白色高光细边，缓慢漂移）与 1 条液态玻璃流光细丝（`site-bg-filament-a`，白色高光/粉蓝渐变描边扫过）；上层叠加克制珠光虹彩斜带（`site-bg-sheen`）、轻微暗角（`site-bg-vignette`）与内联 SVG `feTurbulence` 细微噪点颗粒（`site-bg-noise`）。
+- 夜间（`.dark`）：深紫靛蓝渐变底 + 青蓝 / 粉紫液态玻璃丝带与流光细丝（通过 `--site-ribbon-*` 变量切换为高饱和夜色渐变）、粉紫 / 青蓝极光帘幕、偏紫网格与星屑、暗角与噪点，与日间明显不同，切换主题纯 CSS 即时生效。
+- 动画以 `transform` / `opacity` 为主（网格漂移 46s、丝带漂移 46s/58s、流光细丝扫过 22s、极光 24s、帘幕 18s/23s、山丘呼吸 28s、珠光带 26s、星轨 170s/210s、星屑微闪 3–7s），不使用大面积 `blur` 滤镜；`prefers-reduced-motion: reduce` 下停止全部背景动画并保留静态层次。
+- 指针视差：背景各层带 `data-bg-depth`（网格 2，山丘 / 星轨 / 帘幕 3，极光 / 流光 / 星屑 / 珠光 4，丝带 5–6），复用 `BaseLayout.astro` 现有全局单一指针脚本与 rAF，将视口归一化坐标写入 `--bg-tx/--bg-ty` 并通过 CSS `translate` 与各层自身动画叠加，幅度克制；离开窗口 / 失焦 / 页面隐藏复位，`prefers-reduced-motion` 与触摸设备不启用。
+
+## 液态玻璃与毛玻璃 UI
+
+- 卡片：`.card` 统一为毛玻璃 / 液态玻璃底——半透明玻璃背景（`color-mix(in srgb, var(--surface) 72%, transparent)` + 白色高光渐层）、`backdrop-filter: blur(16px) saturate(1.35)`（含 `-webkit-` 前缀）、细白/淡彩高光描边、`inset 0 1px 0` 顶部高光与彩色柔和投影；`.dark .card` 使用低透明深色玻璃底 + 亮边高光。所有 `.card`（文章卡、工具卡、侧栏卡、时间线卡、关于页人物/链接/社交/项目卡、TOC、留言 / 友链表单、404 等）共享该玻璃质感，同时保留各自强调色、`::before` 装饰与卡片翘动/光效（`backdrop-filter` 不影响 `transform` 翘动）。
+- 导航：滚动后的 Header（`.site-header[data-scrolled="true"]`）为毛玻璃条（`blur(20px) saturate(1.5)` + 半透明底 + 亮边高光 + 柔和投影），`.dark` 有深色玻璃覆盖；首页日间 Hero 的透明导航保持亮底深字，文章 / 关于页 dark overlay 与夜间首页 Hero 保持白色叠层。
+- 按钮与胶囊：Hero 主/次按钮、Hero 社交圆钮、关于页人物锚点胶囊与链接按钮 / 社交卡 / 项目卡、文章与关于页 banner 的 pill 均使用半透明玻璃底 + `backdrop-filter` 模糊 + 高光内描边；`tag-chip` 与角色 pill 使用轻量半透明玻璃底（不加模糊以控制性能）；`prefers-reduced-motion` 下禁用相关过渡。
+- 降级：`@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` 下提高卡片与 Header 玻璃底不透明度，保持可读性。
 
 ## 卡片交互
 

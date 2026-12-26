@@ -280,10 +280,29 @@ try {
   )
   assert.ok(homeHtml.includes('site-bg-grid'), '背景应包含科技网格 / 点阵层')
   assert.ok(
-    homeHtml.includes('site-bg-orb-a') && homeHtml.includes('site-bg-orb-b') && homeHtml.includes('site-bg-orb-c'),
-    '背景应包含漂移光球 / 云团层'
+    homeHtml.includes('site-bg-hills') &&
+      homeHtml.includes('site-bg-aurora-curtain-a') &&
+      homeHtml.includes('site-bg-aurora-curtain-b'),
+    '背景应包含远景山丘 / 云海与极光帘幕层'
   )
-  assert.ok(homeHtml.includes('site-bg-aurora'), '背景应包含极光 / 光束带')
+  assert.ok(homeHtml.includes('site-bg-aurora'), '背景应包含柔焦极光 / 流光带')
+  assert.ok(
+    homeHtml.includes('site-bg-ribbon-a') &&
+      homeHtml.includes('site-bg-ribbon-b') &&
+      homeHtml.includes('id="site-ribbon-a"') &&
+      homeHtml.includes('id="site-ribbon-b"'),
+    '背景应包含液态玻璃丝带（SVG 渐变 + 白色高光边）'
+  )
+  assert.ok(
+    homeHtml.includes('site-bg-filament-a') && homeHtml.includes('id="site-filament-grad"'),
+    '背景应包含液态玻璃流光细丝'
+  )
+  assert.ok(!homeHtml.includes('site-bg-orb'), '背景不应再出现巨大 orb 光球 / 气泡')
+  assert.ok(!homeHtml.includes('site-bg-bokeh'), '背景不应再出现大块 bokeh 光斑')
+  assert.ok(!homeHtml.includes('site-bg-cloud'), '背景不应再出现大团云球')
+  assert.ok(homeHtml.includes('site-bg-sheen'), '背景应包含珠光 / 虹彩斜向光带')
+  assert.ok(homeHtml.includes('site-bg-vignette'), '背景应包含轻微暗角')
+  assert.ok(homeHtml.includes('site-bg-noise'), '背景应包含细微噪点 / 颗粒 overlay')
   assert.ok(
     homeHtml.includes('site-bg-rings-a') && homeHtml.includes('site-bg-rings-b'),
     '背景应包含同心圆 / 星轨线条层'
@@ -291,6 +310,10 @@ try {
   assert.ok(
     (homeHtml.match(/class="site-bg-star"/g) || []).length >= 10,
     '背景应包含稀疏星屑 / 光点'
+  )
+  assert.ok(
+    (homeHtml.match(/data-bg-depth="/g) || []).length >= 8,
+    '背景各层应标记 data-bg-depth 视差深度'
   )
   const siteBgRule = heroCss.match(/\.site-bg\s*\{[\s\S]*?\}/)
   const darkSiteBgRule = heroCss.match(/\.dark \.site-bg\s*\{[\s\S]*?\}/)
@@ -306,18 +329,42 @@ try {
   )
   assert.ok(
     siteBgRule[0].includes('#f7fbff') &&
-      siteBgRule[0].includes('rgb(176 226 255') &&
-      siteBgRule[0].includes('rgb(178 244 226') &&
+      siteBgRule[0].includes('rgb(198 232 255') &&
+      siteBgRule[0].includes('rgb(205 247 239') &&
       !siteBgRule[0].includes('rgb(255 224 198'),
     '日间背景应使用无限暖暖天蓝 / 薄荷 / 淡粉 / 薰衣草 / 奶油配色且不含桃橙色块'
+  )
+  assert.ok(
+    siteBgRule[0].includes('--site-ribbon-1') && darkSiteBgRule[0].includes('--site-ribbon-1'),
+    '日 / 夜背景应分别定义液态玻璃丝带彩色变量'
   )
   assert.ok(darkSiteBgRule[0].includes('#100d22'), '夜间背景应保持深紫靛蓝星夜基调')
   assert.ok(
     heroCss.includes('.dark .site-bg-grid') &&
-      heroCss.includes('.dark .site-bg-orb-a') &&
       heroCss.includes('.dark .site-bg-aurora') &&
-      heroCss.includes('.dark .site-bg-star'),
-    '背景网格、光球、极光与星屑应有夜间配色覆盖'
+      heroCss.includes('.dark .site-bg-aurora-curtain-a') &&
+      heroCss.includes('.dark .site-bg-hills') &&
+      heroCss.includes('.dark .site-bg-ribbon-a') &&
+      heroCss.includes('.dark .site-bg-ribbon-b') &&
+      heroCss.includes('.dark .site-bg-filament') &&
+      heroCss.includes('.dark .site-bg-sheen') &&
+      heroCss.includes('.dark .site-bg-vignette') &&
+      heroCss.includes('.dark .site-bg-star') &&
+      heroCss.includes('.dark .site-bg-noise'),
+    '背景网格、极光、帘幕、山丘、丝带、流光、珠光带、暗角、星屑与噪点应有夜间配色覆盖'
+  )
+  assert.ok(
+    !heroCss.includes('.site-bg-orb') && !heroCss.includes('.site-bg-bokeh'),
+    '背景 CSS 不应残留巨大光球 / bokeh 样式'
+  )
+  assert.ok(
+    heroCss.includes('feTurbulence') && heroCss.includes("url(\"data:image/svg+xml"),
+    '噪点质感应使用内联 SVG feTurbulence'
+  )
+  assert.ok(
+    heroCss.includes('[data-bg-depth]') &&
+      heroCss.includes('translate: var(--bg-tx, 0px) var(--bg-ty, 0px)'),
+    '背景层应通过 --bg-tx/--bg-ty 做指针视差'
   )
   assert.ok(
     homeHtml.includes('relative z-10 flex-1') && homeHtml.includes('relative z-10 mt-auto'),
@@ -325,10 +372,14 @@ try {
   )
   for (const key of [
     'site-bg-grid-drift',
-    'site-bg-float-a',
-    'site-bg-float-b',
-    'site-bg-float-c',
+    'site-bg-hills-breathe',
+    'site-bg-curtain-sway',
+    'site-bg-curtain-sway-b',
     'site-bg-aurora-drift',
+    'site-bg-ribbon-drift-a',
+    'site-bg-ribbon-drift-b',
+    'site-bg-filament-sweep',
+    'site-bg-sheen-move',
     'site-bg-spin',
     'site-bg-spin-rev',
     'site-bg-twinkle'
@@ -338,9 +389,70 @@ try {
   const siteBgReduced = [...heroCss.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/g)]
     .map((match) => match[0])
     .join('\n')
-  for (const cls of ['.site-bg-grid', '.site-bg-orb', '.site-bg-aurora', '.site-bg-rings', '.site-bg-star']) {
+  for (const cls of [
+    '.site-bg-grid',
+    '.site-bg-hills',
+    '.site-bg-aurora-curtain',
+    '.site-bg-aurora',
+    '.site-bg-ribbon',
+    '.site-bg-filament',
+    '.site-bg-sheen',
+    '.site-bg-rings',
+    '.site-bg-star'
+  ]) {
     assert.ok(siteBgReduced.includes(cls), `prefers-reduced-motion 应停止背景动画 ${cls}`)
   }
+  assert.ok(
+    homeHtml.includes("querySelector('.site-bg')") &&
+      homeHtml.includes('bgLayers') &&
+      homeHtml.includes("setProperty('--bg-tx'") &&
+      homeHtml.includes("setProperty('--bg-ty'"),
+    '背景视差应复用全局单一指针脚本写入 --bg-tx/--bg-ty'
+  )
+
+  // 全站毛玻璃 + 液态玻璃 UI：卡片 / Header / 按钮 / 胶囊
+  const cssRule = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = heroCss.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\}`))
+    return match ? match[0] : ''
+  }
+  assert.ok(
+    heroCss.includes('-webkit-backdrop-filter: blur(16px) saturate(1.35)') &&
+      heroCss.includes('backdrop-filter: blur(16px) saturate(1.35)'),
+    '卡片应使用毛玻璃 backdrop-filter 模糊 + 饱和'
+  )
+  assert.ok(
+    heroCss.includes('color-mix(in srgb, var(--surface) 72%, transparent)') &&
+      heroCss.includes('inset 0 1px 0 rgb(255 255 255 / 0.65)'),
+    '卡片应使用半透明玻璃底与顶部高光内描边'
+  )
+  assert.ok(
+    heroCss.includes('.dark .card {') &&
+      heroCss.includes('color-mix(in srgb, var(--surface) 62%, transparent)') &&
+      heroCss.includes('inset 0 1px 0 rgb(255 255 255 / 0.18)'),
+    '夜间卡片应有深色玻璃底与亮边高光覆盖'
+  )
+  assert.ok(
+    cssRule('.site-header[data-scrolled="true"]').includes('backdrop-filter: blur(20px) saturate(1.5)') &&
+      heroCss.includes('.dark .site-header[data-scrolled="true"]'),
+    '顶部导航滚动后应为毛玻璃并有夜间覆盖'
+  )
+  for (const sel of [
+    '.hero-social-link',
+    '.hero-btn-primary',
+    '.hero-btn-ghost',
+    '.about-banner-person',
+    '.post-pill',
+    '.about-link-btn',
+    '.about-social-link',
+    '.about-project-card'
+  ]) {
+    assert.ok(cssRule(sel).includes('backdrop-filter: blur'), `${sel} 应使用毛玻璃 backdrop-filter`)
+  }
+  assert.ok(
+    heroCss.includes('@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))'),
+    '应提供不支持 backdrop-filter 时的降级样式'
+  )
 
   // 侧栏 Butterfly 风格资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
   for (const { label, html, tagline, labels } of [
