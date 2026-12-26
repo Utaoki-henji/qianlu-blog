@@ -53,66 +53,43 @@ npm run test:acceptance  # 构建后运行验收断言（默认标语、已移�
 
 - **必需 Secrets**：`FTP_HOST`、`FTP_USER`、`FTP_PASSWORD`；可选 `FTP_PORT`（默认 `21`）、`FTP_REMOTE_DIR`（默认 `/`）。FTP 账号需 chroot 到 `www.qianqianlulu.cn` 站点根目录，根目录即 FTP 根。
 - **构建参数**：`npm ci && npm run build`，构建 env：`ADMIN_API_BASE=https://api.qianqianlulu.cn`、`PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`（`PUBLIC_*` 构建期注入浏览器端公开接口地址；`ADMIN_*` 同时作为运行时默认值）。
-- **上传规则**：构建后先组装 `deploy-ssr/`（`dist` 内容即 `client/`、`server/`，加上 `package.json`、`package-lock.json`），使用 `lftp` 显式 TLS（自签名证书不校验）同步到 `<FTP_REMOTE_DIR>/ssr/`（入口为 `<站点根>/ssr/server/entry.mjs`）。`mirror -R --continue --delete --verbose` 只作用于 `ssr/` 子目录并排除 `node_modules`：旧构建会被清理，站点根其它文件（`.user.ini`、`.well-known`、`.htaccess` 等）与服务器上已安装的 `ssr/node_modules` 不受影响。失败最多重试 5 次。
+- **上传规则**：构建后先组装 `deploy-ssr/`（`dist` 内容即 `client/`、`server/`，加上 `package.json`、`package-lock.json`），使用 `lftp` 显式 TLS（自签名证书不校验）同步到 `<FTP_REMOTE_DIR>/ssr/`（入口为 `<站点根>/ssr/server/entry.mjs`）。`mirror -R --continue --verbose` 只作用于 `ssr/` 子目录且**不使用 `--delete`**（只增量覆盖本次构建文件）：站点根其它文件（`.user.ini`、`.well-known`、`.htaccess` 等）、服务器上已安装的 `ssr/node_modules` 以及宝塔自定义文件都不会被触碰；旧哈希文件不会自动清理（体积很小，按需在宝塔文件管理里手动清理）。失败最多重试 5 次。
 - **线上校验**：上传后检查 `/`、`/en/`、`/links/`、`/gallery/`、`/sitemap-index.xml`、`/rss.xml`、`/llms.txt`、`/robots.txt` 返回 200。
 - **缺少 Secrets 时**：仍然完成构建，但跳过上传与线上校验，输出 warning 并写入 step summary，工作流不会误报部署成功。
-- **部署后**：工作流只上传构建产物与 package 文件，需由服务器重启 Node 进程（如 `pm2 restart qianqian-site`，或配置 `watch` 自动重启）才会加载新产物；若 `package.json` / `package-lock.json` 有变化，先在 `ssr/` 目录重新执行 `npm ci --omit=dev --no-audit --no-fund` 再重启。
+- **部署后**：工作流只上传构建产物与 package 文件，需在宝塔面板的 Node 项目里点「重启」才会加载新产物；若 `package.json` / `package-lock.json` 有变化，先在面板重新「安装依赖」再重启。
 
-### 服务器一次性配置
+### 服务器配置（宝塔面板，推荐）
 
-SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22 并在 `ssr/` 目录安装生产依赖（`astro`、`react`、`marked`、`sharp` 等由 `package.json` 的 `dependencies` 提供，`devDependencies` 不需要）：
+SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22.23.4 并在面板里安装生产依赖（`astro`、`react`、`marked`、`sharp` 等由 `package.json` 的 `dependencies` 提供，`devDependencies` 不需要）。**不要用命令行裸起 pm2/Node 常驻进程**，统一交给宝塔「Node 项目」托管，避免宝塔无法接管。
 
-```bash
-cd /www/wwwroot/www.qianqianlulu.cn/ssr
-npm ci --omit=dev --no-audit --no-fund
-```
+1. **安装 Node 22**：宝塔面板 → 网站 → Node项目 → Node 版本管理器，安装 22（≥22.23.4）；或软件商店安装 Node 版本管理器后添加。
+2. **添加 Node 项目**：宝塔面板 → 网站 → Node项目 → 添加 Node 项目，填写：
+   - 项目目录：`/www/wwwroot/www.qianqianlulu.cn/ssr`（部署工作流上传的位置，内含 `client/`、`server/`、`package.json`、`package-lock.json`）
+   - Node 版本：22（≥22.23.4）
+   - 端口：`4329`
+   - 启动选项：`npm start`（`package.json` 的 `start` 脚本为 `node ./server/entry.mjs`；也可选自定义命令 `node ./server/entry.mjs`）
+   - 运行用户：`www`（与宝塔其它站点一致）
+   - 环境变量（面板「环境变量」里逐项填写）：
+     ```
+     NODE_ENV=production
+     HOST=127.0.0.1
+     PORT=4329
+     ADMIN_API_BASE=https://api.qianqianlulu.cn
+     PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn
+     SITE_DATA_CACHE_TTL_SECONDS=60
+     ```
+   - 依赖：创建时勾选「自动安装依赖」，或在项目列表点「安装依赖」（等效 `npm ci --omit=dev --no-audit --no-fund`，装在 `ssr/node_modules`）
+   - 绑定域名：`www.qianqianlulu.cn`（如宝塔自动生成反代配置即可先跑通；需要自定义 SEO 缓存/跳转时按下面第 4 步改配置）
+3. **单一实例**：`SITE_DATA_CACHE_TTL_SECONDS` 是进程内内存缓存 TTL（默认 60 秒），保持项目 1 个进程即可；多实例时各进程缓存独立。不要在命令行再手动起同名进程。
+4. **Nginx 配置**：使用宝塔 Node 项目绑定域名后，把下面 server 段粘到该项目的「配置文件」（或对应站点「配置文件」）里，保留面板已有的 `ssl_certificate` / `ssl_certificate_key` 行（证书可在面板 SSL 页申请后重新应用）：
+   - 保留宝塔 `.well-known`（ACME 校验）、http→https、非 www→www 301、gzip/可选 brotli、反代到 `127.0.0.1:4329`、`/_astro/` 与 `/projects/` 静态长缓存。
+   - 同域名冲突：宝塔中同一个域名只能由一个站点/Node 项目接管。切换前旧静态站点仍正常服务；切换时把旧静态站点的 `www.qianqianlulu.cn` 配置停用/改名备份（不要删除站点根目录，便于回退），由 Node 项目接管该域名。回退时恢复旧站点配置并停止 Node 项目即可。
+   - 旧静态站点的 `index.html`、`_astro/`、`/photos/` 在 SSR 生效前不要提前删除，确认新站正常后可按需归档/清理（不要删除 `.well-known`、`.user.ini` 等服务器自有文件）。
+5. **部署后更新**：每次工作流上传完成后，在宝塔 Node 项目里点「重启」；`package.json` / `package-lock.json` 变化时，先在面板点「安装依赖」，再「重启」。工作流同步不使用 `--delete`，不会清理 `ssr/node_modules` 或服务器上的其它文件（旧构建文件会保留，按需在宝塔文件管理里手动清理）。
 
-- 首次切换到 SSR 时（工作流上传 `ssr/` 后）执行一次；之后**只有 `package.json` / `package-lock.json` 变化时**需要重新执行。
-- 不要在本地构建后直接上传 `node_modules`；Linux 服务器由 `npm ci` 安装对应平台依赖（含 `sharp` 的 Linux 原生包）。
-- 工作流同步时排除了 `ssr/node_modules`，因此后续部署会保留已安装依赖；pm2 配置文件等请放在 `ssr/` 目录之外（`ssr/` 内非构建文件会被 mirror 清理）。
+首次上线顺序：运行部署工作流上传 `ssr/` → 宝塔添加 Node 项目并安装依赖、填环境变量 → 启动 Node 项目 → 按下面配置 Nginx 并切换域名 → 验证 `/` 200、`/about` 301 到 `/about/`、`/missing/` 404、`/en/` 与 `/sitemap-0.xml` 200。
 
-运行 env：
-
-```bash
-HOST=127.0.0.1
-PORT=4329
-ADMIN_API_BASE=https://api.qianqianlulu.cn
-PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn
-SITE_DATA_CACHE_TTL_SECONDS=60
-```
-
-启动命令示例：
-
-```bash
-cd /www/wwwroot/www.qianqianlulu.cn/ssr
-node server/entry.mjs
-```
-
-pm2 示例（`ecosystem.config.cjs` 建议放在站点根 `/www/wwwroot/www.qianqianlulu.cn/ecosystem.config.cjs`，部署后重启 `qianqian-site` 或开启 `watch`）：
-
-```js
-module.exports = {
-  apps: [{
-    name: 'qianqian-site',
-    script: '/www/wwwroot/www.qianqianlulu.cn/ssr/server/entry.mjs',
-    cwd: '/www/wwwroot/www.qianqianlulu.cn/ssr',
-    instances: 1,
-    exec_mode: 'fork',
-    env: {
-      NODE_ENV: 'production',
-      HOST: '127.0.0.1',
-      PORT: '4329',
-      ADMIN_API_BASE: 'https://api.qianqianlulu.cn',
-      PUBLIC_ADMIN_API_BASE: 'https://api.qianqianlulu.cn',
-      SITE_DATA_CACHE_TTL_SECONDS: '60'
-    }
-  }]
-}
-```
-
-首次上线顺序：运行部署工作流上传 `ssr/` → `cd ssr && npm ci --omit=dev --no-audit --no-fund` → 启动 Node / pm2 → 配置 Nginx 反代；之后每次部署只需等待上传完成后 `pm2 restart qianqian-site`（依赖变化时先重新 `npm ci`）。`SITE_DATA_CACHE_TTL_SECONDS` 为进程内内存缓存 TTL（默认 60 秒），单实例即可，多实例时各进程独立缓存。
-
-Nginx 反代示例（保留宝塔 `.well-known`，包含 gzip/可选 brotli、http→https、非 www→www 301、反代到 Node）：
+Nginx 反代示例（可直接替换宝塔站点「配置文件」中的对应 server 段；保留/补全 `ssl_certificate` 与 `ssl_certificate_key`）：
 
 ```nginx
 # http -> https://www
@@ -175,6 +152,18 @@ server {
 ```
 
 Node 进程自身也会托管 `ssr/client` 静态资源，并对哈希目录 `/_astro/*` 设置 `Cache-Control: public, max-age=31536000, immutable`；Node 静态直出 `/projects/*` 时响应头是 `public, max-age=0`，因此 `/projects/*` 的 immutable 缓存由上面的 Nginx 静态资源 location 负责（该 location 同时直接托管 `/_astro/*`）。中间件只处理 SSR 响应：HTML 设置为 `Cache-Control: public, max-age=0, must-revalidate`。切换 SSR 后，站点根下旧静态文件（旧 `index.html`、旧 `_astro/`、旧 `/photos/` 等）不再被反代访问，确认 SSR 正常后可按需归档/清理（不要删除 `.well-known`、`.user.ini` 等服务器自有文件）。
+
+### 不用宝塔时的备选
+
+非宝塔环境可自行用命令行或 pm2 托管（`ssr/` 目录下不要放配置文件，工作流同步会清理非构建文件）：
+
+```bash
+cd /www/wwwroot/www.qianqianlulu.cn/ssr
+npm ci --omit=dev --no-audit --no-fund
+ADMIN_API_BASE=https://api.qianqianlulu.cn PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn SITE_DATA_CACHE_TTL_SECONDS=60 HOST=127.0.0.1 PORT=4329 npm start
+```
+
+用 pm2 时 `cwd` 设为 `ssr/`、`script` 为 `server/entry.mjs`、`instances: 1`，配置文件放在 `ssr/` 之外；部署上传后 `pm2 restart`，依赖变化时先重新 `npm ci`。已使用宝塔 Node 项目时不要再用 pm2 另起同名进程。
 
 ## 上线前必改
 
