@@ -305,9 +305,13 @@ try {
     '背景层应固定底层且不拦截交互'
   )
   assert.ok(
-    siteBgRule[0].includes('#fdf3fb') && darkSiteBgRule[0].includes('#120e22'),
-    '日 / 夜背景应使用明显不同的渐变底色'
+    siteBgRule[0].includes('#f7fbff') &&
+      siteBgRule[0].includes('rgb(176 226 255') &&
+      siteBgRule[0].includes('rgb(178 244 226') &&
+      !siteBgRule[0].includes('rgb(255 224 198'),
+    '日间背景应使用无限暖暖天蓝 / 薄荷 / 淡粉 / 薰衣草 / 奶油配色且不含桃橙色块'
   )
+  assert.ok(darkSiteBgRule[0].includes('#100d22'), '夜间背景应保持深紫靛蓝星夜基调')
   assert.ok(
     heroCss.includes('.dark .site-bg-grid') &&
       heroCss.includes('.dark .site-bg-orb-a') &&

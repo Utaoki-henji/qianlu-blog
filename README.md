@@ -286,8 +286,8 @@ draft: false          # 可选，true 不参与路由/列表
 
 `BaseLayout.astro` 在 `<body>` 顶部输出固定装饰背景层 `.site-bg`（`aria-hidden="true"`、`pointer-events: none`、`position: fixed; inset: 0; z-index: 0`），主内容区 `relative z-10`、页脚 `relative z-10`、Header `fixed z-40` 都覆盖其上，不影响布局、点击与卡片 transform；Hero 与文章 / 关于页通栏 banner 自带不透明背景覆盖在最上方，页脚保持原有底色。
 
-- 日间（默认）：柔和粉 / 薰衣草紫 / 天蓝 / 蜜桃 / 奶油渐变网格底色 + 3 个漂移呼吸光球（`site-bg-orb-a/b/c`）+ 斜向极光光束（`site-bg-aurora`）+ 低透明科技网格 / 点阵（`site-bg-grid`，带垂直渐隐）+ 两组缓慢旋转的同心圆 / 星轨（`site-bg-rings-a/b`）+ 18 个微闪星屑（`site-bg-star`）。
-- 夜间（`.dark`）：深紫靛蓝渐变底 + 紫 / 蓝 / 品红星云光球、粉紫极光、偏紫网格与星光，与日间明显不同，切换主题纯 CSS 即时生效。
+- 日间（默认）：《无限暖暖》式梦幻清新配色——天蓝 / 晴空蓝 / 薄荷青 / 淡粉 / 薰衣草紫 / 奶油白渐变网格底色（已去掉偏橙的蜜桃色块）+ 3 个漂移呼吸光球（天空蓝 `site-bg-orb-a`、淡粉紫 `site-bg-orb-b`、薄荷青 + 奶油暖光 `site-bg-orb-c`）+ 淡粉 / 淡紫 / 薄荷天蓝斜向极光光束（`site-bg-aurora`）+ 低透明蓝紫科技网格 / 点阵（`site-bg-grid`，带垂直渐隐）+ 两组缓慢旋转的同心圆 / 星轨（`site-bg-rings-a/b`）+ 18 个白 / 淡蓝微闪星屑（`site-bg-star`）。
+- 夜间（`.dark`）：深紫靛蓝渐变底 + 紫 / 蓝 / 品红与青蓝星云光球、粉紫极光、偏紫网格与星光，与日间明显不同，切换主题纯 CSS 即时生效。
 - 动画以 `transform` / `opacity` 为主（网格漂移 46s、光球 26–38s、极光 24s、星轨 170s/210s、星屑微闪 3–7s），不使用大面积 `blur` 滤镜；`prefers-reduced-motion: reduce` 下停止全部背景动画，仅保留静态渐变与光点。
 
 ## 卡片交互

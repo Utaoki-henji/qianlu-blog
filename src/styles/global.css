@@ -1573,7 +1573,7 @@
   object-fit: cover;
 }
 
-/* 全站内容区装饰背景：日间明媚粉紫蓝奶油渐变 + 夜间深紫星云，固定底层不拦截交互 */
+/* 全站内容区装饰背景：无限暖暖式天蓝/薄荷/淡粉/薰衣草紫/奶油白（日间）与深紫靛蓝星夜（夜间） */
 .site-bg {
   position: fixed;
   inset: 0;
@@ -1581,20 +1581,21 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(58% 46% at 8% 10%, rgb(255 222 243 / 0.92), transparent 62%),
-    radial-gradient(52% 44% at 92% 8%, rgb(206 231 255 / 0.88), transparent 64%),
-    radial-gradient(56% 46% at 86% 84%, rgb(255 224 198 / 0.78), transparent 66%),
-    radial-gradient(50% 42% at 12% 86%, rgb(226 214 255 / 0.8), transparent 64%),
-    linear-gradient(180deg, #fdf3fb 0%, #f8f0ff 38%, #fff3f2 70%, #fff7ec 100%);
+    radial-gradient(58% 46% at 8% 10%, rgb(255 214 238 / 0.9), transparent 62%),
+    radial-gradient(52% 44% at 92% 8%, rgb(176 226 255 / 0.9), transparent 64%),
+    radial-gradient(56% 46% at 86% 84%, rgb(178 244 226 / 0.78), transparent 66%),
+    radial-gradient(50% 42% at 12% 86%, rgb(214 210 255 / 0.82), transparent 64%),
+    radial-gradient(45% 38% at 50% 46%, rgb(255 248 224 / 0.65), transparent 70%),
+    linear-gradient(180deg, #f7fbff 0%, #f3f2ff 34%, #fdf2fa 68%, #f2fbf8 100%);
 }
 
 .dark .site-bg {
   background:
-    radial-gradient(60% 50% at 10% 12%, rgb(84 54 140 / 0.55), transparent 64%),
-    radial-gradient(52% 46% at 90% 14%, rgb(44 76 150 / 0.5), transparent 66%),
-    radial-gradient(56% 46% at 84% 84%, rgb(120 52 126 / 0.42), transparent 66%),
-    radial-gradient(50% 42% at 10% 88%, rgb(52 38 104 / 0.55), transparent 64%),
-    linear-gradient(180deg, #120e22 0%, #17122e 45%, #1c1338 78%, #150f2a 100%);
+    radial-gradient(60% 50% at 10% 12%, rgb(92 64 156 / 0.58), transparent 64%),
+    radial-gradient(52% 46% at 90% 14%, rgb(40 86 162 / 0.52), transparent 66%),
+    radial-gradient(56% 46% at 84% 84%, rgb(96 64 170 / 0.42), transparent 66%),
+    radial-gradient(48% 42% at 12% 86%, rgb(38 116 150 / 0.42), transparent 64%),
+    linear-gradient(180deg, #100d22 0%, #141332 42%, #1a1540 76%, #120f2a 100%);
 }
 
 .site-bg-grid {
@@ -1602,9 +1603,9 @@
   inset: -72px;
   opacity: 0.55;
   background-image:
-    linear-gradient(rgb(150 110 190 / 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(150 110 190 / 0.1) 1px, transparent 1px),
-    radial-gradient(rgb(180 130 210 / 0.16) 1px, transparent 1.4px);
+    linear-gradient(rgb(140 120 210 / 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(140 120 210 / 0.1) 1px, transparent 1px),
+    radial-gradient(rgb(160 140 225 / 0.16) 1px, transparent 1.4px);
   background-size:
     72px 72px,
     72px 72px,
@@ -1635,7 +1636,7 @@
   top: 4%;
   width: 44vmax;
   height: 44vmax;
-  background: radial-gradient(circle at 40% 40%, rgb(255 196 232 / 0.85), rgb(255 226 242 / 0.45) 45%, transparent 70%);
+  background: radial-gradient(circle at 40% 40%, rgb(170 224 255 / 0.85), rgb(206 238 255 / 0.42) 46%, transparent 70%);
   animation: site-bg-float-a 26s ease-in-out infinite alternate;
 }
 
@@ -1644,7 +1645,7 @@
   top: 16%;
   width: 38vmax;
   height: 38vmax;
-  background: radial-gradient(circle at 50% 50%, rgb(186 222 255 / 0.8), rgb(214 236 255 / 0.4) 46%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, rgb(255 204 240 / 0.8), rgb(220 206 255 / 0.4) 48%, transparent 70%);
   animation: site-bg-float-b 32s ease-in-out infinite alternate-reverse;
 }
 
@@ -1653,7 +1654,7 @@
   bottom: -18%;
   width: 46vmax;
   height: 46vmax;
-  background: radial-gradient(circle at 50% 50%, rgb(255 224 190 / 0.7), rgb(255 240 220 / 0.35) 46%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, rgb(176 242 224 / 0.72), rgb(255 246 214 / 0.42) 52%, transparent 72%);
   animation: site-bg-float-c 38s ease-in-out infinite alternate;
 }
 
@@ -1666,7 +1667,7 @@
 }
 
 .dark .site-bg-orb-c {
-  background: radial-gradient(circle at 50% 50%, rgb(230 110 190 / 0.24), rgb(130 60 160 / 0.12) 46%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, rgb(110 200 235 / 0.22), rgb(150 70 190 / 0.14) 48%, transparent 70%);
 }
 
 .site-bg-aurora {
@@ -1674,8 +1675,8 @@
   inset: -15%;
   opacity: 0.55;
   background:
-    linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 0.52) 41%, rgb(255 226 246 / 0.42) 49%, transparent 63%),
-    linear-gradient(295deg, transparent 34%, rgb(196 228 255 / 0.4) 46%, transparent 60%);
+    linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 0.55) 40%, rgb(255 214 244 / 0.44) 48%, transparent 62%),
+    linear-gradient(295deg, transparent 30%, rgb(190 240 255 / 0.44) 42%, rgb(200 255 236 / 0.32) 52%, transparent 64%);
   animation: site-bg-aurora-drift 24s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -1683,14 +1684,14 @@
 .dark .site-bg-aurora {
   opacity: 0.38;
   background:
-    linear-gradient(115deg, transparent 26%, rgb(255 180 236 / 0.3) 40%, rgb(160 170 255 / 0.26) 49%, transparent 63%),
-    linear-gradient(295deg, transparent 32%, rgb(120 200 255 / 0.24) 46%, transparent 60%);
+    linear-gradient(115deg, transparent 26%, rgb(255 170 236 / 0.3) 40%, rgb(170 180 255 / 0.26) 49%, transparent 63%),
+    linear-gradient(295deg, transparent 32%, rgb(110 225 255 / 0.22) 46%, transparent 60%);
 }
 
 .site-bg-rings {
   position: absolute;
   pointer-events: none;
-  color: rgb(168 120 214 / 0.22);
+  color: rgb(150 130 220 / 0.22);
   will-change: transform;
 }
 
@@ -1728,8 +1729,8 @@
 .site-bg-star {
   position: absolute;
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.92);
-  box-shadow: 0 0 8px 2px rgb(255 200 230 / 0.78);
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 0 8px 2px rgb(166 224 255 / 0.82);
   opacity: 0.55;
   animation-name: site-bg-twinkle;
   animation-timing-function: ease-in-out;
