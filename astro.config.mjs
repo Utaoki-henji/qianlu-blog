@@ -5,9 +5,9 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 
-// 正式上线前把 site 换成实际域名；canonical / sitemap / RSS / JSON-LD / robots 都从这里取
+// canonical / sitemap / RSS / JSON-LD / robots 都从 site 取
 export default defineConfig({
-  site: 'https://qianlu.example',
+  site: 'https://www.qianqianlulu.cn',
   trailingSlash: 'always',
   devToolbar: { enabled: false },
   integrations: [

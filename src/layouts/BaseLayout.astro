@@ -50,7 +50,7 @@ const {
   wide = false
 } = Astro.props;
 
-const site = Astro.site ?? new URL('https://qianlu.example');
+const site = Astro.site ?? new URL('https://www.qianqianlulu.cn');
 const canonical = new URL(localizePath(basePath, lang), site).href;
 const zhUrl = new URL(localizePath(basePath, 'zh'), site).href;
 const enUrl = new URL(localizePath(basePath, 'en'), site).href;
