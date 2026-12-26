@@ -582,6 +582,137 @@ try {
   assert.ok(homeHtml.includes("window.addEventListener('pointerout'"), '离开窗口 / 卡片区域时应统一清除')
   assert.ok(homeHtml.includes("document.addEventListener('visibilitychange'"), '页面隐藏时应清除光效')
 
+  // 文章 Markdown 渲染：hexo-theme-reimu 风格与目录卡片
+  const articlePage = await fetchPage(server.baseUrl, '/posts/meowstarmap-3-0/')
+  assert.equal(articlePage.status, 200, '文章详情页应返回 200')
+  const articleHtml = decodeHtml(articlePage.text)
+  assert.ok(articleHtml.includes('class="prose"'), '文章正文应保留 .prose 容器')
+  assert.ok(
+    articleHtml.includes('<h2 id="为什么要重写">为什么要重写</h2>'),
+    'Markdown 标题应保留原有 id 锚点，标题前缀 # 由 CSS 生成而不破坏文本'
+  )
+  assert.ok(
+    articleHtml.includes('<strong>3.0 不是一次小版本迭代，而是一次从里到外的重写。</strong>'),
+    'Markdown 粗体等行内语法应继续正常渲染'
+  )
+  assert.ok(
+    articleHtml.includes('<table>') && articleHtml.includes('<th>插件</th>'),
+    'Markdown 表格应继续正常渲染为语义化 table'
+  )
+  assert.ok(
+    articleHtml.includes('data-toc') &&
+      articleHtml.includes('class="toc-list"') &&
+      articleHtml.includes('class="toc-link"') &&
+      articleHtml.includes('toc-item-top'),
+    '文章目录应输出 reimu 风格目录结构（data-toc / toc-list / toc-link）'
+  )
+  assert.ok(
+    articleHtml.includes('code-copy-btn') &&
+      articleHtml.includes('code-block-head') &&
+      articleHtml.includes('navigator.clipboard'),
+    '文章页应包含代码块头部与复制按钮的渐进增强脚本'
+  )
+  assert.ok(
+    articleHtml.includes('aria-current'),
+    '文章目录脚本应通过 aria-current 标记当前章节'
+  )
+  assert.ok(
+    articleHtml.includes('window.requestAnimationFrame') && articleHtml.includes('{ passive: true }'),
+    '文章目录滚动高亮应使用 passive 滚动监听与 rAF 节流'
+  )
+  const codeArticle = decodeHtml((await fetchPage(server.baseUrl, '/posts/flashgaze-scoring-cli/')).text)
+  assert.ok(
+    codeArticle.includes('<pre><code class="language-bash">'),
+    'Markdown 代码块应保留 <pre><code class="language-..."> 输出，无 JS 仍可读'
+  )
+  const proseBlockquote = cardCss.match(/\.prose blockquote\s*\{[\s\S]*?\}/)
+  const proseH2Before = cardCss.match(/\.prose h2::before,\s*\.prose h3::before\s*\{[\s\S]*?\}/)
+  const proseH2After = cardCss.match(/\.prose h2::after\s*\{[\s\S]*?\}/)
+  const proseMarker = cardCss.match(/\.prose li::marker\s*\{[\s\S]*?\}/)
+  const proseCode = cardCss.match(/\.prose code\s*\{[\s\S]*?\}/)
+  const prosePre = cardCss.match(/\.prose pre\s*\{[\s\S]*?\}/)
+  const proseTable = cardCss.match(/\.prose table\s*\{[\s\S]*?\}/)
+  const proseImg = cardCss.match(/\.prose img,\s*\.prose video\s*\{[\s\S]*?\}/)
+  assert.ok(
+    proseH2Before && proseH2Before[0].includes('content: "#"') && proseH2Before[0].includes('var(--accent)'),
+    'prose 标题应通过 ::before 生成粉色 # 前缀'
+  )
+  assert.ok(
+    proseH2After && proseH2After[0].includes('height: 3px') && proseH2After[0].includes('var(--accent)'),
+    'prose H2 应带粉色短下划线'
+  )
+  assert.ok(
+    proseBlockquote &&
+      proseBlockquote[0].includes('border-left: 4px solid var(--accent)') &&
+      proseBlockquote[0].includes('border-radius: 0.9rem') &&
+      proseBlockquote[0].includes('var(--accent-soft)') &&
+      proseBlockquote[0].includes('backdrop-filter'),
+    'prose 引用块应为淡粉圆角玻璃块并带 accent 左边'
+  )
+  assert.ok(
+    proseMarker && proseMarker[0].includes('color: var(--accent)'),
+    'prose 列表标记应使用 accent 粉色'
+  )
+  assert.ok(
+    proseCode &&
+      proseCode[0].includes('border-radius: 0.45rem') &&
+      proseCode[0].includes('var(--accent-soft)'),
+    'prose 行内 code 应为淡粉圆角 pill'
+  )
+  assert.ok(
+    prosePre &&
+      prosePre[0].includes('border-radius: 1rem') &&
+      prosePre[0].includes('overflow-x: auto') &&
+      prosePre[0].includes('font-size: 0.875rem'),
+    'prose 代码块应为圆角卡片并支持横向滚动'
+  )
+  assert.ok(
+    cardCss.includes('.code-block') &&
+      cardCss.includes('.code-block-head') &&
+      cardCss.includes('.code-copy-btn') &&
+      cardCss.includes('.code-copy-btn[data-copied="true"]'),
+    '应提供代码块头部与复制按钮的玻璃样式'
+  )
+  assert.ok(
+    proseTable &&
+      proseTable[0].includes('border-radius: 0.9rem') &&
+      proseTable[0].includes('overflow-x: auto') &&
+      cardCss.includes('.prose thead th') &&
+      cardCss.includes('.prose tbody tr:nth-child(even)') &&
+      cardCss.includes('.prose tbody tr:hover'),
+    'prose 表格应卡片化并带 accent 表头、斑马纹与悬停'
+  )
+  assert.ok(
+    proseImg &&
+      proseImg[0].includes('border-radius: 1rem') &&
+      proseImg[0].includes('box-shadow'),
+    'prose 图片应为圆角 + 细边 + 阴影'
+  )
+  assert.ok(
+    cardCss.includes('.prose hr::after') && cardCss.includes('content: "✦"'),
+    'prose 分割线应带渐变与星点装饰'
+  )
+  assert.ok(
+    cardCss.includes('.toc-card') &&
+      cardCss.includes('.toc-list') &&
+      cardCss.includes('.toc-link::before') &&
+      cardCss.includes('.toc-link.is-active') &&
+      cardCss.includes('.toc-item-nested') &&
+      cardCss.includes('.toc-link.is-active::before'),
+    '文章目录卡片应包含粉色圆点、层级缩进与当前项高亮样式'
+  )
+  assert.ok(
+    cardCss.includes('.dark .prose blockquote') &&
+      cardCss.includes('.dark .prose pre') &&
+      cardCss.includes('.dark .prose table') &&
+      cardCss.includes('.dark .toc-link.is-active'),
+    'Markdown 渲染与目录应有暗色主题覆盖'
+  )
+  assert.ok(
+    siteBgReduced.includes('.toc-link') && siteBgReduced.includes('.code-copy-btn'),
+    'prefers-reduced-motion 应禁用目录与复制按钮过渡'
+  )
+
   const about = await fetchPage(server.baseUrl, '/about/')
   assert.equal(about.status, 200, '关于页应返回 200')
   assert.ok(!about.text.includes('data-about-journey'), '关于页不应再渲染摄影之路区块')

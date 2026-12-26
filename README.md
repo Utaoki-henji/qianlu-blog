@@ -219,7 +219,7 @@ draft: false          # 可选，true 不参与路由/列表
 - 非中文语言的译文覆盖用同 `translationKey` + 目标 `lang` 的本地 Markdown，覆盖 `title` / `description` / `body` / `category` / `tags` / `cover`；发布日期沿用中文源，保证各语言列表与上一篇/下一篇顺序一致。
 - 没有译文覆盖时，该语言页面照常生成，标题、摘要、正文、分类、标签回退中文源，界面文案仍用对应语言语言包。
 - 分类页、标签页按各语言实际展示的文章动态提供（中文 `/categories/xxx/`、`/tags/xxx/`，英文在 `/en/` 下）；不存在的分类/标签返回 404。
-- 文章详情自动生成目录、上一篇/下一篇、阅读时长、BlogPosting 与 BreadcrumbList 结构化数据；评论目标仍是 `post:<translationKey>`。
+- 文章详情自动生成目录、上一篇/下一篇、阅读时长、BlogPosting 与 BreadcrumbList 结构化数据；评论目标仍是 `post:<translationKey>`；Markdown 正文与目录按 reimu 风格渲染（见「Markdown 渲染与文章目录」）。
 
 ## 关于页
 
@@ -290,6 +290,17 @@ draft: false          # 可选，true 不参与路由/列表
 - 夜间（`.dark`）：保持现有深紫靛蓝星夜底 + 青蓝 / 粉紫液态玻璃丝带与流光细丝（通过 `--site-ribbon-*` 变量切换为高饱和夜色渐变）、粉紫 / 青蓝极光帘幕、偏紫网格与星屑、暗角与噪点，与日间白色背景明显不同，切换主题纯 CSS 即时生效。
 - 动画以 `transform` / `opacity` 为主（网格漂移 46s、丝带漂移 46s/58s、流光细丝扫过 22s、极光 24s、帘幕 18s/23s、山丘呼吸 28s、珠光带 26s、星轨 170s/210s、星屑微闪 3–7s），不使用大面积 `blur` 滤镜；`prefers-reduced-motion: reduce` 下停止全部背景动画并保留静态层次。
 - 指针视差：背景各层带 `data-bg-depth`（网格 2，山丘 / 星轨 / 帘幕 3，极光 / 流光 / 星屑 / 珠光 4，丝带 5–6），复用 `BaseLayout.astro` 现有全局单一指针脚本与 rAF，将视口归一化坐标写入 `--bg-tx/--bg-ty` 并通过 CSS `translate` 与各层自身动画叠加，幅度克制；离开窗口 / 失焦 / 页面隐藏复位，`prefers-reduced-motion` 与触摸设备不启用。
+
+## Markdown 渲染与文章目录
+
+文章详情页正文（`.prose`）按 Hexo 主题 `hexo-theme-reimu` 风格渲染，并沿用站点 accent 粉紫与亮 / 暗两套语义令牌：
+
+- 标题：`h2` / `h3` 通过 CSS `::before` 生成粉色 `#` 前缀（不改变 Markdown 文本、不影响 SEO 与目录），标题下方有粉色短下划线与细分隔线；`h4` 弱化为带粉色菱形标记的小标题；`id` 锚点与 `scroll-margin-top` 保留。
+- 列表与行内元素：无序 / 有序列表标记使用 accent 粉色，层级缩进清晰；链接 accent 色 + hover 浅粉背景/下划线；粗体、斜体、删除线、`mark`、`kbd`、任务列表复选框均有对应样式；行内 `code` 为淡粉圆角 pill。
+- 引用块：淡粉 / 淡紫毛玻璃圆角块（半透明底 + `backdrop-filter` + 顶部高光 + 柔和投影），左侧 accent 强调边，暗色主题单独覆盖为深色玻璃。
+- 代码块：圆角卡片、暗色配色（暗色主题更深）、等宽字体、横向滚动与内阴影；文章页内联脚本渐进增强插入代码块头部（语言标签）与「复制 / Copy」按钮（Clipboard API，按钮 `data-copied` 状态；不支持 Clipboard API 或无 JS 时保留原生 `<pre><code class="language-...">` 静态代码块）。
+- 表格与媒体：表格卡片化（圆角边框 + accent 淡色表头 + 斑马纹 + 悬停高亮 + 横向滚动）；图片 / 视频圆角居中、细边与阴影；分割线为渐变细线 + 居中星点 `✦`。
+- 目录卡片（`.toc-card` / `.toc-list` / `.toc-link`）：保留右侧栏位置，粉色圆点 + 左侧引导线 + `h3` 层级缩进，悬停与当前项高亮；文章页脚本使用 passive `scroll` 监听 + `requestAnimationFrame` 节流，按标题位置切换 `.is-active` 与 `aria-current="location"`（不干扰全局指针 / 卡片脚本）；`prefers-reduced-motion: reduce` 下禁用目录与复制按钮过渡。
 
 ## 液态玻璃与毛玻璃 UI
 

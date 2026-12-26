@@ -907,12 +907,12 @@ const featuredPosts = allPosts.slice(0, 3);
             <aside class="hidden lg:block">
               <div class="sticky top-24 space-y-5">
                 {postHeadings.length > 0 && (
-                  <nav class="card p-5" aria-label={t.posts.toc}>
+                  <nav class="card toc-card p-5" aria-label={t.posts.toc} data-toc>
                     <h2 class="widget-title">{t.posts.toc}</h2>
-                    <ul class="space-y-2 text-sm">
+                    <ul class="toc-list">
                       {postHeadings.map((heading) => (
-                        <li class={heading.depth === 3 ? 'pl-4' : ''}>
-                          <a href={`#${heading.slug}`} class="block text-ink-soft transition hover:text-accent">
+                        <li class={heading.depth === 3 ? 'toc-item toc-item-nested' : 'toc-item toc-item-top'}>
+                          <a href={`#${heading.slug}`} class="toc-link">
                             {heading.text}
                           </a>
                         </li>
@@ -956,6 +956,107 @@ const featuredPosts = allPosts.slice(0, 3);
             </nav>
           )}
         </div>
+
+        {/* 文章正文增强：代码块头部 / 复制按钮与目录滚动高亮（渐进增强，无 JS 可读） */}
+        <script is:inline>
+    (function () {
+      var prose = document.querySelector('.prose');
+      if (!prose) return;
+
+      var isEn = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
+      var copyLabel = isEn ? 'Copy' : '复制';
+      var copiedLabel = isEn ? 'Copied' : '已复制';
+
+      Array.prototype.forEach.call(prose.querySelectorAll('pre'), function (pre) {
+        if (pre.closest && pre.closest('.code-block')) return;
+        var code = pre.querySelector('code');
+        var langClass = '';
+        if (code) {
+          for (var i = 0; i < code.classList.length; i++) {
+            if (code.classList[i].indexOf('language-') === 0) {
+              langClass = code.classList[i].slice('language-'.length);
+              break;
+            }
+          }
+        }
+        var wrapper = document.createElement('div');
+        wrapper.className = 'code-block';
+        var head = document.createElement('div');
+        head.className = 'code-block-head';
+        var label = document.createElement('span');
+        label.className = 'code-lang';
+        label.textContent = langClass || 'code';
+        head.appendChild(label);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'code-copy-btn';
+          btn.textContent = copyLabel;
+          btn.setAttribute('aria-label', copyLabel);
+          var resetTimer = null;
+          var markCopied = function () {
+            btn.textContent = copiedLabel;
+            btn.dataset.copied = 'true';
+            if (resetTimer) window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(function () {
+              btn.textContent = copyLabel;
+              delete btn.dataset.copied;
+            }, 1600);
+          };
+          btn.addEventListener('click', function () {
+            var text = code ? code.textContent : pre.textContent;
+            navigator.clipboard.writeText(text || '').then(markCopied, function () {});
+          });
+          head.appendChild(btn);
+        }
+        pre.parentNode.insertBefore(wrapper, pre);
+        wrapper.appendChild(head);
+        wrapper.appendChild(pre);
+      });
+
+      var tocEntries = [];
+      Array.prototype.forEach.call(document.querySelectorAll('[data-toc] a[href^="#"]'), function (link) {
+        var id = decodeURIComponent(link.getAttribute('href').slice(1));
+        var heading = document.getElementById(id);
+        if (heading) tocEntries.push({ link: link, heading: heading });
+      });
+      if (tocEntries.length) {
+        var activeId = null;
+        var setActive = function (id) {
+          if (id === activeId) return;
+          activeId = id;
+          tocEntries.forEach(function (entry) {
+            var on = entry.heading.id === id;
+            entry.link.classList.toggle('is-active', on);
+            if (on) entry.link.setAttribute('aria-current', 'location');
+            else entry.link.removeAttribute('aria-current');
+          });
+        };
+        var updateToc = function () {
+          var current = tocEntries[0].heading.id;
+          for (var i = 0; i < tocEntries.length; i++) {
+            if (tocEntries[i].heading.getBoundingClientRect().top <= 140) current = tocEntries[i].heading.id;
+            else break;
+          }
+          setActive(current);
+        };
+        var ticking = false;
+        window.addEventListener(
+          'scroll',
+          function () {
+            if (ticking) return;
+            ticking = true;
+            window.requestAnimationFrame(function () {
+              ticking = false;
+              updateToc();
+            });
+          },
+          { passive: true }
+        );
+        updateToc();
+      }
+    })();
+  </script>
       </>
     )
   }
