@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 
-const STATIC_PREFIXES = ['/_astro', '/projects'];
+const STATIC_PREFIXES = ['/_astro', '/projects', '/bg'];
 const STATIC_ENDPOINTS = new Set([
   '/favicon.ico',
   '/favicon.svg',
@@ -11,6 +11,8 @@ const STATIC_ENDPOINTS = new Set([
   '/sitemap-index.xml',
   '/sitemap-0.xml'
 ]);
+// 通用静态文件扩展名（图片 / 字体 / 图标 / XML / TXT 等），避免新增静态资源再被尾斜杠重定向
+const STATIC_FILE_EXTENSION = /\.[a-z0-9]{2,10}$/i;
 
 function isStaticOrEndpoint(pathname: string): boolean {
   if (STATIC_ENDPOINTS.has(pathname)) return true;
@@ -18,7 +20,7 @@ function isStaticOrEndpoint(pathname: string): boolean {
     return true;
   }
   const lastSegment = pathname.slice(pathname.lastIndexOf('/') + 1);
-  return lastSegment.includes('.');
+  return STATIC_FILE_EXTENSION.test(lastSegment);
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {

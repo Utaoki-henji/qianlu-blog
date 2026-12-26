@@ -446,12 +446,12 @@ try {
   assert.ok(
     sitePhotoMaskRule &&
       sitePhotoMaskRule[0].includes('pointer-events: none') &&
-      sitePhotoMaskRule[0].includes('rgb(255 255 255 / 0.74)') &&
-      sitePhotoMaskRule[0].includes('rgb(250 253 255 / 0.8)') &&
+      sitePhotoMaskRule[0].includes('rgb(255 255 255 / 0.38)') &&
+      sitePhotoMaskRule[0].includes('rgb(247 251 255 / 0.44)') &&
       darkSitePhotoMaskRule &&
-      darkSitePhotoMaskRule[0].includes('rgb(16 13 34 / 0.54)') &&
-      darkSitePhotoMaskRule[0].includes('rgb(26 21 64 / 0.6)'),
-    '背景图遮罩应日间高不透明度白 / 淡粉彩、夜间深紫靛蓝半透明，且同样不拦截交互'
+      darkSitePhotoMaskRule[0].includes('rgb(16 13 34 / 0.4)') &&
+      darkSitePhotoMaskRule[0].includes('rgb(26 21 64 / 0.46)'),
+    '背景图遮罩应日间约 0.38–0.49 白 / 淡粉彩、夜间约 0.40–0.51 深紫靛蓝，照片清晰可见且不拦截交互'
   )
 
   // 全站毛玻璃 + 液态玻璃 UI：卡片 / Header / 按钮 / 胶囊
@@ -623,11 +623,11 @@ try {
     glassFxCss.includes('@layer components') &&
       glassFxCss.includes('blur(30px) saturate(1.7)') &&
       glassFxCss.includes('blur(30px) saturate(1.6)') &&
-      glassFxCss.includes('rgb(255 255 255 / 0.24)') &&
-      glassFxCss.includes('rgb(247 251 255 / 0.16)') &&
-      glassFxCss.includes('rgb(38 29 66 / 0.36)') &&
-      glassFxCss.includes('rgb(26 20 48 / 0.28)'),
-    '液态玻璃强化应使用更低不透明度（日间 0.16–0.24 / 夜间 0.28–0.36）与更强 backdrop-filter 模糊'
+      glassFxCss.includes('rgb(255 255 255 / 0.38)') &&
+      glassFxCss.includes('rgb(247 251 255 / 0.27)') &&
+      glassFxCss.includes('rgb(34 25 60 / 0.46)') &&
+      glassFxCss.includes('rgb(22 17 42 / 0.38)'),
+    '液态玻璃强化应保持毛玻璃不透明度（日间约 0.27–0.38 / 夜间约 0.38–0.46）与更强 backdrop-filter 模糊'
   )
   assert.ok(
     glassFxCss.includes('html:not(.dark) .site-bg') &&
@@ -1290,6 +1290,18 @@ try {
   assert.equal(projectAsset.status, 200, 'projects 静态资源不应被尾斜杠重定向')
   assert.equal((await fetchPage(server.baseUrl, '/favicon.svg')).status, 200, 'favicon 不应被重定向')
   assert.equal((await fetchPage(server.baseUrl, '/rss.xml')).status, 200, 'rss 端点不应被重定向')
+  for (const bgPath of ['/bg/day.webp', '/bg/night.webp']) {
+    const bgRes = await fetch(`${server.baseUrl}${bgPath}`, { redirect: 'manual' })
+    assert.equal(bgRes.status, 200, `${bgPath} 背景图应直接返回 200，不被尾斜杠中间件 301 或 404`)
+    assert.equal(bgRes.headers.get('location'), null, `${bgPath} 不应返回 301 重定向`)
+    assert.match(bgRes.headers.get('content-type') ?? '', /^image\/webp\b/i, `${bgPath} 应返回 image/webp`)
+    const bgBytes = Buffer.from(await bgRes.arrayBuffer())
+    assert.ok(bgBytes.byteLength > 1024, `${bgPath} 应有实际图片内容`)
+    assert.ok(
+      bgBytes.subarray(0, 4).toString('ascii') === 'RIFF' && bgBytes.subarray(8, 12).toString('ascii') === 'WEBP',
+      `${bgPath} 应为合法 WebP 文件`
+    )
+  }
 
   const assetMatch = home.text.match(/\/_astro\/[^"']+\.(?:css|js)/)
   assert.ok(assetMatch, '首页应引用 _astro 哈希资源')

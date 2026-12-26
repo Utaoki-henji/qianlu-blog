@@ -484,6 +484,13 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
 
     assert.equal((await get('/projects/nikki-cover.webp')).status, 200, '静态资源不应被重定向')
     assert.equal((await get('/robots.txt')).status, 200, '端点不应被重定向')
+    for (const bgPath of ['/bg/day.webp', '/bg/night.webp']) {
+      const bgRes = await fetch(`${ssr.baseUrl}${bgPath}`, { redirect: 'manual' })
+      assert.equal(bgRes.status, 200, `${bgPath} 背景图应返回 200，不应被尾斜杠重定向或 404`)
+      assert.equal(bgRes.headers.get('location'), null, `${bgPath} 不应返回 301 重定向`)
+      assert.match(bgRes.headers.get('content-type') ?? '', /^image\/webp\b/i, `${bgPath} 应返回 image/webp`)
+      await bgRes.arrayBuffer()
+    }
 
     // TTL 缓存命中后不应重复请求后台（首页首屏已加载 posts/friends/photos）
     assert.equal(api.requests.length, startupRequestCount, 'TTL 缓存命中后不应重复请求后台')
