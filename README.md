@@ -53,7 +53,7 @@ npm run test:acceptance  # 构建后运行验收断言（默认标语、已移�
 
 - **必需 Secrets**：`FTP_HOST`、`FTP_USER`、`FTP_PASSWORD`；可选 `FTP_PORT`（默认 `21`）、`FTP_REMOTE_DIR`（默认 `/`）。FTP 账号需 chroot 到 `www.qianqianlulu.cn` 站点根目录，根目录即 FTP 根。
 - **构建参数**：`npm ci && npm run build`，构建 env：`ADMIN_API_BASE=https://api.qianqianlulu.cn`、`PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`（`PUBLIC_*` 构建期注入浏览器端公开接口地址；`ADMIN_*` 同时作为运行时默认值）。
-- **上传规则**：构建后先组装 `deploy-ssr/`（`dist` 内容即 `client/`、`server/`，加上 `package.json`、`package-lock.json`），使用 `lftp` 显式 TLS（自签名证书不校验）同步到 `<FTP_REMOTE_DIR>/ssr/`（入口为 `<站点根>/ssr/server/entry.mjs`）。`mirror -R --continue --verbose` 只作用于 `ssr/` 子目录且**不使用 `--delete`**（只增量覆盖本次构建文件）：站点根其它文件（`.user.ini`、`.well-known`、`.htaccess` 等）、服务器上已安装的 `ssr/node_modules` 以及宝塔自定义文件都不会被触碰；旧哈希文件不会自动清理（体积很小，按需在宝塔文件管理里手动清理）。失败最多重试 5 次。
+- **上传规则**：构建后先组装 `deploy-ssr/`（`dist` 内容即 `client/`、`server/`，加上 `package.json`、`package-lock.json`，并把 `deploy/ssr.env` 复制为 `.env`），使用 `lftp` 显式 TLS（自签名证书不校验）同步到 `<FTP_REMOTE_DIR>/ssr/`（入口为 `<站点根>/ssr/server/entry.mjs`）。`mirror -R --continue --verbose` 只作用于 `ssr/` 子目录且**不使用 `--delete`**（只增量覆盖本次构建文件）：站点根其它文件（`.user.ini`、`.well-known`、`.htaccess` 等）、服务器上已安装的 `ssr/node_modules` 以及宝塔自定义文件都不会被触碰；旧哈希文件不会自动清理（体积很小，按需在宝塔文件管理里手动清理）。失败最多重试 5 次。
 - **线上校验**：上传后检查 `/`、`/en/`、`/links/`、`/gallery/`、`/sitemap-index.xml`、`/rss.xml`、`/llms.txt`、`/robots.txt` 返回 200。
 - **缺少 Secrets 时**：仍然完成构建，但跳过上传与线上校验，输出 warning 并写入 step summary，工作流不会误报部署成功。
 - **部署后**：工作流只上传构建产物与 package 文件，需在宝塔面板的 Node 项目里点「重启」才会加载新产物；若 `package.json` / `package-lock.json` 有变化，先在面板重新「安装依赖」再重启。
@@ -67,9 +67,9 @@ SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22.23.4 并�
    - 项目目录：`/www/wwwroot/www.qianqianlulu.cn/ssr`（部署工作流上传的位置，内含 `client/`、`server/`、`package.json`、`package-lock.json`）
    - Node 版本：22（≥22.23.4）
    - 端口：`4329`
-   - 启动选项：`npm start`（`package.json` 的 `start` 脚本为 `node ./server/entry.mjs`；也可选自定义命令 `node ./server/entry.mjs`）
+   - 启动选项：`npm start`（`package.json` 的 `start` 脚本为 `node --env-file-if-exists=.env ./server/entry.mjs`，会自动加载项目目录下的 `.env`；也可选自定义命令 `npm start`）
    - 运行用户：`www`（与宝塔其它站点一致）
-   - 环境变量：**面板没有环境变量入口也没关系，`npm start` 启动脚本已内置默认值**（`HOST=127.0.0.1`、`PORT=4329`、`NODE_ENV=production`、`ADMIN_API_BASE` / `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`、`SITE_DATA_CACHE_TTL_SECONDS=60`，脚本使用 `${VAR:-默认值}`，面板若提供环境变量入口可覆盖）。包管理器选 `npm`，不要勾选「不安装 node_module」，让它安装依赖（或在项目列表点「安装依赖」，装在 `ssr/node_modules`）。
+   - 环境变量：**面板里不需要填**，运行参数写在部署目录的 `.env` 配置文件里（`deploy/ssr.env` 会随部署复制为 `ssr/.env`：`NODE_ENV=production`、`HOST=127.0.0.1`、`PORT=4329`、`ADMIN_API_BASE` / `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`、`SITE_DATA_CACHE_TTL_SECONDS=60`）。要改端口/缓存可直接在宝塔文件管理里编辑 `ssr/.env`（改 `PORT` 时同步改面板项目端口），要长期生效则改仓库 `deploy/ssr.env`。包管理器选 `npm`，不要勾选「不安装 node_module」，让它安装依赖（或在项目列表点「安装依赖」，装在 `ssr/node_modules`）。
    - 绑定域名：创建时可先留空（`www.qianqianlulu.cn` 仍由旧静态站点占用，避免同域名冲突或误删旧站点目录）；Node 项目启动正常后，按下面第 4 步用 Nginx 反代/域名切换接管。
 3. **单一实例**：`SITE_DATA_CACHE_TTL_SECONDS` 是进程内内存缓存 TTL（默认 60 秒），保持项目 1 个进程即可；多实例时各进程缓存独立。不要在命令行再手动起同名进程。
 4. **Nginx 配置**：使用宝塔 Node 项目绑定域名后，把下面 server 段粘到该项目的「配置文件」（或对应站点「配置文件」）里，保留面板已有的 `ssl_certificate` / `ssl_certificate_key` 行（证书可在面板 SSL 页申请后重新应用）：
@@ -78,7 +78,7 @@ SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22.23.4 并�
    - 旧静态站点的 `index.html`、`_astro/`、`/photos/` 在 SSR 生效前不要提前删除，确认新站正常后可按需归档/清理（不要删除 `.well-known`、`.user.ini` 等服务器自有文件）。
 5. **部署后更新**：每次工作流上传完成后，在宝塔 Node 项目里点「重启」；`package.json` / `package-lock.json` 变化时，先在面板点「安装依赖」，再「重启」。工作流同步不使用 `--delete`，不会清理 `ssr/node_modules` 或服务器上的其它文件（旧构建文件会保留，按需在宝塔文件管理里手动清理）。
 
-首次上线顺序：运行部署工作流上传 `ssr/` → 宝塔添加 Node 项目并安装依赖、填环境变量 → 启动 Node 项目 → 按下面配置 Nginx 并切换域名 → 验证 `/` 200、`/about` 301 到 `/about/`、`/missing/` 404、`/en/` 与 `/sitemap-0.xml` 200。
+首次上线顺序：运行部署工作流上传 `ssr/`（含 `.env`）→ 宝塔添加 Node 项目并安装依赖 → 启动 Node 项目 → 按下面配置 Nginx 并切换域名 → 验证 `/` 200、`/about` 301 到 `/about/`、`/missing/` 404、`/en/` 与 `/sitemap-0.xml` 200。
 
 Nginx 反代示例（可直接替换宝塔站点「配置文件」中的对应 server 段；保留/补全 `ssl_certificate` 与 `ssl_certificate_key`）：
 
