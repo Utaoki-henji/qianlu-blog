@@ -420,6 +420,40 @@ try {
     '背景视差应复用全局单一指针脚本写入 --bg-tx/--bg-ty'
   )
 
+  // 背景摄影作品：日间白猫特写 / 夜间上海夜景与月亮 + 主题融合遮罩
+  assert.ok(
+    homeHtml.includes('class="site-bg-photo"') &&
+      homeHtml.includes('class="site-bg-photo-mask"') &&
+      homeHtml.indexOf('class="site-bg"') < homeHtml.indexOf('class="site-bg-photo"') &&
+      homeHtml.indexOf('class="site-bg-photo"') < homeHtml.indexOf('class="site-bg-photo-mask"') &&
+      homeHtml.indexOf('class="site-bg-photo-mask"') < homeHtml.indexOf('class="site-bg-grid"'),
+    '全站背景应在 .site-bg 底部输出背景图与遮罩层，并位于网格 / 丝带等装饰层之下'
+  )
+  const sitePhotoRule = heroCss.match(/\.site-bg-photo\s*\{[\s\S]*?\}/)
+  const darkSitePhotoRule = heroCss.match(/\.dark \.site-bg-photo\s*\{[\s\S]*?\}/)
+  const sitePhotoMaskRule = heroCss.match(/\.site-bg-photo-mask\s*\{[\s\S]*?\}/)
+  const darkSitePhotoMaskRule = heroCss.match(/\.dark \.site-bg-photo-mask\s*\{[\s\S]*?\}/)
+  assert.ok(
+    sitePhotoRule &&
+      sitePhotoRule[0].includes("url('/bg/day.webp')") &&
+      sitePhotoRule[0].includes('background-size: cover') &&
+      sitePhotoRule[0].includes('background-position: center') &&
+      sitePhotoRule[0].includes('pointer-events: none') &&
+      darkSitePhotoRule &&
+      darkSitePhotoRule[0].includes("url('/bg/night.webp')"),
+    '背景图应日间使用 /bg/day.webp、夜间 .dark 使用 /bg/night.webp，cover 全屏且不拦截交互'
+  )
+  assert.ok(
+    sitePhotoMaskRule &&
+      sitePhotoMaskRule[0].includes('pointer-events: none') &&
+      sitePhotoMaskRule[0].includes('rgb(255 255 255 / 0.74)') &&
+      sitePhotoMaskRule[0].includes('rgb(250 253 255 / 0.8)') &&
+      darkSitePhotoMaskRule &&
+      darkSitePhotoMaskRule[0].includes('rgb(16 13 34 / 0.54)') &&
+      darkSitePhotoMaskRule[0].includes('rgb(26 21 64 / 0.6)'),
+    '背景图遮罩应日间高不透明度白 / 淡粉彩、夜间深紫靛蓝半透明，且同样不拦截交互'
+  )
+
   // 全站毛玻璃 + 液态玻璃 UI：卡片 / Header / 按钮 / 胶囊
   const cssRule = (selector) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -582,6 +616,32 @@ try {
   )
   assert.ok(homeHtml.includes("window.addEventListener('pointerout'"), '离开窗口 / 卡片区域时应统一清除')
   assert.ok(homeHtml.includes("document.addEventListener('visibilitychange'"), '页面隐藏时应清除光效')
+
+  // 液态玻璃强化（glass-fx.css）：日/夜低不透明度玻璃 + 更强模糊，背景保持白底柔光
+  const glassFxCss = read('src/styles/glass-fx.css')
+  assert.ok(
+    glassFxCss.includes('@layer components') &&
+      glassFxCss.includes('blur(30px) saturate(1.7)') &&
+      glassFxCss.includes('blur(30px) saturate(1.6)') &&
+      glassFxCss.includes('rgb(255 255 255 / 0.24)') &&
+      glassFxCss.includes('rgb(247 251 255 / 0.16)') &&
+      glassFxCss.includes('rgb(38 29 66 / 0.36)') &&
+      glassFxCss.includes('rgb(26 20 48 / 0.28)'),
+    '液态玻璃强化应使用更低不透明度（日间 0.16–0.24 / 夜间 0.28–0.36）与更强 backdrop-filter 模糊'
+  )
+  assert.ok(
+    glassFxCss.includes('html:not(.dark) .site-bg') &&
+      glassFxCss.includes('#ffffff 0%') &&
+      glassFxCss.includes('#fdfdff 46%'),
+    '日间背景应保持白底 + 极淡柔光，为低不透明度玻璃提供可折射层次'
+  )
+  assert.ok(
+    glassFxCss.includes('.dark .card {') &&
+      glassFxCss.includes('.dark .card[data-glare="true"]') &&
+      glassFxCss.includes('.dark .card-hover:hover') &&
+      !glassFxCss.includes('.dark :where(.card)'),
+    '夜间玻璃应使用 .dark .card 覆盖并保留 glare / hover 状态描边'
+  )
 
   // 文章 Markdown 渲染：hexo-theme-reimu 风格与目录卡片
   const articlePage = await fetchPage(server.baseUrl, '/posts/meowstarmap-3-0/')
