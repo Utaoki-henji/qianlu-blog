@@ -39,6 +39,8 @@ export interface Tool {
   version: string;
   platforms: string;
   keywords: string[];
+  /** 最近更新时间（YYYY-MM-DD），用于 sitemap lastmod */
+  updatedAt?: string;
   content: Record<Lang, ToolContent>;
 }
 
@@ -55,6 +57,7 @@ export const TOOLS: readonly Tool[] = [
     license: 'MIT',
     version: '3.0.1',
     platforms: 'Windows 10 / 11',
+    updatedAt: '2026-12-16',
     keywords: ['无限暖暖', '相册管理', '桌面软件', 'Electron', '本地优先', '插件系统'],
     content: {
       zh: {
@@ -200,6 +203,7 @@ export const TOOLS: readonly Tool[] = [
     language: 'Python',
     license: 'MIT',
     version: '0.1.2',
+    updatedAt: '2026-11-06',
     platforms: 'Windows / macOS / Linux · Python 3.10+',
     keywords: ['图像评分', 'AI 选片', 'CLI', '计算机视觉', '视觉大模型', 'MCP'],
     content: {

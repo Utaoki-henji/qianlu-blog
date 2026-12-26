@@ -9,6 +9,7 @@ import {
   LocalPostStore
 } from './posts/localPostSource';
 import { composeLocalizedPosts } from './posts/postViews';
+import { runtimeEnv } from './runtimeEnv';
 import type { Photo } from './photoTypes';
 import type {
   FriendLink,
@@ -21,9 +22,10 @@ import type {
 export type { FriendLink, PostHeading, RawPost, SitePost } from './posts/types';
 export type { Photo, PhotoSizes, PhotoSource, PhotoVariant } from './photoTypes';
 
-/** 构建期拉取后台数据的基地址（不设则全部回退到仓库内本地内容） */
-const ADMIN_API_BASE = (import.meta.env.ADMIN_API_BASE ?? process.env.ADMIN_API_BASE ?? '').replace(/\/+$/, '');
-const IS_PROD = import.meta.env.PROD;
+/** 后台数据接口基地址：运行时优先读取 process.env.ADMIN_API_BASE，兼容 import.meta.env */
+function adminApiBase(): string {
+  return (runtimeEnv('ADMIN_API_BASE') ?? '').replace(/\/+$/, '');
+}
 
 function slugify(text: string): string {
   return text
@@ -61,18 +63,39 @@ function renderMarkdown(markdown: string): { html: string; headings: PostHeading
   return { html, headings };
 }
 
-// 构建期一次性拉取；开发模式短缓存，方便后台改完后刷新即可看到
-const cache = new Map<string, { at: number; value: Promise<unknown> }>();
-const DEV_TTL_MS = 1500;
+// SSR 运行时内存缓存：同 key 并发请求合并，TTL 默认 60s，可用 SITE_DATA_CACHE_TTL_SECONDS 覆盖
+interface CacheEntry {
+  expiresAt: number;
+  value: Promise<unknown>;
+}
+
+const cache = new Map<string, CacheEntry>();
+const DEFAULT_CACHE_TTL_MS = import.meta.env.DEV ? 2000 : 60_000;
+
+function dataCacheTtlMs(): number {
+  const raw = runtimeEnv('SITE_DATA_CACHE_TTL_SECONDS');
+  if (raw !== undefined && raw.trim() !== '') {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  }
+  return DEFAULT_CACHE_TTL_MS;
+}
 
 function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
+  const now = Date.now();
   const hit = cache.get(key);
-  if (hit && (IS_PROD || Date.now() - hit.at < DEV_TTL_MS)) return hit.value as Promise<T>;
+  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
+
+  const entry: CacheEntry = {
+    expiresAt: now + dataCacheTtlMs(),
+    value: Promise.resolve()
+  };
   const value = loader().catch((err) => {
-    cache.delete(key);
+    if (cache.get(key) === entry) cache.delete(key);
     throw err;
   });
-  cache.set(key, { at: Date.now(), value });
+  entry.value = value;
+  cache.set(key, entry);
   return value;
 }
 
@@ -104,10 +127,11 @@ function toSitePost(raw: RawPost, source: SitePost['source']): SitePost {
  */
 export async function getPosts(): Promise<SitePost[]> {
   const posts = await cached('posts', async () => {
+    const apiBase = adminApiBase();
     const localStore = new LocalPostStore();
     const localSource = new LocalMarkdownPostSource(localStore);
-    const source: PostSource = ADMIN_API_BASE
-      ? new FallbackPostSource(new AdminApiPostSource({ apiBase: ADMIN_API_BASE }), localSource, (err) => {
+    const source: PostSource = apiBase
+      ? new FallbackPostSource(new AdminApiPostSource({ apiBase }), localSource, (err) => {
           console.warn(`[content] 拉取后台文章失败，回退本地内容：${(err as Error).message}`);
         })
       : localSource;
@@ -129,14 +153,13 @@ export async function getPosts(): Promise<SitePost[]> {
 /** 作品集照片（仅启用的，后台已按 sortOrder 升序）；未配置后台、请求失败或非 2xx 时为空 */
 export async function getPhotos(): Promise<Photo[]> {
   return cached('photos', async () => {
-    if (!ADMIN_API_BASE) {
+    const apiBase = adminApiBase();
+    if (!apiBase) {
       console.warn('[content] 未配置 ADMIN_API_BASE，作品集照片为空');
       return [];
     }
     try {
-      const data = await adminApiGet<{ items?: Photo[] }>('/api/site/photos', {
-        apiBase: ADMIN_API_BASE
-      });
+      const data = await adminApiGet<{ items?: Photo[] }>('/api/site/photos', { apiBase });
       return Array.isArray(data.items) ? data.items : [];
     } catch (err) {
       console.warn(`[content] 拉取作品集照片失败，回退为空：${(err as Error).message}`);
@@ -147,16 +170,15 @@ export async function getPhotos(): Promise<Photo[]> {
 
 /** 友情链接（仅启用的，后台已按排序值升序）；后台不可达时为空 */
 export async function getFriendLinks(): Promise<FriendLink[]> {
-  if (!ADMIN_API_BASE) return [];
-  try {
-    return await cached('friends', async () => {
-      const data = await adminApiGet<{ items: FriendLink[] }>('/api/site/friends', {
-        apiBase: ADMIN_API_BASE
-      });
-      return data.items;
-    });
-  } catch (err) {
-    console.warn(`[content] 拉取友链失败：${(err as Error).message}`);
-    return [];
-  }
+  return cached('friends', async () => {
+    const apiBase = adminApiBase();
+    if (!apiBase) return [];
+    try {
+      const data = await adminApiGet<{ items?: FriendLink[] }>('/api/site/friends', { apiBase });
+      return Array.isArray(data.items) ? data.items : [];
+    } catch (err) {
+      console.warn(`[content] 拉取友链失败：${(err as Error).message}`);
+      return [];
+    }
+  });
 }

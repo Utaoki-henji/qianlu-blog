@@ -104,10 +104,10 @@ const structuredData = [
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={SITE.author} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
 
     {
-      hasAlternates && (
+      !noindex && hasAlternates && (
         <>
           {alternates.map((alternate) => (
             <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
@@ -129,7 +129,7 @@ const structuredData = [
     <meta property="og:site_name" content={SITE.brand} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {!noindex && <meta property="og:url" content={canonical} />}
     <meta property="og:locale" content={OG_LOCALE[lang]} />
     {alternateLocales.map((locale) => <meta property="og:locale:alternate" content={locale} />)}
     <meta property="og:image" content={ogImageUrl} />

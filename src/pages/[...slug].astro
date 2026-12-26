@@ -6,90 +6,49 @@ import ToolCard from '../components/ToolCard.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Comments from '../components/Comments.astro';
 import FriendLinkApplication from '../components/FriendLinkApplication.astro';
+import HeroTaglines from '../components/HeroTaglines.astro';
+import NotFoundContent from '../components/NotFoundContent.astro';
 import GalleryGrid from '../components/GalleryGrid.tsx';
-import { HTML_LANG, LANGS, ui, type Lang } from '../i18n/ui';
+import { HTML_LANG, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { formatDate, formatMonth, readingMinutes } from '../lib/format';
 import { getPosts, getFriendLinks, getPhotos, type SitePost } from '../lib/content';
+import { parseSlug, type ResolvedRoute } from '../lib/routes';
 import { TOOLS, getTool } from '../data/tools';
 import { JOURNEY_STAGES } from '../data/journey';
 import { SOCIAL_LINKS } from '../data/social';
 import { SITE } from '../data/site';
 
-type PageProps =
-  | { kind: 'home'; lang: Lang; basePath: '/' }
-  | { kind: 'posts'; lang: Lang; basePath: '/posts/' }
-  | { kind: 'post'; lang: Lang; basePath: string; slug: string }
-  | { kind: 'gallery'; lang: Lang; basePath: '/gallery/' }
-  | { kind: 'tools'; lang: Lang; basePath: '/tools/' }
-  | { kind: 'tool'; lang: Lang; basePath: string; slug: string }
-  | { kind: 'about'; lang: Lang; basePath: '/about/' }
-  | { kind: 'guestbook'; lang: Lang; basePath: '/guestbook/' }
-  | { kind: 'links'; lang: Lang; basePath: '/links/' }
-  | { kind: 'tag'; lang: Lang; basePath: string; tag: string }
-  | { kind: 'category'; lang: Lang; basePath: string; category: string };
-
 const site = Astro.site ?? new URL(SITE.url);
 const siteLink = `${SITE.url.replace(/\/+$/, '')}/`;
 const siteAvatar = `${siteLink}favicon.svg`;
 
-export async function getStaticPaths() {
-  const toSlug = (basePath: string, lang: Lang): string | undefined => {
-    const localized = localizePath(basePath, lang);
-    const bare = localized.replace(/^\/+|\/+$/g, '');
-    return bare === '' ? undefined : bare;
-  };
-  const posts = await getPosts();
-  const paths: { params: { slug?: string }; props: PageProps }[] = [];
-
-  for (const lang of LANGS) {
-    const add = (basePath: string, props: PageProps) =>
-      paths.push({ params: { slug: toSlug(basePath, lang) }, props });
-
-    add('/', { kind: 'home', lang, basePath: '/' });
-    add('/posts/', { kind: 'posts', lang, basePath: '/posts/' });
-    add('/gallery/', { kind: 'gallery', lang, basePath: '/gallery/' });
-    add('/tools/', { kind: 'tools', lang, basePath: '/tools/' });
-    add('/about/', { kind: 'about', lang, basePath: '/about/' });
-    add('/guestbook/', { kind: 'guestbook', lang, basePath: '/guestbook/' });
-    add('/links/', { kind: 'links', lang, basePath: '/links/' });
-
-    for (const tool of TOOLS) {
-      add(`/tools/${tool.slug}/`, { kind: 'tool', lang, basePath: `/tools/${tool.slug}/`, slug: tool.slug });
-    }
-
-    const langPosts = posts.filter((post) => post.lang === lang);
-    for (const post of langPosts) {
-      add(`/posts/${post.slug}/`, { kind: 'post', lang, basePath: `/posts/${post.slug}/`, slug: post.slug });
-    }
-
-    const tags = new Set(langPosts.flatMap((post) => post.tags));
-    for (const tag of tags) {
-      add(`/tags/${tag}/`, { kind: 'tag', lang, basePath: `/tags/${tag}/`, tag });
-    }
-
-    const categories = new Set(langPosts.map((post) => post.category));
-    for (const category of categories) {
-      add(`/categories/${category}/`, {
-        kind: 'category',
-        lang,
-        basePath: `/categories/${category}/`,
-        category
-      });
-    }
-  }
-
-  return paths;
-}
-
-const props = Astro.props as PageProps;
-const { lang, basePath } = props;
+const parsed = parseSlug(Astro.params.slug);
+const lang: Lang = parsed.lang;
 const t = ui[lang];
 
-const posts = await getPosts();
-const friends = await getFriendLinks();
-const photos = await getPhotos();
+const [posts, friends, photos] = await Promise.all([getPosts(), getFriendLinks(), getPhotos()]);
 const allPosts = posts.filter((post) => post.lang === lang);
+
+let resolved = parsed.route;
+if (resolved && resolved.kind === 'tool' && !getTool(resolved.slug)) resolved = null;
+if (resolved && resolved.kind === 'post') {
+  const slug = resolved.slug;
+  if (!allPosts.some((post) => post.slug === slug)) resolved = null;
+}
+if (resolved && resolved.kind === 'tag') {
+  const tag = resolved.tag;
+  if (!allPosts.some((post) => post.tags.includes(tag))) resolved = null;
+}
+if (resolved && resolved.kind === 'category') {
+  const category = resolved.category;
+  if (!allPosts.some((post) => post.category === category)) resolved = null;
+}
+const notFound = resolved === null;
+if (notFound) Astro.response.status = 404;
+
+const props: ResolvedRoute = resolved ?? { kind: 'home', lang, basePath: '/' };
+const basePath = props.basePath;
 const postYears = [
   ...allPosts
     .slice()
@@ -117,8 +76,9 @@ const ringStars = Array.from({ length: 12 }, (_, i) => {
   };
 });
 
-const activeNav: NavKey | undefined =
-  props.kind === 'home'
+const activeNav: NavKey | undefined = notFound
+  ? undefined
+  : props.kind === 'home'
     ? 'home'
     : props.kind === 'post' || props.kind === 'posts' || props.kind === 'tag' || props.kind === 'category'
       ? 'posts'
@@ -164,7 +124,12 @@ let post: SitePost | undefined;
 let postHeadings: { depth: number; slug: string; text: string }[] = [];
 const tool = props.kind === 'tool' ? getTool(props.slug) : undefined;
 
-if (props.kind === 'home') {
+if (notFound) {
+  pageTitle = `${t.notFound.title} | ${SITE.brand}`;
+  pageDescription = t.notFound.description;
+  jsonLd = [];
+  hasAlternates = false;
+} else if (props.kind === 'home') {
   pageTitle = `${SITE.brand} · ${t.home.pageTitleSuffix}`;
   pageDescription = t.siteDescription;
   jsonLd = [
@@ -416,8 +381,8 @@ const featuredPosts = allPosts.slice(0, 3);
 
 <BaseLayout
   lang={lang}
-  basePath={basePath}
-  switchBasePath={switchBasePath}
+  basePath={notFound ? '/404/' : basePath}
+  switchBasePath={notFound ? '/' : switchBasePath}
   title={pageTitle}
   description={pageDescription}
   activeNav={activeNav}
@@ -426,10 +391,15 @@ const featuredPosts = allPosts.slice(0, 3);
   publishedTime={publishedTime}
   modifiedTime={modifiedTime}
   jsonLd={jsonLd}
-  hasAlternates={hasAlternates}
-  heroOverlay={props.kind === 'home' || props.kind === 'post'}
-  wide={props.kind === 'post'}
+  noindex={notFound}
+  hasAlternates={notFound ? false : hasAlternates}
+  heroOverlay={!notFound && (props.kind === 'home' || props.kind === 'post')}
+  wide={!notFound && props.kind === 'post'}
 >
+  {notFound ? (
+    <NotFoundContent lang={lang} />
+  ) : (
+    <>
   {
     props.kind === 'home' && (
       <>
@@ -535,8 +505,7 @@ const featuredPosts = allPosts.slice(0, 3);
               <span class="h-px w-12 bg-gradient-to-l from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
             </div>
 
-            <p class="mt-6 text-lg font-semibold tracking-wide text-white/95 drop-shadow-sm sm:text-2xl">{t.hero.tagline1}</p>
-            <p class="mt-2 max-w-xl text-sm text-white/75 drop-shadow-sm sm:text-base">{t.hero.tagline2}</p>
+            <HeroTaglines tagline1={t.hero.tagline1} tagline2={t.hero.tagline2} />
 
             <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
               <a
@@ -1346,4 +1315,6 @@ const featuredPosts = allPosts.slice(0, 3);
       </>
     )
   }
+    </>
+  )}
 </BaseLayout>

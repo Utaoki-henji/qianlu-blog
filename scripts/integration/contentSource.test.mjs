@@ -1,13 +1,12 @@
-import test from 'node:test'
+import { before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fetchPage, root, startSsrServer } from '../lib/ssr-server.mjs'
 
-const root = resolve(fileURLToPath(new URL('../..', import.meta.url)))
-const distDir = join(root, 'dist')
+const PUBLIC_API_BASE = 'https://public.example.test'
 
 const backendZhPost = {
   translationKey: 'photography-journey',
@@ -126,7 +125,7 @@ function startFakeAdminApi({ fail = false, empty = false } = {}) {
   })
 }
 
-function runAstroBuild(env) {
+function runAstroBuild(env = {}) {
   const cli = join(root, 'node_modules', 'astro', 'bin', 'astro.mjs')
   return new Promise((resolveBuild, rejectBuild) => {
     const child = spawn(process.execPath, [cli, 'build'], {
@@ -157,247 +156,295 @@ function runAstroBuild(env) {
   })
 }
 
-function readDist(relativePath) {
-  return readFileSync(join(distDir, relativePath), 'utf8')
+async function withStack(options, fn) {
+  const api = await startFakeAdminApi(options)
+  let ssr
+  try {
+    ssr = await startSsrServer({
+      env: {
+        ADMIN_API_BASE: api.baseUrl,
+        SITE_DATA_CACHE_TTL_SECONDS: '60'
+      }
+    })
+    await fn(api, ssr)
+  } finally {
+    if (ssr) await ssr.stop()
+    await api.close()
+  }
 }
 
-function listHtmlFiles(dir) {
-  const files = []
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name)
-    if (statSync(full).isDirectory()) files.push(...listHtmlFiles(full))
-    else if (name.endsWith('.html')) files.push(full)
-  }
-  return files
-}
+before(async () => {
+  await runAstroBuild({ PUBLIC_ADMIN_API_BASE: PUBLIC_API_BASE })
+  assert.ok(existsSync(join(root, 'dist', 'server', 'entry.mjs')), '构建产物应包含 SSR 入口')
+})
 
 test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用译文、无译文回退中文', async () => {
-  const server = await startFakeAdminApi()
-  try {
-    await runAstroBuild({ ADMIN_API_BASE: server.baseUrl })
-  } finally {
-    await server.close()
-  }
+  await withStack({}, async (api, ssr) => {
+    const startupRequestCount = api.requests.length
+    const get = (path) => fetchPage(ssr.baseUrl, path)
 
-  assert.ok(server.requests.includes('/api/site/posts'), '构建期应请求 /api/site/posts')
-  assert.ok(server.requests.includes('/api/site/friends'), '构建期应请求 /api/site/friends')
-  assert.ok(server.requests.includes('/api/site/photos'), '构建期应请求 /api/site/photos')
-  assert.ok(
-    !server.requests.some((url) => url.startsWith('/api/site/settings')),
-    '构建期不应再请求已移除的 /api/site/settings'
-  )
-
-  // 后台中文源覆盖本地同名文章；本地英文 Markdown 仍作为 /en/ 译文覆盖
-  const zhArticle = readDist('posts/photography-journey/index.html')
-  assert.ok(zhArticle.includes('后台中文源·摄影之路（验收）'), '中文文章页应使用后台中文源标题')
-  assert.ok(zhArticle.includes('BACKEND_ZH_BODY'), '中文文章页应使用后台中文源正文')
-  assert.ok(!zhArticle.includes('The Photography Journey: From Gear to Style'), '中文文章页不应出现英文译文标题')
-
-  const enArticle = readDist('en/posts/photography-journey/index.html')
-  assert.ok(enArticle.includes('The Photography Journey: From Gear to Style'), '英文文章页应使用本地英文译文标题')
-  assert.ok(enArticle.includes('People often ask how I got into photography.'), '英文文章页应使用本地英文译文正文')
-  assert.ok(!enArticle.includes('后台中文源·摄影之路（验收）'), '有英文译文时不应回退中文标题')
-
-  // 本地没有 Markdown 的后台文章：中英文页面都生成，英文无译文时回退中文源
-  const apiOnlyZh = readDist('posts/acceptance-api-only/index.html')
-  assert.ok(apiOnlyZh.includes('仅后台文章（验收）'), '后台新文章应生成中文页面')
-  assert.ok(apiOnlyZh.includes('API_ONLY_BODY_MARKER'), '后台新文章中文页面应含后台正文')
-
-  assert.ok(existsSync(join(distDir, 'en/posts/acceptance-api-only/index.html')), '无英文译文也应生成 /en/ 文章页面')
-  const apiOnlyEn = readDist('en/posts/acceptance-api-only/index.html')
-  assert.ok(apiOnlyEn.includes('<html lang="en"') || apiOnlyEn.includes('lang="en"'), '英文页面应标记 en 语言')
-  assert.ok(apiOnlyEn.includes('仅后台文章（验收）'), '无英文译文时 /en/ 页面应回退中文源标题')
-  assert.ok(apiOnlyEn.includes('API_ONLY_BODY_MARKER'), '无英文译文时 /en/ 页面应回退中文源正文')
-  assert.ok(
-    apiOnlyEn.includes('rel="alternate" hreflang="zh-CN"') &&
-      apiOnlyEn.includes('rel="alternate" hreflang="en"') &&
-      apiOnlyEn.includes('rel="alternate" hreflang="x-default"'),
-    '回退中文的英文文章页仍应输出各语言 hreflang'
-  )
-  assert.ok(
-    apiOnlyEn.includes('https://www.qianqianlulu.cn/en/posts/acceptance-api-only/'),
-    '英文回退页应输出英文 canonical'
-  )
-
-  // 英文文章列表同时包含有译文的文章与回退中文的文章
-  const enList = readDist('en/posts/index.html')
-  assert.ok(enList.includes('The Photography Journey: From Gear to Style'), '英文列表应含译文文章')
-  assert.ok(enList.includes('仅后台文章（验收）'), '英文列表应含回退中文的文章')
-
-  // 假后台友链应写入页面；历史非中文行即使接口返回也不应出现在站点
-  const homeHtml = readDist('index.html')
-  assert.ok(homeHtml.includes('验收友链 ACCEPT_FRIEND'), '友链应写入页面')
-  const leaked = listHtmlFiles(distDir).filter((file) => readFileSync(file, 'utf8').includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'))
-  assert.deepEqual(leaked, [], '历史非中文行不应出现在任何页面')
-
-  // 作品集照片来自后台 /api/site/photos：首页、作品集、关于页、OG 默认图均使用后端绝对 URL 并渲染 sources
-  const galleryHtml = readDist('gallery/index.html')
-  const aboutHtml = readDist('about/index.html')
-  for (const [label, html, files] of [
-    ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],
-    ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']],
-    ['关于页', aboutHtml, ['photo-09-2k.avif', 'photo-09-2k.webp', 'photo-20-2k.webp', 'photo-04-2k.webp']]
-  ]) {
-    for (const file of files) {
-      assert.ok(html.includes(`${backendUploadBase}/${file}`), `${label}应使用后端照片 URL ${file}`)
-    }
-  }
-  assert.match(
-    galleryHtml,
-    /<source[^>]*type="image\/avif"[^>]*srcSet="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
-    '作品集卡片应渲染 avif source'
-  )
-  assert.match(
-    homeHtml,
-    /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
-    '首页预览应渲染 avif source'
-  )
-  assert.match(
-    aboutHtml,
-    /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-09-2k\.avif"/i,
-    '关于页应渲染 avif source'
-  )
-  assert.ok(
-    galleryHtml.includes(`${backendUploadBase}/photo-webp-only-2k.webp`) &&
-      !galleryHtml.includes('photo-webp-only-2k.avif'),
-    '只有 webp source 的新照片应正常渲染'
-  )
-  assert.ok(
-    homeHtml.includes(`${backendUploadBase}/photo-01-4k.webp`),
-    '默认 og:image 应使用首张照片的 4k src'
-  )
-  assert.ok(
-    !galleryHtml.includes('"/photos/') && !homeHtml.includes('"/photos/') && !aboutHtml.includes('"/photos/'),
-    '页面不应再引用静态 /photos/ 路径'
-  )
-
-  // 英文页面同样使用后端照片；作品集 sources 保持后台数组顺序；JSON-LD ImageGallery 跟随后台排序
-  const enHome = readDist('en/index.html')
-  const enGallery = readDist('en/gallery/index.html')
-  for (const [label, html] of [
-    ['英文首页', enHome],
-    ['英文作品集', enGallery]
-  ]) {
-    assert.ok(html.includes(`${backendUploadBase}/photo-01-2k.avif`), `${label}应使用后端照片 avif source`)
-    assert.ok(html.includes(`${backendUploadBase}/photo-webp-only-2k.webp`), `${label}应包含仅 webp 的新照片`)
-  }
-  assert.ok(
-    enHome.includes(`${backendUploadBase}/photo-01-4k.webp`),
-    '英文首页默认 og:image 应使用首张照片的 4k src'
-  )
-
-  const firstPicture = [...galleryHtml.matchAll(/<picture>([\s\S]*?)<\/picture>/g)]
-    .map((match) => match[1])
-    .find((block) => block.includes(`${backendUploadBase}/photo-01-2k.avif`))
-  assert.ok(firstPicture, '作品集应包含 photo-01 的 <picture> 卡片')
-  const avifIndex = firstPicture.indexOf('type="image/avif"')
-  const webpIndex = firstPicture.indexOf('type="image/webp"')
-  assert.ok(
-    avifIndex >= 0 && webpIndex > avifIndex,
-    '作品集卡片 sources 应按后台数组顺序（avif 在 webp 前）渲染'
-  )
-
-  const ldBlocks = [
-    ...galleryHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)
-  ].map((match) => JSON.parse(match[1]))
-  const galleryLd = ldBlocks.find((item) => item['@type'] === 'ImageGallery')
-  assert.ok(galleryLd, '作品集页应输出 ImageGallery JSON-LD')
-  assert.equal(galleryLd.numberOfItems, backendPhotos.length, 'ImageGallery.numberOfItems 应等于照片总数')
-  assert.deepEqual(
-    galleryLd.image,
-    backendPhotos.map((photo) => `${backendUploadBase}/${photo.id}-2k.webp`),
-    'ImageGallery JSON-LD image 应按后台 sortOrder 顺序使用 2k src'
-  )
-})
-
-test('假后台返回 503 时构建仍成功并回退本地中文源，英文译文覆盖继续生效', async () => {
-  const server = await startFakeAdminApi({ fail: true })
-  try {
-    await runAstroBuild({ ADMIN_API_BASE: server.baseUrl })
-  } finally {
-    await server.close()
-  }
-
-  assert.ok(server.requests.includes('/api/site/posts'), '后台不可用时仍应尝试请求文章接口')
-  assert.ok(server.requests.includes('/api/site/friends'), '后台不可用时仍应尝试请求友链接口')
-  assert.ok(server.requests.includes('/api/site/photos'), '后台不可用时仍应尝试请求照片接口')
-
-  const localZhRaw = readFileSync(join(root, 'src/content/posts/photography-journey-zh.md'), 'utf8')
-  const localZhTitle = /^title:\s*'(.+)'$/m.exec(localZhRaw)?.[1]
-  assert.ok(localZhTitle, '应能读取本地中文源标题')
-
-  const zhArticle = readDist('posts/photography-journey/index.html')
-  assert.ok(zhArticle.includes(localZhTitle), '后台失败时应回退本地中文源标题')
-  assert.ok(!zhArticle.includes('BACKEND_ZH_BODY'), '后台失败时不应出现假后台正文')
-
-  const enArticle = readDist('en/posts/photography-journey/index.html')
-  assert.ok(enArticle.includes('The Photography Journey: From Gear to Style'), '回退本地源时英文译文覆盖仍应生效')
-  assert.ok(!enArticle.includes('后台中文源·摄影之路（验收）'), '回退本地源时不应出现假后台标题')
-
-  assert.ok(!existsSync(join(distDir, 'posts/acceptance-api-only/index.html')), '后台失败时不应生成仅后台文章')
-
-  // 照片接口失败回退空数组：页面仍构建成功，显示空态/省略配图，OG 回退本地封面
-  assert.ok(readDist('gallery/index.html').includes('还没有照片'), '照片为空时作品集应显示空态')
-  assert.ok(readDist('index.html').includes('还没有照片'), '照片为空时首页应显示空态')
-  const aboutHtml = readDist('about/index.html')
-  assert.ok(aboutHtml.includes('摄影之路'), '照片为空时关于页仍应正常渲染摄影之路')
-  assert.ok(
-    aboutHtml.includes('https://www.qianqianlulu.cn/projects/nikki-cover.webp'),
-    '照片为空时默认 og:image 应回退本地封面'
-  )
-  assert.ok(!existsSync(join(distDir, 'photos')), '构建产物不应包含静态 photos 目录')
-})
-
-test('后台可达但友链与文章均为空：/links/ 与 /en/links/ 生成且侧栏仍提供申请友链入口', async () => {
-  const server = await startFakeAdminApi({ empty: true })
-  try {
-    await runAstroBuild({ ADMIN_API_BASE: server.baseUrl })
-  } finally {
-    await server.close()
-  }
-
-  assert.ok(server.requests.includes('/api/site/posts'), '构建期应请求文章接口')
-  assert.ok(server.requests.includes('/api/site/friends'), '构建期应请求友链接口')
-  assert.ok(server.requests.includes('/api/site/photos'), '构建期应请求照片接口')
-
-  // 后台返回 200 空文章列表时以后台为准，不回退本地 Markdown
-  assert.ok(!existsSync(join(distDir, 'posts/photography-journey/index.html')), '空文章列表时不应回退生成本地文章页')
-  assert.ok(readDist('gallery/index.html').includes('还没有照片'), '空照片列表时作品集应显示空态')
-  assert.ok(readDist('index.html').includes('还没有照片'), '空照片列表时首页应显示空态')
-
-  const zhLinks = readDist('links/index.html')
-  assert.ok(zhLinks.includes('data-friend-application'), '中文友链页应包含申请表单组件')
-  for (const field of ['name', 'url', 'description', 'avatar', 'honeypot']) {
-    assert.ok(zhLinks.includes(`name="${field}"`), `中文申请表单应包含字段 ${field}`)
-  }
-  assert.ok(zhLinks.includes('/api/site/friend-applications'), '中文友链页应引用公开申请接口')
-  assert.ok(zhLinks.includes('请先在贵站挂上本站友链'), '中文友链页应说明先挂本站友链的要求')
-  assert.ok(zhLinks.includes('提交时会自动检测'), '中文友链页应说明提交时自动检测')
-  assert.ok(zhLinks.includes('https://www.qianqianlulu.cn/'), '中文友链页应展示本站地址')
-  assert.ok(zhLinks.includes('https://www.qianqianlulu.cn/favicon.svg'), '中文友链页应展示本站头像地址')
-  assert.ok(zhLinks.includes('还没有友链'), '无友链时中文友链页应显示空态')
-
-  const enLinks = readDist('en/links/index.html')
-  assert.ok(enLinks.includes('data-friend-application'), '英文友链页应包含申请表单组件')
-  assert.ok(enLinks.includes('Apply for a Link Exchange'), '英文友链页应使用英文语言包标题')
-  assert.ok(
-    enLinks.includes('Please add a link to this site on your website first.'),
-    '英文友链页应说明先挂本站友链的要求'
-  )
-  assert.ok(enLinks.includes('https://www.qianqianlulu.cn/favicon.svg'), '英文友链页应展示本站头像地址')
-
-  // 侧栏友链卡片始终展示：无友链时仍有「申请友链」入口，并按语言前缀指向 /links/ 或 /en/links/
-  for (const [page, href, label] of [
-    ['index.html', '/links/', '申请友链'],
-    ['en/index.html', '/en/links/', 'Apply for a link']
-  ]) {
-    const html = readDist(page)
-    assert.ok(html.includes('还没有友链') || html.includes('No links yet'), `${page} 应显示无友链空态`)
-    const escapedHref = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    assert.match(
-      html,
-      new RegExp(`<a[^>]*href="${escapedHref}"[^>]*>\\s*${label}`),
-      `${page} 侧栏应有指向 ${href} 的「${label}」入口`
+    const homeRes = await get('/')
+    assert.equal(homeRes.status, 200, '首页应返回 200')
+    const homeHtml = homeRes.text
+    assert.ok(homeHtml.includes('验收友链 ACCEPT_FRIEND'), '友链应写入首页')
+    assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '首页应包含默认标语')
+    assert.ok(homeHtml.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/">'), '首页应包含 canonical')
+    assert.ok(
+      homeHtml.includes('hreflang="zh-CN"') && homeHtml.includes('hreflang="en"') && homeHtml.includes('hreflang="x-default"'),
+      '首页应包含完整 hreflang'
     )
-  }
+
+    const enHome = await get('/en/')
+    assert.equal(enHome.status, 200, '英文首页应返回 200')
+    assert.ok(enHome.text.includes('In a stylist'), '英文首页应使用英文界面语言包')
+
+    assert.equal((await get('/posts/')).status, 200, '文章列表应返回 200')
+
+    // 后台中文源覆盖本地同名文章；本地英文 Markdown 仍作为 /en/ 译文覆盖
+    const zhArticle = await get('/posts/photography-journey/')
+    assert.equal(zhArticle.status, 200, '中文文章页应返回 200')
+    assert.ok(zhArticle.text.includes('后台中文源·摄影之路（验收）'), '中文文章页应使用后台中文源标题')
+    assert.ok(zhArticle.text.includes('BACKEND_ZH_BODY'), '中文文章页应使用后台中文源正文')
+    assert.ok(!zhArticle.text.includes('The Photography Journey: From Gear to Style'), '中文文章页不应出现英文译文标题')
+
+    const enArticle = await get('/en/posts/photography-journey/')
+    assert.equal(enArticle.status, 200, '英文文章页应返回 200')
+    assert.ok(enArticle.text.includes('The Photography Journey: From Gear to Style'), '英文文章页应使用本地英文译文标题')
+    assert.ok(enArticle.text.includes('People often ask how I got into photography.'), '英文文章页应使用本地英文译文正文')
+    assert.ok(!enArticle.text.includes('后台中文源·摄影之路（验收）'), '有英文译文时不应回退中文标题')
+
+    // 本地没有 Markdown 的后台文章：中英文页面都可用，英文无译文时回退中文源
+    const apiOnlyZh = await get('/posts/acceptance-api-only/')
+    assert.equal(apiOnlyZh.status, 200, '后台新文章应可访问中文页面')
+    assert.ok(apiOnlyZh.text.includes('仅后台文章（验收）'), '后台新文章中文页面应含标题')
+    assert.ok(apiOnlyZh.text.includes('API_ONLY_BODY_MARKER'), '后台新文章中文页面应含后台正文')
+
+    const apiOnlyEn = await get('/en/posts/acceptance-api-only/')
+    assert.equal(apiOnlyEn.status, 200, '无英文译文也应可访问 /en/ 文章页面')
+    assert.ok(apiOnlyEn.text.includes('<html lang="en"') || apiOnlyEn.text.includes('lang="en"'), '英文页面应标记 en 语言')
+    assert.ok(apiOnlyEn.text.includes('仅后台文章（验收）'), '无英文译文时 /en/ 页面应回退中文源标题')
+    assert.ok(apiOnlyEn.text.includes('API_ONLY_BODY_MARKER'), '无英文译文时 /en/ 页面应回退中文源正文')
+    assert.ok(
+      apiOnlyEn.text.includes('rel="alternate" hreflang="zh-CN"') &&
+        apiOnlyEn.text.includes('rel="alternate" hreflang="en"') &&
+        apiOnlyEn.text.includes('rel="alternate" hreflang="x-default"'),
+      '回退中文的英文文章页仍应输出各语言 hreflang'
+    )
+    assert.ok(
+      apiOnlyEn.text.includes('rel="canonical" href="https://www.qianqianlulu.cn/en/posts/acceptance-api-only/"'),
+      '英文回退页应输出英文 canonical'
+    )
+
+    // 英文文章列表同时包含有译文的文章与回退中文的文章
+    const enList = await get('/en/posts/')
+    assert.equal(enList.status, 200, '英文文章列表应返回 200')
+    assert.ok(enList.text.includes('The Photography Journey: From Gear to Style'), '英文列表应含译文文章')
+    assert.ok(enList.text.includes('仅后台文章（验收）'), '英文列表应含回退中文的文章')
+
+    const fetchedTexts = [homeHtml, enHome.text, zhArticle.text, enArticle.text, apiOnlyZh.text, apiOnlyEn.text, enList.text]
+    assert.ok(!fetchedTexts.some((text) => text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR')), '历史非中文行不应出现在页面')
+
+    // 作品集照片来自后台 /api/site/photos：首页、作品集、关于页、OG 默认图均使用后端绝对 URL 并渲染 sources
+    const galleryRes = await get('/gallery/')
+    assert.equal(galleryRes.status, 200, '作品集页应返回 200')
+    const galleryHtml = galleryRes.text
+    const aboutRes = await get('/about/')
+    assert.equal(aboutRes.status, 200, '关于页应返回 200')
+    const aboutHtml = aboutRes.text
+    for (const [label, html, files] of [
+      ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],
+      ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']],
+      ['关于页', aboutHtml, ['photo-09-2k.avif', 'photo-09-2k.webp', 'photo-20-2k.webp', 'photo-04-2k.webp']]
+    ]) {
+      for (const file of files) {
+        assert.ok(html.includes(`${backendUploadBase}/${file}`), `${label}应使用后端照片 URL ${file}`)
+      }
+    }
+    assert.match(
+      galleryHtml,
+      /<source[^>]*type="image\/avif"[^>]*srcSet="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
+      '作品集卡片应渲染 avif source'
+    )
+    assert.match(
+      homeHtml,
+      /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-01-2k\.avif"/i,
+      '首页预览应渲染 avif source'
+    )
+    assert.match(
+      aboutHtml,
+      /<source[^>]*type="image\/avif"[^>]*srcset="https:\/\/api\.example\.test\/api\/site\/uploads\/photo-09-2k\.avif"/i,
+      '关于页应渲染 avif source'
+    )
+    assert.ok(
+      galleryHtml.includes(`${backendUploadBase}/photo-webp-only-2k.webp`) &&
+        !galleryHtml.includes('photo-webp-only-2k.avif'),
+      '只有 webp source 的新照片应正常渲染'
+    )
+    assert.ok(homeHtml.includes(`${backendUploadBase}/photo-01-4k.webp`), '默认 og:image 应使用首张照片的 4k src')
+    assert.ok(
+      !galleryHtml.includes('"/photos/') && !homeHtml.includes('"/photos/') && !aboutHtml.includes('"/photos/'),
+      '页面不应再引用静态 /photos/ 路径'
+    )
+
+    // 英文页面同样使用后端照片；作品集 sources 保持后台数组顺序；JSON-LD ImageGallery 跟随后台排序
+    const enGallery = await get('/en/gallery/')
+    assert.equal(enGallery.status, 200, '英文作品集应返回 200')
+    for (const [label, html] of [
+      ['英文首页', enHome.text],
+      ['英文作品集', enGallery.text]
+    ]) {
+      assert.ok(html.includes(`${backendUploadBase}/photo-01-2k.avif`), `${label}应使用后端照片 avif source`)
+      assert.ok(html.includes(`${backendUploadBase}/photo-webp-only-2k.webp`), `${label}应包含仅 webp 的新照片`)
+    }
+    assert.ok(enHome.text.includes(`${backendUploadBase}/photo-01-4k.webp`), '英文首页默认 og:image 应使用首张照片的 4k src')
+
+    const firstPicture = [...galleryHtml.matchAll(/<picture>([\s\S]*?)<\/picture>/g)]
+      .map((match) => match[1])
+      .find((block) => block.includes(`${backendUploadBase}/photo-01-2k.avif`))
+    assert.ok(firstPicture, '作品集应包含 photo-01 的 <picture> 卡片')
+    const avifIndex = firstPicture.indexOf('type="image/avif"')
+    const webpIndex = firstPicture.indexOf('type="image/webp"')
+    assert.ok(avifIndex >= 0 && webpIndex > avifIndex, '作品集卡片 sources 应按后台数组顺序（avif 在 webp 前）渲染')
+
+    const ldBlocks = [...galleryHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) =>
+      JSON.parse(match[1])
+    )
+    const galleryLd = ldBlocks.find((item) => item['@type'] === 'ImageGallery')
+    assert.ok(galleryLd, '作品集页应输出 ImageGallery JSON-LD')
+    assert.equal(galleryLd.numberOfItems, backendPhotos.length, 'ImageGallery.numberOfItems 应等于照片总数')
+    assert.deepEqual(
+      galleryLd.image,
+      backendPhotos.map((photo) => `${backendUploadBase}/${photo.id}-2k.webp`),
+      'ImageGallery JSON-LD image 应按后台 sortOrder 顺序使用 2k src'
+    )
+
+    // 动态端点运行时使用后台数据
+    const sitemap = await get('/sitemap-0.xml')
+    assert.equal(sitemap.status, 200, 'sitemap-0 应返回 200')
+    assert.ok(sitemap.text.includes('https://www.qianqianlulu.cn/posts/acceptance-api-only/'), 'sitemap 应包含后台新文章')
+    assert.ok(sitemap.text.includes('https://www.qianqianlulu.cn/tools/meowstarmap/'), 'sitemap 应包含工具 URL')
+    assert.ok(sitemap.text.includes('<lastmod>'), 'sitemap 应包含 lastmod')
+    assert.ok(!sitemap.text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'), 'sitemap 不应包含历史非中文行')
+    assert.equal((await get('/sitemap-index.xml')).status, 200, 'sitemap-index 应返回 200')
+    assert.equal((await get('/robots.txt')).status, 200, 'robots.txt 应返回 200')
+    assert.equal((await get('/rss.xml')).status, 200, 'RSS 应返回 200')
+    const llms = await get('/llms.txt')
+    assert.equal(llms.status, 200, 'llms.txt 应返回 200')
+    assert.ok(llms.text.includes('仅后台文章（验收）'), 'llms.txt 应包含后台新文章')
+    assert.ok(!llms.text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'), 'llms.txt 不应包含历史非中文行')
+
+    // 404、尾斜杠规范化与静态资源/端点例外
+    const missing = await get('/definitely-missing/')
+    assert.equal(missing.status, 404, '未知路径应返回 404')
+    assert.ok(missing.text.includes('页面不存在'), '未知路径应渲染 404 页面')
+    assert.ok(missing.text.includes('noindex'), '404 页应包含 noindex')
+    assert.ok(!missing.text.includes('rel="canonical"'), '404 页不应输出 canonical')
+    assert.ok(!/<link[^>]*rel="alternate"[^>]*hreflang=/.test(missing.text), '404 页不应输出 hreflang alternate')
+
+    const noSlash = await get('/en/posts/acceptance-api-only')
+    assert.equal(noSlash.status, 301, '无尾斜杠页面应返回 301')
+    assert.equal(noSlash.headers.get('location'), '/en/posts/acceptance-api-only/', '应重定向到带尾斜杠的规范 URL')
+
+    assert.equal((await get('/projects/nikki-cover.webp')).status, 200, '静态资源不应被重定向')
+    assert.equal((await get('/robots.txt')).status, 200, '端点不应被重定向')
+
+    // TTL 缓存命中后不应重复请求后台（首页首屏已加载 posts/friends/photos）
+    assert.equal(api.requests.length, startupRequestCount, 'TTL 缓存命中后不应重复请求后台')
+    assert.ok(api.requests.includes('/api/site/posts'), '运行时应请求 /api/site/posts')
+    assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求 /api/site/friends')
+    assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求 /api/site/photos')
+    assert.ok(
+      !api.requests.some((url) => url.startsWith('/api/site/settings')),
+      '不应再请求已移除的 /api/site/settings'
+    )
+  })
+})
+
+test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文译文覆盖继续生效', async () => {
+  await withStack({ fail: true }, async (api, ssr) => {
+    const get = (path) => fetchPage(ssr.baseUrl, path)
+
+    const localZhRaw = readFileSync(join(root, 'src/content/posts/photography-journey-zh.md'), 'utf8')
+    const localZhTitle = /^title:\s*'(.+)'$/m.exec(localZhRaw)?.[1]
+    assert.ok(localZhTitle, '应能读取本地中文源标题')
+
+    const zhArticle = await get('/posts/photography-journey/')
+    assert.equal(zhArticle.status, 200, '后台失败时中文文章页应回退本地内容')
+    assert.ok(zhArticle.text.includes(localZhTitle), '后台失败时应回退本地中文源标题')
+    assert.ok(!zhArticle.text.includes('BACKEND_ZH_BODY'), '后台失败时不应出现假后台正文')
+
+    const enArticle = await get('/en/posts/photography-journey/')
+    assert.equal(enArticle.status, 200, '后台失败时英文译文页应返回 200')
+    assert.ok(enArticle.text.includes('The Photography Journey: From Gear to Style'), '回退本地源时英文译文覆盖仍应生效')
+    assert.ok(!enArticle.text.includes('后台中文源·摄影之路（验收）'), '回退本地源时不应出现假后台标题')
+
+    assert.equal((await get('/posts/acceptance-api-only/')).status, 404, '后台失败时不应出现仅后台文章')
+    assert.equal((await get('/en/posts/acceptance-api-only/')).status, 404, '后台失败时英文侧也不应有仅后台文章')
+
+    // 照片接口失败回退空数组：页面仍可渲染，显示空态/省略配图，OG 回退本地封面
+    assert.ok((await get('/gallery/')).text.includes('还没有照片'), '照片为空时作品集应显示空态')
+    assert.ok((await get('/')).text.includes('还没有照片'), '照片为空时首页应显示空态')
+    const aboutHtml = (await get('/about/')).text
+    assert.ok(aboutHtml.includes('摄影之路'), '照片为空时关于页仍应正常渲染摄影之路')
+    assert.ok(
+      aboutHtml.includes('https://www.qianqianlulu.cn/projects/nikki-cover.webp'),
+      '照片为空时默认 og:image 应回退本地封面'
+    )
+
+    assert.ok(api.requests.includes('/api/site/posts'), '后台不可用时仍应尝试请求文章接口')
+    assert.ok(api.requests.includes('/api/site/friends'), '后台不可用时仍应尝试请求友链接口')
+    assert.ok(api.requests.includes('/api/site/photos'), '后台不可用时仍应尝试请求照片接口')
+  })
+})
+
+test('后台可达但文章、友链与照片均为空：页面空态正确且侧栏仍提供申请友链入口', async () => {
+  await withStack({ empty: true }, async (api, ssr) => {
+    const get = (path) => fetchPage(ssr.baseUrl, path)
+
+    // 后台返回 200 空文章列表时以后台为准，不回退本地 Markdown
+    assert.equal((await get('/posts/photography-journey/')).status, 404, '空文章列表时本地文章应返回 404')
+    assert.equal((await get('/posts/')).status, 200, '空文章列表时文章列表页仍可访问')
+    assert.ok((await get('/gallery/')).text.includes('还没有照片'), '空照片列表时作品集应显示空态')
+    assert.ok((await get('/')).text.includes('还没有照片'), '空照片列表时首页应显示空态')
+
+    const zhLinks = await get('/links/')
+    assert.equal(zhLinks.status, 200, '中文友链页应返回 200')
+    assert.ok(zhLinks.text.includes('data-friend-application'), '中文友链页应包含申请表单组件')
+    for (const field of ['name', 'url', 'description', 'avatar', 'honeypot']) {
+      assert.ok(zhLinks.text.includes(`name="${field}"`), `中文申请表单应包含字段 ${field}`)
+    }
+    assert.ok(zhLinks.text.includes(`data-api="${PUBLIC_API_BASE}"`), '前端公开接口地址应来自构建期 PUBLIC_ADMIN_API_BASE')
+    assert.ok(zhLinks.text.includes('/api/site/friend-applications'), '中文友链页应引用公开申请接口')
+    assert.ok(zhLinks.text.includes('请先在贵站挂上本站友链'), '中文友链页应说明先挂本站友链的要求')
+    assert.ok(zhLinks.text.includes('提交时会自动检测'), '中文友链页应说明提交时自动检测')
+    assert.ok(zhLinks.text.includes('https://www.qianqianlulu.cn/'), '中文友链页应展示本站地址')
+    assert.ok(zhLinks.text.includes('https://www.qianqianlulu.cn/favicon.svg'), '中文友链页应展示本站头像地址')
+    assert.ok(zhLinks.text.includes('还没有友链'), '无友链时中文友链页应显示空态')
+
+    const enLinks = await get('/en/links/')
+    assert.equal(enLinks.status, 200, '英文友链页应返回 200')
+    assert.ok(enLinks.text.includes('data-friend-application'), '英文友链页应包含申请表单组件')
+    assert.ok(enLinks.text.includes('Apply for a Link Exchange'), '英文友链页应使用英文语言包标题')
+    assert.ok(enLinks.text.includes('Please add a link to this site on your website first.'), '英文友链页应说明先挂本站友链的要求')
+    assert.ok(enLinks.text.includes('https://www.qianqianlulu.cn/favicon.svg'), '英文友链页应展示本站头像地址')
+
+    // 侧栏友链卡片始终展示：无友链时仍有「申请友链」入口，并按语言前缀指向 /links/ 或 /en/links/
+    for (const [path, href, label] of [
+      ['/', '/links/', '申请友链'],
+      ['/en/', '/en/links/', 'Apply for a link']
+    ]) {
+      const html = (await get(path)).text
+      assert.ok(html.includes('还没有友链') || html.includes('No links yet'), `${path} 应显示无友链空态`)
+      const escapedHref = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      assert.match(
+        html,
+        new RegExp(`<a[^>]*href="${escapedHref}"[^>]*>\\s*${label}`),
+        `${path} 侧栏应有指向 ${href} 的「${label}」入口`
+      )
+    }
+
+    assert.ok(api.requests.includes('/api/site/posts'), '运行时应请求文章接口')
+    assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求友链接口')
+    assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求照片接口')
+  })
 })

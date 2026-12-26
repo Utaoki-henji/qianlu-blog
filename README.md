@@ -1,13 +1,13 @@
 # 纤璐不会玩摄影 · 个人主页
 
-基于 Astro 的静态个人主页与博客，保留 Hexo 博客式的内容组织（文章列表、分类、标签、目录、侧栏），同时针对 SEO 与 GEO（生成式引擎优化）设计。支持简体中文与英文，中文为默认语言（根路径），英文挂在 `/en/` 下。
+基于 Astro 的 SSR 个人主页与博客，保留 Hexo 博客式的内容组织（文章列表、分类、标签、目录、侧栏），同时针对 SEO 与 GEO（生成式引擎优化）设计。支持简体中文与英文，中文为默认语言（根路径），英文挂在 `/en/` 下。
 
 ## 技术栈
 
-- Astro 7（静态输出、Content Collections、`.astro` 页面）
+- Astro 7（`output: 'server'`、`@astrojs/node` standalone、Content Collections、`.astro` 页面）
 - React 19（仅作品集灯箱 `GalleryGrid.tsx` 为岛屿，`client:load`）
 - Tailwind CSS 4（`@tailwindcss/vite`，语义令牌 + 日间/夜间主题）
-- `@astrojs/sitemap`、`@astrojs/rss`、`marked`
+- `@astrojs/rss`、`marked`（动态 sitemap 端点自实现）
 - 喵星图管理后台（`MeowStarMap-Admin`）提供文章、友链与友链申请、作品集相册、留言与访问统计接口
 
 ## 管理后台接入
@@ -16,12 +16,14 @@
 
 | 变量 | 作用 |
 | --- | --- |
-| `ADMIN_API_BASE` | 构建期拉取文章、友链与作品集照片；不设则文章只用仓库内本地 Markdown、友链与照片为空 |
-| `PUBLIC_ADMIN_API_BASE` | 浏览器端调用留言、访问统计与友链申请公开接口 |
+| `ADMIN_API_BASE` | 运行时拉取文章、友链与作品集照片；不设或失败时文章回退本地中文 Markdown、友链与照片为空（优先 `process.env`，兼容 `import.meta.env`） |
+| `PUBLIC_ADMIN_API_BASE` | 构建期注入浏览器端调用留言、访问统计与友链申请公开接口的地址 |
+| `SITE_DATA_CACHE_TTL_SECONDS` | SSR 运行时数据内存缓存 TTL（秒），默认 60，设为 0 可关闭缓存 |
 
-- **构建时静态**：`src/lib/content.ts` 从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）拉取并写入静态 HTML（Markdown 由 `marked` 渲染，自动生成目录锚点）；后台不可达时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后需重新 `npm run build` 才生效。
+- **服务端渲染数据层**：每次 SSR 请求由 `src/lib/content.ts` 从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）拉取数据（Markdown 由 `marked` 渲染，自动生成目录锚点）；运行时内存缓存按 TTL（默认 60s）复用并合并并发请求。后台可达但返回 200 空列表时以后台为准；未配置或请求失败时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空并 warn，不阻塞渲染。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后 TTL 内自动生效，无需重新构建。
+- **路由与规范化**：`[...slug].astro` 按 `Astro.params.slug` 解析语言、页面类型、文章/工具/标签/分类（中文标签/分类会 `decodeURIComponent`）；未知路径或不存在的文章/工具返回 HTTP 404 并渲染 404 页（`noindex`，不输出 canonical/hreflang）。无尾斜杠的页面 URL 通过 `src/middleware.ts` 301 到带尾斜杠规范 URL，静态资源与端点不重定向。
 - **运行时动态**：页面加载时 `POST /api/site/views` 记一次访问（同会话同路径去重），并把该路径累计阅读量回填到文章头部的 `data-page-views`；文章底部与 `/guestbook/` 留言板通过 `/api/site/comments` 读取已审留言、`POST` 提交留言（蜜罐 + 待审核）。留言审核在管理后台「个人主页 → 留言管理」完成。
-- 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。
+- 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。两行标语由 `src/components/HeroTaglines.astro` 做逐字打字机动画（先主标语后副标语，带闪烁光标），`prefers-reduced-motion: reduce` 时直接显示全文；HTML 初始包含完整文本，无 JS 或爬虫也能读到全文，屏幕阅读器读取 `sr-only` 完整文本。
 - 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链与作品集照片为空、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地；照片为空时作品集显示空态），接口失败不阻塞页面。
 
 ## 常用命令
@@ -29,8 +31,8 @@
 ```bash
 npm install
 npm run dev      # 本地开发 http://localhost:4321
-npm run build    # 构建静态站点到 dist/
-npm run preview  # 预览构建产物
+npm run build    # 构建 SSR 产物到 dist/（dist/client 静态资源 + dist/server/entry.mjs）
+npm run preview  # 本地预览
 npm run check    # astro check（类型检查）
 npm run test:unit        # 内容层纯函数单测（Node 内置测试）
 npm run test:integration # 本地假后台 + astro build 端到端内容源集成测试
@@ -39,17 +41,140 @@ npm run test:acceptance  # 构建后运行验收断言（默认标语、已移�
 
 ## 持续集成
 
-`.github/workflows/ci.yml` 在 push 到 `main`、pull request 与手动触发时运行（Node 22，`npm ci`），依次执行 `npm run check`、`npm run test:unit`、`npm run test:integration`、`npm run test:acceptance`（内部执行 `astro build`）。CI 不配置 `ADMIN_API_BASE`，构建期自动回退本地中文 Markdown；集成测试只监听本机临时端口，不依赖外网。
+`.github/workflows/ci.yml` 在 push 到 `main`、pull request 与手动触发时运行（Node 22，`npm ci`），依次执行 `npm run check`、`npm run test:unit`、`npm run test:integration`、`npm run test:acceptance`（内部执行 `astro build` 并启动 SSR 产物验证）。CI 不配置后台地址，集成/验收测试使用本地中文 Markdown 回退；集成测试只监听本机随机端口，不依赖外网。
 
 ## 部署
+
+站点以 SSR 运行：`astro.config.mjs` 使用 `output: 'server'` + `@astrojs/node`（standalone），构建产物为 `dist/client`（静态资源）与 `dist/server/entry.mjs`（Node 服务入口），由常驻 Node 进程输出完整 HTML，Nginx 反代到该进程。
+
+### 自动构建与上传
 
 `.github/workflows/deploy-site.yml` 在 push 到 `main` 且改动 `src/**`、`public/**`、`astro.config.mjs`、`package*.json` 或该工作流文件时运行，也支持手动 `workflow_dispatch`。
 
 - **必需 Secrets**：`FTP_HOST`、`FTP_USER`、`FTP_PASSWORD`；可选 `FTP_PORT`（默认 `21`）、`FTP_REMOTE_DIR`（默认 `/`）。FTP 账号需 chroot 到 `www.qianqianlulu.cn` 站点根目录，根目录即 FTP 根。
-- **构建参数**：工作流注入 `ADMIN_API_BASE=https://api.qianqianlulu.cn` 与 `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`，构建期从生产公开接口拉取文章、友链与作品集照片（接口不可达时文章回退本地中文 Markdown、友链与照片为空），浏览器端留言、访问统计与友链申请也调用该公开接口。
-- **同步规则**：`npm ci` + `npm run build` 后使用 `lftp` 显式 TLS（自签名证书不校验）同步 `dist/` 到远端目录，`mirror -R --continue --delete --verbose`，失败最多重试 5 次；同步时通过 `--exclude-glob` 保留站点根目录的 `.user.ini`、`.well-known`、`.htaccess`，其余旧文件会被清理。
-- **线上校验**：构建产物上传后校验 `https://www.qianqianlulu.cn/` 的 `index.html` 与本次 `dist/index.html` 一致、`/links/` 与 `/en/` 返回 200，并抽查 `dist/_astro` 下 ASCII 资源名的线上字节数（跳过中文目录，避免 URL 编码误报）。
+- **构建参数**：`npm ci && npm run build`，构建 env：`ADMIN_API_BASE=https://api.qianqianlulu.cn`、`PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`（`PUBLIC_*` 构建期注入浏览器端公开接口地址；`ADMIN_*` 同时作为运行时默认值）。
+- **上传规则**：构建后先组装 `deploy-ssr/`（`dist` 内容即 `client/`、`server/`，加上 `package.json`、`package-lock.json`），使用 `lftp` 显式 TLS（自签名证书不校验）同步到 `<FTP_REMOTE_DIR>/ssr/`（入口为 `<站点根>/ssr/server/entry.mjs`）。`mirror -R --continue --delete --verbose` 只作用于 `ssr/` 子目录并排除 `node_modules`：旧构建会被清理，站点根其它文件（`.user.ini`、`.well-known`、`.htaccess` 等）与服务器上已安装的 `ssr/node_modules` 不受影响。失败最多重试 5 次。
+- **线上校验**：上传后检查 `/`、`/en/`、`/links/`、`/gallery/`、`/sitemap-index.xml`、`/rss.xml`、`/llms.txt`、`/robots.txt` 返回 200。
 - **缺少 Secrets 时**：仍然完成构建，但跳过上传与线上校验，输出 warning 并写入 step summary，工作流不会误报部署成功。
+- **部署后**：工作流只上传构建产物与 package 文件，需由服务器重启 Node 进程（如 `pm2 restart qianqian-site`，或配置 `watch` 自动重启）才会加载新产物；若 `package.json` / `package-lock.json` 有变化，先在 `ssr/` 目录重新执行 `npm ci --omit=dev --no-audit --no-fund` 再重启。
+
+### 服务器一次性配置
+
+SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22 并在 `ssr/` 目录安装生产依赖（`astro`、`react`、`marked`、`sharp` 等由 `package.json` 的 `dependencies` 提供，`devDependencies` 不需要）：
+
+```bash
+cd /www/wwwroot/www.qianqianlulu.cn/ssr
+npm ci --omit=dev --no-audit --no-fund
+```
+
+- 首次切换到 SSR 时（工作流上传 `ssr/` 后）执行一次；之后**只有 `package.json` / `package-lock.json` 变化时**需要重新执行。
+- 不要在本地构建后直接上传 `node_modules`；Linux 服务器由 `npm ci` 安装对应平台依赖（含 `sharp` 的 Linux 原生包）。
+- 工作流同步时排除了 `ssr/node_modules`，因此后续部署会保留已安装依赖；pm2 配置文件等请放在 `ssr/` 目录之外（`ssr/` 内非构建文件会被 mirror 清理）。
+
+运行 env：
+
+```bash
+HOST=127.0.0.1
+PORT=4329
+ADMIN_API_BASE=https://api.qianqianlulu.cn
+PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn
+SITE_DATA_CACHE_TTL_SECONDS=60
+```
+
+启动命令示例：
+
+```bash
+cd /www/wwwroot/www.qianqianlulu.cn/ssr
+node server/entry.mjs
+```
+
+pm2 示例（`ecosystem.config.cjs` 建议放在站点根 `/www/wwwroot/www.qianqianlulu.cn/ecosystem.config.cjs`，部署后重启 `qianqian-site` 或开启 `watch`）：
+
+```js
+module.exports = {
+  apps: [{
+    name: 'qianqian-site',
+    script: '/www/wwwroot/www.qianqianlulu.cn/ssr/server/entry.mjs',
+    cwd: '/www/wwwroot/www.qianqianlulu.cn/ssr',
+    instances: 1,
+    exec_mode: 'fork',
+    env: {
+      NODE_ENV: 'production',
+      HOST: '127.0.0.1',
+      PORT: '4329',
+      ADMIN_API_BASE: 'https://api.qianqianlulu.cn',
+      PUBLIC_ADMIN_API_BASE: 'https://api.qianqianlulu.cn',
+      SITE_DATA_CACHE_TTL_SECONDS: '60'
+    }
+  }]
+}
+```
+
+首次上线顺序：运行部署工作流上传 `ssr/` → `cd ssr && npm ci --omit=dev --no-audit --no-fund` → 启动 Node / pm2 → 配置 Nginx 反代；之后每次部署只需等待上传完成后 `pm2 restart qianqian-site`（依赖变化时先重新 `npm ci`）。`SITE_DATA_CACHE_TTL_SECONDS` 为进程内内存缓存 TTL（默认 60 秒），单实例即可，多实例时各进程独立缓存。
+
+Nginx 反代示例（保留宝塔 `.well-known`，包含 gzip/可选 brotli、http→https、非 www→www 301、反代到 Node）：
+
+```nginx
+# http -> https://www
+server {
+  listen 80;
+  listen [::]:80;
+  server_name qianqianlulu.cn www.qianqianlulu.cn;
+  return 301 https://www.qianqianlulu.cn$request_uri;
+}
+
+# https 非 www -> https://www
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;  # Nginx >= 1.25 写法；旧版本改为 listen 443 ssl http2;
+  server_name qianqianlulu.cn;
+  # ssl_certificate ...; ssl_certificate_key ...;
+  return 301 https://www.qianqianlulu.cn$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;  # Nginx >= 1.25 写法；旧版本改为 listen 443 ssl http2;
+  server_name www.qianqianlulu.cn;
+  # ssl_certificate ...; ssl_certificate_key ...;
+
+  root /www/wwwroot/www.qianqianlulu.cn;
+
+  gzip on;
+  gzip_comp_level 5;
+  gzip_min_length 1024;
+  gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
+  gzip_vary on;
+  # 如已安装 Brotli 模块可再启用：
+  # brotli on;
+  # brotli_comp_level 5;
+  # brotli_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
+
+  location ^~ /.well-known/ {
+    try_files $uri =404;
+  }
+
+  # 静态资源由 Nginx 直接读取 ssr/client，并统一设置长缓存（哈希资源 / _astro 与项目图片 /projects）
+  location ~* ^/(?:_astro|projects)/ {
+    root /www/wwwroot/www.qianqianlulu.cn/ssr/client;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+
+  location / {
+    proxy_pass http://127.0.0.1:4329;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+```
+
+Node 进程自身也会托管 `ssr/client` 静态资源，并对哈希目录 `/_astro/*` 设置 `Cache-Control: public, max-age=31536000, immutable`；Node 静态直出 `/projects/*` 时响应头是 `public, max-age=0`，因此 `/projects/*` 的 immutable 缓存由上面的 Nginx 静态资源 location 负责（该 location 同时直接托管 `/_astro/*`）。中间件只处理 SSR 响应：HTML 设置为 `Cache-Control: public, max-age=0, must-revalidate`。切换 SSR 后，站点根下旧静态文件（旧 `index.html`、旧 `_astro/`、旧 `/photos/` 等）不再被反代访问，确认 SSR 正常后可按需归档/清理（不要删除 `.well-known`、`.user.ini` 等服务器自有文件）。
 
 ## 上线前必改
 
@@ -74,10 +199,12 @@ src/
 │   ├── ui.ts        # 中英文界面文案字典
 │   └── utils.ts     # 语言路径映射 localizePath
 ├── layouts/BaseLayout.astro   # head meta / hreflang / OG / JSON-LD / 主题脚本 / 访问统计
-├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、GalleryGrid
-├── lib/             # 日期格式、阅读时长、RSS；content.ts 后台内容层（文章/友链/照片）、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
+├── middleware.ts    # 尾斜杠 301 规范化、HTML 缓存头
+├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、HeroTaglines、NotFoundContent、GalleryGrid
+├── lib/             # 日期格式、阅读时长、RSS、动态 sitemap；content.ts 后台内容层（文章/友链/照片，运行时 TTL 缓存）、runtimeEnv.ts、routes.ts 路由解析、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
 ├── pages/
-│   ├── [...slug].astro     # 全部内容路由（含首页/文章/留言板/友情链接申请等，中英文由 getStaticPaths 生成）
+│   ├── [...slug].astro     # SSR 全部内容路由（首页/文章/图库/工具/关于/留言/友链申请/标签/分类，中英文通配）
+│   ├── sitemap-index.xml.ts / sitemap-0.xml.ts
 │   ├── 404.astro
 │   ├── robots.txt.ts
 │   ├── llms.txt.ts
@@ -101,24 +228,24 @@ translationKey: 'my-post'   # 决定 URL：/posts/my-post/ 与 /en/posts/my-post
 category: '开源工具'
 tags: ['标签一', '标签二']
 cover: '/projects/nikki-cover.webp'   # 可选
-draft: false          # 可选，true 不生成页面
+draft: false          # 可选，true 不参与路由/列表
 ---
 ```
 
 - 文章 URL 取 `translationKey`，与文件名无关；每个 `LANGS` 语言都会生成 `/posts/<slug>/` 与 `/en/posts/<slug>/` 等路由。
 - 非中文语言的译文覆盖用同 `translationKey` + 目标 `lang` 的本地 Markdown，覆盖 `title` / `description` / `body` / `category` / `tags` / `cover`；发布日期沿用中文源，保证各语言列表与上一篇/下一篇顺序一致。
 - 没有译文覆盖时，该语言页面照常生成，标题、摘要、正文、分类、标签回退中文源，界面文案仍用对应语言语言包。
-- 分类页、标签页按各语言实际展示的文章自动生成（中文 `/categories/xxx/`、`/tags/xxx/`，英文在 `/en/` 下）。
+- 分类页、标签页按各语言实际展示的文章动态提供（中文 `/categories/xxx/`、`/tags/xxx/`，英文在 `/en/` 下）；不存在的分类/标签返回 404。
 - 文章详情自动生成目录、上一篇/下一篇、阅读时长、BlogPosting 与 BreadcrumbList 结构化数据；评论目标仍是 `post:<translationKey>`。
 
 ## 作品集照片
 
 作品集照片由管理后台「个人主页 → 相册管理」托管，仓库不再保存 `public/photos` 与 `src/data/photos.json`，站点只保存数据的展示逻辑。
 
-- 构建期 `getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱、关于页「摄影之路」配图（按 `photo-09/10/20/04` 的 `photoId` 匹配）以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
+- 运行期（带 TTL 缓存）`getPhotos()` 调用 `${ADMIN_API_BASE}/api/site/photos`，拿到启用照片后写入首页预览（前 8 张）、`/gallery/` 作品集灯箱、关于页「摄影之路」配图（按 `photo-09/10/20/04` 的 `photoId` 匹配）以及默认 `og:image`（首张照片 4k `src`，没有照片时回退 `/projects/nikki-cover.webp`）。
 - 照片结构为 `Photo { id, title, width, height, sortOrder, sizes }`，`sizes['2k']` / `sizes['4k']` 均包含 `sources`（如 `image/avif`、`image/webp` 的后端绝对 URL 数组）、`src` 回退图与 `pixelWidth`；`GalleryGrid.tsx` 与首页/关于页 `<picture>` 按 `sources` 顺序渲染，`<img src>` 指向 `src`，新照片只有 webp 一个 source 时同样正常展示。
-- 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集显示空态、首页显示空态、关于页省略配图，构建不报错。
-- 迁移上线顺序：**先部署新版后端并执行后端 `photos:import`** 把旧照片导入 `SITE_UPLOAD_DIR` 与 `site_photos`，**再发布新版站点**；新站点不再携带 `/photos` 静态目录，部署时镜像同步会清理线上旧的静态照片。
+- 未配置 `ADMIN_API_BASE`、接口不可达、非 2xx 或返回空列表时照片为空数组：作品集显示空态、首页显示空态、关于页省略配图，页面正常渲染。
+- 迁移上线顺序：**先部署新版后端并执行后端 `photos:import`** 把旧照片导入 `SITE_UPLOAD_DIR` 与 `site_photos`，**再发布新版 SSR 站点**（上传 `ssr/` 并切换 Nginx 反代）；旧静态 `/photos` 在 SSR 生效前不要提前删除，确认新站图库正常后再清理。
 
 ## 友情链接申请
 
@@ -127,7 +254,7 @@ draft: false          # 可选，true 不生成页面
 - 页面展示本站友链信息（`SITE.brand`、`SITE.url`、按语言维护的描述、`/favicon.svg` 头像）与申请要求：对方需先在贵站挂上指向 `https://www.qianqianlulu.cn/` 的友链，提交时服务端会抓取贵站页面自动检测。
 - 申请表单字段：站点名称（必填，≤80）、站点地址（必填，`http(s)://`）、站点描述（可选，≤300）、头像地址（可选，`http(s)://` 或站内 `/…` 路径，≤500），以及隐藏蜜罐字段。
 - 浏览器直接请求 `${PUBLIC_ADMIN_API_BASE}/api/site/friend-applications`：成功后提示「申请已提交，等待审核」并清空表单；失败直接展示后端 `error.message`（未检测到友链、站点不可达、重复申请、限流等）。
-- 当前友链来自构建期 `getFriendLinks()`（`GET /api/site/friends`）；审核通过后由管理后台写入友链列表，重新构建后展示在本页与侧栏。
+- 当前友链来自运行期 `getFriendLinks()`（`GET /api/site/friends`，带 TTL 缓存）；审核通过后由管理后台写入友链列表，TTL 内自动展示在本页与侧栏，无需重建。
 
 ## 新增开源工具
 
@@ -142,7 +269,7 @@ draft: false          # 可选，true 不生成页面
   2. `src/lib/format.ts`：在 `LANG_FORMATS` 补该语言的日期、月份与阅读时长口径。
   3. `src/data/tools.ts`、`journey.ts` 等按 `Record<Lang, ...>` 组织的数据文件补齐该语言内容；`content.config.ts` 的文章 schema 语言枚举直接跟随 `LANGS`。
   4. 本地译文覆盖：在 `src/content/posts/` 放同 `translationKey` + 目标 `lang` 的 Markdown；没有覆盖时该语言页面照常生成并回退中文源。
-  5. 目前 RSS 路由 `/rss.xml`、`/en/rss.xml` 仍是静态端点文件，新增语言需补对应 `src/pages/<lang>/rss.xml.ts`（或后续改为按 `LANGS` 生成的动态端点）。
+  5. 目前 RSS 路由 `/rss.xml`、`/en/rss.xml` 仍是独立端点文件（SSR 下运行时生成），新增语言需补对应 `src/pages/<lang>/rss.xml.ts`（或后续改为按 `LANGS` 生成的动态端点）。
 - 文章正文采用「单一源语言 + 缺失回退」：中文是唯一源文章（后台只管中文），非中文优先用本地译文覆盖，缺失回退中文源，但该语言 URL、界面语言包、RSS、hreflang 照常生成。内容层拆为来源策略（后台 API / 本地 Markdown / 回退组合）、译文覆盖提供器与语言视图合成纯函数（`src/lib/posts/`）。
 - 有对应翻译的页面自动输出 `hreflang`（遍历 `LANGS` 生成 `HTML_LANG`，`x-default` 指向 `DEFAULT_LANG`）；分类/标签页跨语言不存在一一对应，语言切换回文章列表。
 - `llms.txt` 的页面清单是人工维护的双语参考文本，新增语言时按需补充；工具与文章列表已按 `LANGS` 自动生成。
@@ -150,11 +277,13 @@ draft: false          # 可选，true 不生成页面
 
 ## SEO / GEO 覆盖
 
-- 每页独立 `<title>`、`description`、`canonical`、OG / Twitter Card、`hreflang`
-- 构建期生成 `sitemap-index.xml`、`robots.txt`、RSS（中英文各一份）
+- 服务端渲染输出完整 HTML（正文不依赖客户端 JS 拉取），每页独立 `<title>`、`description`、`canonical`、OG / Twitter Card、`hreflang`
+- canonical 统一由 `Astro.site` + `localizePath` 生成绝对 `https://www.qianqianlulu.cn` URL；页面 URL 统一带尾斜杠，无尾斜杠页面 301 到规范 URL（静态资源与端点不重定向）；未知路径/不存在的文章或工具返回 HTTP 404 并渲染 404 页（`noindex`，不输出 canonical/hreflang）
+- 动态生成 `/sitemap-index.xml` + `/sitemap-0.xml`：覆盖全部语言页面、文章（`lastmod` 取 `updatedDate ?? pubDate`）、工具（`updatedAt`）、标签/分类（取组内最新文章日期），中文 URL 正确编码；`robots.txt` 指向 `/sitemap-index.xml`；RSS（中英文）与 `/llms.txt` 运行时生成
+- 响应头：HTML `Cache-Control: public, max-age=0, must-revalidate`；Node 托管的 `/_astro/*` 哈希资源自带 `public, max-age=31536000, immutable`，`/projects/*` 通过 Nginx 静态 location 设置 `public, max-age=31536000, immutable`（Node 直出为 `public, max-age=0`）；数据层短 TTL 内存缓存（`SITE_DATA_CACHE_TTL_SECONDS`，默认 60s）降低 TTFB
 - JSON-LD：`WebSite`、`Person`、`ProfilePage`、`BlogPosting`、`SoftwareApplication`、`ImageGallery`、`AboutPage`、`BreadcrumbList`
 - `llms.txt`：面向 AI 生成式搜索的站点摘要与核心链接清单（含中英文页面、文章、工具、社交账号）
-- 纯静态 HTML，正文渲染不依赖 JS；仅灯箱、主题切换、留言、友链申请与访问统计使用脚本
+- 正文渲染不依赖 JS；仅灯箱、主题切换、留言、友链申请、Hero 打字机动画与访问统计使用脚本
 
 ## 主题与配色
 

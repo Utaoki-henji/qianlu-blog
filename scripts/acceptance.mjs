@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fetchPage, startSsrServer } from './lib/ssr-server.mjs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const distDir = join(root, 'dist')
@@ -38,17 +39,9 @@ function listTextFiles(dir) {
   return files
 }
 
-const zhHome = decodeHtml(read('dist/index.html'))
-assert.ok(
-  zhHome.includes('在搭配师的世界里，顺手把计算机调教明白'),
-  '中文首页应包含 i18n 默认标语'
-)
-
-const enHome = decodeHtml(read('dist/en/index.html'))
-assert.ok(
-  enHome.includes("In a stylist's world, getting computers to behave along the way"),
-  '英文首页应包含 i18n 默认标语'
-)
+// 构建产物与源码静态检查
+assert.ok(existsSync(join(distDir, 'server', 'entry.mjs')), '构建产物应包含 SSR 入口 dist/server/entry.mjs')
+assert.ok(existsSync(join(distDir, 'client')), '构建产物应包含静态资源目录 dist/client')
 
 const bannedSources = [
   ...listTextFiles(distDir).map((file) => ({ label: relative(root, file), file })),
@@ -71,10 +64,9 @@ for (const file of listTextFiles(srcDir)) {
   )
 }
 
-// 作品集照片已迁到后端托管，仓库与构建产物不再携带静态照片目录或 /photos/ 引用
+// 作品集照片已迁到后端托管，仓库不再携带静态照片目录或 /photos/ 引用
 assert.ok(!existsSync(join(root, 'public/photos')), 'public/photos 静态照片目录应已移除')
 assert.ok(!existsSync(join(root, 'src/data/photos.json')), 'src/data/photos.json 应已移除')
-assert.ok(!existsSync(join(distDir, 'photos')), 'dist 不应再包含静态 photos 目录')
 for (const file of listTextFiles(srcDir)) {
   assert.ok(
     !readFileSync(file, 'utf8').includes('/photos/'),
@@ -82,4 +74,153 @@ for (const file of listTextFiles(srcDir)) {
   )
 }
 
-console.log('[acceptance] 通过：中英文默认标语已写入首页，站点设置接口与静态照片引用已移除')
+// 启动 SSR 构建产物，验证页面与 SEO 端点
+const server = await startSsrServer({
+  env: { ADMIN_API_BASE: '', SITE_DATA_CACHE_TTL_SECONDS: '0' }
+})
+
+try {
+  const home = await fetchPage(server.baseUrl, '/')
+  assert.equal(home.status, 200, '首页应返回 200')
+  const homeHtml = decodeHtml(home.text)
+  assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '中文首页应包含默认标语')
+  assert.ok(homeHtml.includes('申请友链'), '首页侧栏应包含申请友链入口')
+  assert.ok(homeHtml.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/">'), '首页应含 canonical')
+  assert.ok(homeHtml.includes('hreflang="zh-CN"') && homeHtml.includes('hreflang="en"') && homeHtml.includes('hreflang="x-default"'), '首页应含完整 hreflang 互指')
+  assert.equal(home.headers.get('cache-control'), 'public, max-age=0, must-revalidate', 'HTML 应设置必须重新验证的缓存头')
+
+  const enHome = await fetchPage(server.baseUrl, '/en/')
+  assert.equal(enHome.status, 200, '英文首页应返回 200')
+  assert.ok(
+    decodeHtml(enHome.text).includes("In a stylist's world, getting computers to behave along the way"),
+    '英文首页应包含 i18n 默认标语'
+  )
+  assert.ok(enHome.text.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/en/">'), '英文首页应含英文 canonical')
+
+  // Hero 打字机：无 JS/初始 HTML 含全文，sr-only + aria-hidden，声明 reduced-motion；中英文页面一致
+  const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  for (const [label, html, tagline] of [
+    ['中文首页', homeHtml, '在搭配师的世界里，顺手把计算机调教明白'],
+    ['英文首页', decodeHtml(enHome.text), "In a stylist's world, getting computers to behave along the way"]
+  ]) {
+    assert.ok(html.includes('data-typewriter'), `${label}应包含 Hero 打字机容器`)
+    assert.match(
+      html,
+      new RegExp(`<span[^>]*class="sr-only"[^>]*>${escapeRegExp(tagline)}</span>`),
+      `${label}初始 HTML 应含 sr-only 完整标语`
+    )
+    assert.ok(html.includes('aria-hidden="true"'), `${label}打字机动画容器应 aria-hidden`)
+    assert.ok(html.includes('data-typewriter-output'), `${label}应含打字机输出节点`)
+    assert.ok(html.includes('prefers-reduced-motion'), `${label}脚本应尊重 reduce 动效设置`)
+  }
+
+  const zhLinks = await fetchPage(server.baseUrl, '/links/')
+  assert.equal(zhLinks.status, 200, '中文友链页应返回 200')
+  assert.ok(zhLinks.text.includes('data-friend-application'), '中文友链页应包含申请表单组件')
+  assert.ok(zhLinks.text.includes('请先在贵站挂上本站友链'), '中文友链页应说明先挂本站友链')
+  assert.ok(zhLinks.text.includes('name="honeypot"'), '中文友链页应包含蜜罐字段')
+  assert.ok(zhLinks.text.includes('https://www.qianqianlulu.cn/'), '中文友链页应展示本站地址')
+
+  const enLinks = await fetchPage(server.baseUrl, '/en/links/')
+  assert.equal(enLinks.status, 200, '英文友链页应返回 200')
+  assert.ok(enLinks.text.includes('Apply for a Link Exchange'), '英文友链页应使用英文语言包')
+
+  const gallery = await fetchPage(server.baseUrl, '/gallery/')
+  assert.equal(gallery.status, 200, '作品集页应返回 200')
+  assert.ok(gallery.text.includes('还没有照片'), '未配置后台时作品集应显示空态')
+
+  const about = await fetchPage(server.baseUrl, '/about/')
+  assert.equal(about.status, 200, '关于页应返回 200')
+  assert.ok(about.text.includes('摄影之路'), '关于页应包含摄影之路内容')
+
+  // 动态 sitemap / robots / llms / rss
+  const sitemapIndex = await fetchPage(server.baseUrl, '/sitemap-index.xml')
+  assert.equal(sitemapIndex.status, 200, 'sitemap-index 应返回 200')
+  assert.ok(sitemapIndex.text.includes('https://www.qianqianlulu.cn/sitemap-0.xml'), 'sitemap-index 应指向 sitemap-0.xml')
+
+  const sitemap = await fetchPage(server.baseUrl, '/sitemap-0.xml')
+  assert.equal(sitemap.status, 200, 'sitemap-0 应返回 200')
+  const sitemapText = sitemap.text
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/posts/meowstarmap-3-0/'), 'sitemap 应包含文章绝对 URL')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/tools/meowstarmap/'), 'sitemap 应包含工具绝对 URL')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/tags/%E6%91%84%E5%BD%B1/'), 'sitemap 应正确编码中文标签 URL')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/categories/%E5%BC%80%E6%BA%90%E5%B7%A5%E5%85%B7/'), 'sitemap 应正确编码中文分类 URL')
+  assert.ok(sitemapText.includes('<lastmod>'), 'sitemap 应包含文章/工具 lastmod')
+  for (const path of ['/posts/meowstarmap-3-0/', '/tools/meowstarmap/', '/tags/%E6%91%84%E5%BD%B1/']) {
+    const page = await fetchPage(server.baseUrl, path)
+    assert.equal(page.status, 200, `sitemap 中的地址 ${path} 应可访问`)
+  }
+
+  const robots = await fetchPage(server.baseUrl, '/robots.txt')
+  assert.equal(robots.status, 200, 'robots.txt 应返回 200')
+  assert.ok(robots.text.includes('Sitemap: https://www.qianqianlulu.cn/sitemap-index.xml'), 'robots.txt 应指向 sitemap-index.xml')
+
+  const rss = await fetchPage(server.baseUrl, '/rss.xml')
+  assert.equal(rss.status, 200, 'RSS 应返回 200')
+  assert.ok(rss.text.includes('<rss'), 'RSS 应返回 RSS XML')
+  assert.equal((await fetchPage(server.baseUrl, '/en/rss.xml')).status, 200, '英文 RSS 应返回 200')
+
+  const llms = await fetchPage(server.baseUrl, '/llms.txt')
+  assert.equal(llms.status, 200, 'llms.txt 应返回 200')
+  assert.ok(llms.text.includes('# 纤璐不会玩摄影'), 'llms.txt 应包含站点标题')
+
+  // 404 与 noindex、无 canonical/hreflang
+  const missing = await fetchPage(server.baseUrl, '/definitely-missing/')
+  assert.equal(missing.status, 404, '未知路径应返回 HTTP 404')
+  assert.ok(missing.text.includes('页面不存在'), '404 应渲染 404 页面')
+  assert.ok(missing.text.includes('noindex'), '404 应包含 noindex')
+  assert.ok(!missing.text.includes('rel="canonical"'), '404 不应输出 canonical')
+  assert.ok(!/<link[^>]*rel="alternate"[^>]*hreflang=/.test(missing.text), '404 不应输出 hreflang alternate')
+
+  const enMissing = await fetchPage(server.baseUrl, '/en/definitely-missing/')
+  assert.equal(enMissing.status, 404, '英文未知路径应返回 HTTP 404')
+  assert.ok(enMissing.text.includes('<html lang="en"'), '英文 404 应使用英文布局')
+  assert.ok(enMissing.text.includes('noindex'), '英文 404 应包含 noindex')
+  assert.ok(!enMissing.text.includes('rel="canonical"'), '英文 404 不应输出 canonical')
+  assert.ok(
+    !/<link[^>]*rel="alternate"[^>]*hreflang=/.test(enMissing.text),
+    '英文 404 不应输出 hreflang alternate'
+  )
+
+  // sitemap 不包含 404 与端点，覆盖中英文页面与 lastmod
+  assert.ok(!sitemapText.includes('/404/'), 'sitemap 不应包含 404 页面')
+  assert.ok(!sitemapText.includes('/rss.xml'), 'sitemap 不应包含 RSS 端点')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/en/'), 'sitemap 应包含英文首页')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/en/posts/'), 'sitemap 应包含英文文章列表')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/en/tools/meowstarmap/'), 'sitemap 应包含英文工具页')
+  assert.ok(sitemapText.includes('https://www.qianqianlulu.cn/links/'), 'sitemap 应包含友情链接页')
+  assert.match(sitemapText, /<loc>https:\/\/www\.qianqianlulu\.cn\/posts\/meowstarmap-3-0\/<\/loc>\s*<lastmod>/, 'sitemap 文章应带 lastmod')
+
+  // 尾斜杠规范化与静态资源/端点例外
+  const noSlash = await fetchPage(server.baseUrl, '/about')
+  assert.equal(noSlash.status, 301, '无尾斜杠页面应 301')
+  assert.equal(noSlash.headers.get('location'), '/about/', '无尾斜杠页面应 301 到带斜杠 URL')
+  const noSlashQuery = await fetchPage(server.baseUrl, '/about?from=test')
+  assert.equal(noSlashQuery.status, 301, '带查询参数的无尾斜杠页面应 301')
+  assert.equal(noSlashQuery.headers.get('location'), '/about/?from=test', '301 应保留查询参数')
+  for (const [from, to] of [
+    ['/en', '/en/'],
+    ['/en/about?x=1&y=2', '/en/about/?x=1&y=2'],
+    ['/tags/%E6%91%84%E5%BD%B1', '/tags/%E6%91%84%E5%BD%B1/'],
+    ['/categories/%E5%BC%80%E6%BA%90%E5%B7%A5%E5%85%B7', '/categories/%E5%BC%80%E6%BA%90%E5%B7%A5%E5%85%B7/']
+  ]) {
+    const redirected = await fetchPage(server.baseUrl, from)
+    assert.equal(redirected.status, 301, `${from} 应 301`)
+    assert.equal(redirected.headers.get('location'), to, `${from} 应重定向到 ${to}`)
+  }
+
+  const projectAsset = await fetchPage(server.baseUrl, '/projects/nikki-cover.webp')
+  assert.equal(projectAsset.status, 200, 'projects 静态资源不应被尾斜杠重定向')
+  assert.equal((await fetchPage(server.baseUrl, '/favicon.svg')).status, 200, 'favicon 不应被重定向')
+  assert.equal((await fetchPage(server.baseUrl, '/rss.xml')).status, 200, 'rss 端点不应被重定向')
+
+  const assetMatch = home.text.match(/\/_astro\/[^"']+\.(?:css|js)/)
+  assert.ok(assetMatch, '首页应引用 _astro 哈希资源')
+  const asset = await fetchPage(server.baseUrl, assetMatch[0])
+  assert.equal(asset.status, 200, '_astro 资源应可访问')
+  assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable', '_astro 资源应设置 immutable 缓存')
+} finally {
+  await server.stop()
+}
+
+console.log('[acceptance] 通过：SSR 页面、404、尾斜杠规范化、canonical/hreflang、动态 sitemap/RSS/robots/llms 与缓存头正常')

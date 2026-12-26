@@ -1,7 +1,9 @@
 name: Deploy site
 
-# astro-trial 的 dist/ 是构建产物不入库，这里在 CI 里用生产公开接口地址构建，
-# 再通过显式 TLS 的 FTPS 同步到 www.qianqianlulu.cn 站点根目录（账号已 chroot 到站点根）。
+# astro-trial 是 SSR 站点：CI 构建出 dist/client（静态资源）与 dist/server/entry.mjs（Node 服务），
+# 再组装 deploy-ssr/（dist 内容 + package.json + package-lock.json），通过显式 TLS 的 FTPS 同步到站点根下的 ssr/ 子目录，
+# 不触碰站点根其它文件；mirror 排除 ssr/node_modules，避免清理服务器上已安装的生产依赖。
+# 服务器需一次性配置 Nginx 反代 + 常驻 Node 进程（见 README「部署」）；部署完成后需重启 Node 进程。
 on:
   push:
     branches: [main]
@@ -43,8 +45,35 @@ jobs:
 
       - run: npm ci
 
-      # 构建期从生产公开接口拉取文章与友链；接口不可达时自动回退本地中文 Markdown。
       - run: npm run build
+
+      - name: 校验 SSR 构建产物
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/server/entry.mjs
+          test -d dist/client
+          test -d dist/client/_astro
+          test -f dist/client/favicon.svg
+          echo "SSR 构建产物完整：dist/server/entry.mjs + dist/client/"
+
+      - name: 组装 SSR 部署目录
+        shell: bash
+        # 服务器用 npm ci --omit=dev 安装生产依赖后直接运行 node server/entry.mjs，
+        # 因此上传目录同时包含 dist 内容（client/、server/）与 package.json、package-lock.json；
+        # 不上传本地 node_modules。
+        run: |
+          set -euo pipefail
+          rm -rf deploy-ssr
+          mkdir -p deploy-ssr
+          cp -R dist/. deploy-ssr/
+          cp package.json package-lock.json deploy-ssr/
+          test -f deploy-ssr/server/entry.mjs
+          test -d deploy-ssr/client
+          test -d deploy-ssr/client/_astro
+          test -f deploy-ssr/package.json
+          test -f deploy-ssr/package-lock.json
+          echo "SSR 部署目录组装完成：deploy-ssr/（dist 内容 + package.json + package-lock.json）"
 
       - name: 校验部署配置
         id: config
@@ -78,14 +107,14 @@ jobs:
             sudo apt-get install -y --no-install-recommends lftp
           }
 
-      - name: 同步 dist/ 到站点
+      - name: 同步 SSR 部署目录到站点 ssr/
         if: steps.config.outputs.configured == 'true'
         # Pure-FTPd 用自签名证书，关闭证书校验但仍走显式 TLS，避免密码明文传输。
-        # 不用 --ignore-time：index.html 可能同尺寸但引用已变更的哈希资源。
-        # 根目录不做 --delete：避免 lftp 尝试删除 .well-known / .user.ini 等站点自有文件导致失败重试与截断；
-        # 旧哈希资源只在 _astro/ 内用 --delete 清理。
-        # --exclude-glob 按 glob 排除（不是正则），避免误写导致 mirror 静默跳过。
+        # SSR 部署目录整体放到 <FTP_REMOTE_DIR>/ssr/（client/ + server/ + package.json + package-lock.json），
+        # mirror 只作用于该子目录，--delete 仅清理旧构建；站点根其它文件与 .well-known/.user.ini/.htaccess 不受影响。
+        # 排除 node_modules：服务器上的生产依赖由 npm ci --omit=dev 安装并保留，不被 mirror 删除或覆盖。
         run: |
+          SSR_DIR="${FTP_REMOTE_DIR%/}/ssr/"
           cat > /tmp/deploy.lftp <<EOF
           set cmd:fail-exit yes
           set ftp:ssl-force yes
@@ -97,12 +126,10 @@ jobs:
           set net:reconnect-interval-base 5
           set net:reconnect-interval-max 30
           set mirror:parallel-transfer-count 1
-          mirror -R --continue --verbose \
-            --exclude-glob .user.ini \
-            --exclude-glob .well-known \
-            --exclude-glob .htaccess \
-            dist/ "$FTP_REMOTE_DIR"
-          mirror -R --continue --delete --verbose dist/_astro/ "${FTP_REMOTE_DIR%/}/_astro/"
+          mirror -R --continue --delete --verbose \
+            --exclude-glob node_modules \
+            --exclude-glob node_modules/* \
+            deploy-ssr/ "$SSR_DIR"
           bye
           EOF
           ok=0
@@ -116,42 +143,18 @@ jobs:
           done
           [ "$ok" = 1 ]
 
-      - name: 校验线上页面与资源
+      - name: 校验线上关键路径
         if: steps.config.outputs.configured == 'true'
         shell: bash
-        # 上传成功不等于文件完整：核对首页、关键页面状态码与 _astro 静态资源字节数。
-        # 只抽查 _astro 下 ASCII 资源名，避免 dist 中中文目录的 URL 编码差异造成误报。
+        # SSR 上线后页面内容由 Node 动态输出，不再比对静态 index.html；
+        # 只检查线上关键路径返回 200，避免构建产物与运行时输出差异造成误判。
         run: |
           set -euo pipefail
-          curl -fsS --max-time 30 "https://www.qianqianlulu.cn/" -o /tmp/live-index.html
-          if ! diff <(tr -d '\r' < /tmp/live-index.html) <(tr -d '\r' < dist/index.html) >/dev/null; then
-            echo "线上 index.html 与本次构建不一致"
-            diff <(tr -d '\r' < /tmp/live-index.html) <(tr -d '\r' < dist/index.html) || true
-            exit 1
-          fi
-          for path in "/links/" "/en/"; do
+          for path in "/" "/en/" "/links/" "/gallery/" "/sitemap-index.xml" "/rss.xml" "/llms.txt" "/robots.txt"; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://www.qianqianlulu.cn${path}")
             if [ "$code" != "200" ]; then
-              echo "线上页面 $path 返回 $code"
+              echo "线上路径 $path 返回 $code"
               exit 1
             fi
             echo "ok $path $code"
-          done
-          if [ ! -d dist/_astro ]; then
-            echo "构建产物缺少 dist/_astro，无法抽查静态资源"
-            exit 1
-          fi
-          mapfile -t assets < <(find dist/_astro -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C grep -E '^[A-Za-z0-9._-]+$' | sort || true)
-          if [ "${#assets[@]}" -eq 0 ]; then
-            echo "未找到可抽查的 ASCII _astro 资源"
-            exit 1
-          fi
-          for name in "${assets[@]}"; do
-            local_size=$(stat -c%s "dist/_astro/$name")
-            live_size=$(curl -fsS -o /dev/null -w '%{size_download}' --max-time 60 "https://www.qianqianlulu.cn/_astro/$name" || echo 0)
-            if [ "$live_size" != "$local_size" ]; then
-              echo "资源大小不一致：_astro/$name 本地 ${local_size} B，线上 ${live_size} B"
-              exit 1
-            fi
-            echo "ok _astro/$name ${live_size} B"
           done

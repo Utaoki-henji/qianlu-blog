@@ -1,0 +1,172 @@
+---
+interface Props {
+  tagline1: string;
+  tagline2: string;
+}
+
+const { tagline1, tagline2 } = Astro.props;
+const lines = [
+  {
+    text: tagline1,
+    className: 'mt-6 text-lg font-semibold tracking-wide text-white/95 drop-shadow-sm sm:text-2xl'
+  },
+  {
+    text: tagline2,
+    className: 'mt-2 max-w-xl text-sm text-white/75 drop-shadow-sm sm:text-base'
+  }
+];
+---
+
+<div class="flex w-full flex-col items-center" data-typewriter>
+  {lines.map((line) => (
+    <p class={`typewriter-line ${line.className}`}>
+      <span class="sr-only">{line.text}</span>
+      <span
+        aria-hidden="true"
+        class="typewriter-stack"
+      >
+        <span class="typewriter-sizer">{line.text}</span>
+        <span class="typewriter-output" data-typewriter-output>{line.text}</span>
+      </span>
+    </p>
+  ))}
+</div>
+
+<style>
+  .typewriter-line {
+    text-align: center;
+  }
+
+  .typewriter-stack {
+    display: inline-grid;
+    max-width: 100%;
+    vertical-align: top;
+  }
+
+  .typewriter-sizer,
+  .typewriter-output {
+    grid-area: 1 / 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .typewriter-sizer {
+    visibility: hidden;
+  }
+
+  .typewriter-output {
+    position: relative;
+  }
+
+  /* 光标自身零宽、用伪元素绘制，绝不参与换行或推动文字 */
+  .typewriter-line :global(.typewriter-cursor) {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 0.95em;
+    vertical-align: -0.1em;
+  }
+
+  .typewriter-line :global(.typewriter-cursor::after) {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0.08em;
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: currentColor;
+    animation: typewriter-blink 1s steps(1, end) infinite;
+  }
+
+  .typewriter-line :global(.typewriter-cursor[data-done='true']::after) {
+    animation:
+      typewriter-blink 1s steps(1, end) 3,
+      typewriter-cursor-fade 0.5s ease 3.1s forwards;
+  }
+
+  @keyframes typewriter-blink {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes typewriter-cursor-fade {
+    to {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var root = document.querySelector('[data-typewriter]');
+    if (!root) return;
+
+    var outputs = Array.prototype.slice.call(root.querySelectorAll('[data-typewriter-output]'));
+    if (outputs.length === 0) return;
+
+    var reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+
+    var lines = outputs.map(function (el) {
+      return Array.from(el.textContent || '');
+    });
+    if (!lines.some(function (chars) { return chars.length > 0; })) return;
+
+    var cursor = document.createElement('span');
+    cursor.className = 'typewriter-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+
+    outputs.forEach(function (el) {
+      el.textContent = '';
+    });
+
+    var lineIndex = 0;
+    var charIndex = 0;
+
+    function skipEmptyLines() {
+      while (lineIndex < outputs.length && lines[lineIndex].length === 0) lineIndex++;
+    }
+
+    function typeNext() {
+      skipEmptyLines();
+      if (lineIndex >= outputs.length) return;
+
+      var chars = lines[lineIndex];
+      var output = outputs[lineIndex];
+
+      if (charIndex < chars.length) {
+        var ch = chars[charIndex++];
+        output.insertBefore(document.createTextNode(ch), cursor);
+        var delay = 46;
+        if ('，。、；：！？,.!?;:'.indexOf(ch) !== -1) delay = 240;
+        else if (ch === ' ') delay = 28;
+        window.setTimeout(typeNext, delay);
+        return;
+      }
+
+      lineIndex++;
+      charIndex = 0;
+      skipEmptyLines();
+      if (lineIndex < outputs.length) {
+        outputs[lineIndex].appendChild(cursor);
+        window.setTimeout(typeNext, 420);
+      } else {
+        cursor.setAttribute('data-done', 'true');
+      }
+    }
+
+    skipEmptyLines();
+    if (lineIndex >= outputs.length) return;
+    outputs[lineIndex].appendChild(cursor);
+    window.setTimeout(typeNext, 200);
+  })();
+</script>

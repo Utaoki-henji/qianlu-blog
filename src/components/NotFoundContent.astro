@@ -1,0 +1,24 @@
+---
+import type { Lang } from '../i18n/ui';
+import { ui } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = ui[lang].notFound;
+---
+
+<div class="card mx-auto max-w-xl p-10 text-center">
+  <p class="text-6xl font-extrabold tracking-tight text-accent">404</p>
+  <h1 class="mt-4 text-xl font-bold text-ink">{t.title}</h1>
+  <p class="mt-2 text-sm text-ink-soft">{t.description}</p>
+  <a
+    href={localizePath('/', lang)}
+    class="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
+  >
+    ← {t.backHome}
+  </a>
+</div>
