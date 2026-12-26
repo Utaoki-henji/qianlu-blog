@@ -78,6 +78,22 @@ jobs:
           test -f deploy-ssr/.env
           echo "SSR 部署目录组装完成：deploy-ssr/（dist 内容 + package.json + package-lock.json + .env）"
 
+      - name: 校验 SSR 服务端脚本语法
+        shell: bash
+        # 上传前逐个 node --check，避免带语法错误的产物进入 FTP 同步。
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            count=$((count + 1))
+          done < <(find deploy-ssr/server -type f \( -name '*.mjs' -o -name '*.js' \) -print0)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::未找到需要检查的 SSR 服务端脚本"
+            exit 1
+          fi
+          echo "SSR 服务端脚本语法检查通过：$count 个文件"
+
       - name: 校验部署配置
         id: config
         shell: bash
@@ -114,13 +130,13 @@ jobs:
         if: steps.config.outputs.configured == 'true'
         # Pure-FTPd 用自签名证书，关闭证书校验但仍走显式 TLS，避免密码明文传输。
         # SSR 部署目录整体放到 <FTP_REMOTE_DIR>/ssr/（client/ + server/ + package.json + package-lock.json），
-        # mirror 只作用于该子目录且不使用 --delete：只增量覆盖本次上传的构建文件，
+        # mirror 只作用于该子目录且不使用 --delete：只覆盖本次上传的构建文件，
         # 不会触碰站点根其它文件（.well-known/.user.ini/.htaccess）或 ssr/node_modules 等服务器自有文件。
+        # 关键：不能使用 --continue / --ignore-time —— 远端同名文件存在时断点续传/跳过会把新旧内容拼接，
+        # 曾导致 server/entry.mjs、server/virtual_astro_middleware.mjs 损坏；现改为整文件覆盖上传，
+        # 并由后续「校验 FTP 上传完整性」步骤回读逐字节比对。
         run: |
           SSR_DIR="${FTP_REMOTE_DIR%/}/ssr/"
-          # 构建产物时间戳每次都是新的；--ignore-time 按“远端是否存在 + 大小是否一致”增量上传，
-          # 未变更的图片/哈希资源会跳过，只传本次真正变化的文件（配合并行传输缩短同步时间）。
-          # 配置文件与 package 文件体积小且可能“等长变更”，mirror 后再强制覆盖上传，避免 --ignore-time 漏传。
           cat > /tmp/deploy.lftp <<EOF
           set cmd:fail-exit yes
           set ftp:ssl-force yes
@@ -132,7 +148,8 @@ jobs:
           set net:reconnect-interval-base 2
           set net:reconnect-interval-max 10
           set mirror:parallel-transfer-count 4
-          mirror -R --continue --ignore-time --verbose deploy-ssr/ "$SSR_DIR"
+          set xfer:clobber yes
+          mirror -R --verbose deploy-ssr/ "$SSR_DIR"
           put deploy-ssr/.env -o "${SSR_DIR}.env"
           put deploy-ssr/package.json -o "${SSR_DIR}package.json"
           put deploy-ssr/package-lock.json -o "${SSR_DIR}package-lock.json"
@@ -148,6 +165,92 @@ jobs:
             sleep 20
           done
           [ "$ok" = 1 ]
+
+      - name: 校验 FTP 上传完整性
+        if: steps.config.outputs.configured == 'true'
+        shell: bash
+        # 从服务器回读 ssr/server 与 package/.env，逐字节比对并用 node --check 检查远端脚本语法，
+        # 防止 FTP 断点续传/传输异常把损坏文件留在线上。
+        run: |
+          set -euo pipefail
+          SSR_DIR="${FTP_REMOTE_DIR%/}/ssr/"
+          ok=0
+          for attempt in 1 2 3 4 5; do
+            rm -rf /tmp/verify-ssr
+            mkdir -p /tmp/verify-ssr/server /tmp/verify-ssr/meta
+            cat > /tmp/verify.lftp <<EOF
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate no
+          set ftp:passive-mode yes
+          set net:timeout 30
+          set net:max-retries 10
+          set net:persist-retries 20
+          set xfer:clobber yes
+          mirror "${SSR_DIR}server" /tmp/verify-ssr/server
+          get "${SSR_DIR}package.json" -o /tmp/verify-ssr/meta/package.json
+          get "${SSR_DIR}package-lock.json" -o /tmp/verify-ssr/meta/package-lock.json
+          get "${SSR_DIR}.env" -o /tmp/verify-ssr/meta/.env
+          bye
+          EOF
+            if lftp -u "$FTP_USER","$FTP_PASSWORD" -p "$FTP_PORT" "$FTP_HOST" < /tmp/verify.lftp; then
+              ok=1
+              break
+            fi
+            echo "回读校验第 $attempt 次连接失败，10 秒后重试"
+            sleep 10
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::无法从 FTP 回读部署文件进行完整性校验"
+            exit 1
+          fi
+
+          entry_path=$(find /tmp/verify-ssr/server -type f -name 'entry.mjs' -print -quit || true)
+          if [ -z "$entry_path" ]; then
+            echo "::error::远端缺少 ssr/server/entry.mjs"
+            exit 1
+          fi
+          downloaded_server_dir=$(dirname "$entry_path")
+
+          failed=0
+          while IFS= read -r -d '' file; do
+            rel="${file#deploy-ssr/server/}"
+            remote="$downloaded_server_dir/$rel"
+            if [ ! -f "$remote" ]; then
+              echo "::error::远端缺少文件 ssr/server/$rel"
+              failed=1
+              continue
+            fi
+            if ! cmp -s "$file" "$remote"; then
+              echo "::error::远端文件内容与本地构建产物不一致：ssr/server/$rel"
+              failed=1
+            fi
+          done < <(find deploy-ssr/server -type f -print0)
+
+          for meta in package.json package-lock.json .env; do
+            if ! cmp -s "deploy-ssr/$meta" "/tmp/verify-ssr/meta/$meta"; then
+              echo "::error::远端文件内容与本地不一致：ssr/$meta"
+              failed=1
+            fi
+          done
+          if [ "$failed" != 0 ]; then
+            exit 1
+          fi
+
+          # 用回读的远端文件再做一次语法检查（带 package.json 的 type=module 语义）
+          cp deploy-ssr/package.json /tmp/verify-ssr/package.json
+          count=0
+          while IFS= read -r -d '' file; do
+            rel="${file#deploy-ssr/server/}"
+            case "$rel" in
+              *.mjs|*.js)
+                remote="$downloaded_server_dir/$rel"
+                node --check "$remote"
+                count=$((count + 1))
+                ;;
+            esac
+          done < <(find deploy-ssr/server -type f -print0)
+          echo "FTP 上传完整性校验通过：server/ 与 package/.env 字节一致，服务端脚本语法检查 $count 个文件通过"
 
       - name: 校验线上关键路径
         if: steps.config.outputs.configured == 'true'
