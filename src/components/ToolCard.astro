@@ -1,0 +1,47 @@
+---
+import type { Tool } from '../data/tools';
+import type { Lang } from '../i18n/ui';
+import { ui } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+
+interface Props {
+  tool: Tool;
+  lang: Lang;
+}
+
+const { tool, lang } = Astro.props;
+const t = ui[lang];
+const content = tool.content[lang];
+const href = localizePath(`/tools/${tool.slug}/`, lang);
+---
+
+<article class="card card-hover group overflow-hidden">
+  <a href={href} class="block">
+    <div class="relative aspect-[16/9] overflow-hidden border-b border-line bg-surface-muted">
+      <img
+        src={tool.cover}
+        alt={lang === 'zh' ? `${tool.name} 封面` : `${tool.englishName} cover`}
+        loading="lazy"
+        decoding="async"
+        class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+      />
+      <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-medium text-ink-soft ring-1 ring-line backdrop-blur">
+        v{tool.version}
+      </span>
+    </div>
+    <div class="p-5">
+      <div class="flex items-baseline gap-2">
+        <h2 class="text-lg font-bold text-ink transition-colors group-hover:text-accent">{tool.name}</h2>
+        <span class="text-sm text-muted">{tool.englishName}</span>
+      </div>
+      <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">{content.summary}</p>
+      <div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span class="tag-chip">{tool.language}</span>
+        <span class="tag-chip">{tool.license}</span>
+        <span class="ml-auto inline-flex items-center gap-1 font-medium text-accent">
+          {t.tools.viewDetail} <span aria-hidden="true">→</span>
+        </span>
+      </div>
+    </div>
+  </a>
+</article>

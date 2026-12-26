@@ -1,0 +1,1219 @@
+---
+import BaseLayout, { type NavKey } from '../layouts/BaseLayout.astro';
+import Sidebar from '../components/Sidebar.astro';
+import PostCard from '../components/PostCard.astro';
+import ToolCard from '../components/ToolCard.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import Comments from '../components/Comments.astro';
+import GalleryGrid, { type Photo } from '../components/GalleryGrid.tsx';
+import { LANGS, ui, type Lang } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+import { formatDate, readingMinutes } from '../lib/format';
+import { getPosts, getSettings, getFriendLinks, type SitePost } from '../lib/content';
+import { TOOLS, getTool } from '../data/tools';
+import { JOURNEY_STAGES } from '../data/journey';
+import { SOCIAL_LINKS } from '../data/social';
+import { SITE } from '../data/site';
+import photosData from '../data/photos.json';
+
+type PageProps =
+  | { kind: 'home'; lang: Lang; basePath: '/' }
+  | { kind: 'posts'; lang: Lang; basePath: '/posts/' }
+  | { kind: 'post'; lang: Lang; basePath: string; slug: string }
+  | { kind: 'gallery'; lang: Lang; basePath: '/gallery/' }
+  | { kind: 'tools'; lang: Lang; basePath: '/tools/' }
+  | { kind: 'tool'; lang: Lang; basePath: string; slug: string }
+  | { kind: 'about'; lang: Lang; basePath: '/about/' }
+  | { kind: 'guestbook'; lang: Lang; basePath: '/guestbook/' }
+  | { kind: 'tag'; lang: Lang; basePath: string; tag: string }
+  | { kind: 'category'; lang: Lang; basePath: string; category: string };
+
+const photos = (photosData as { photos: Photo[] }).photos;
+const site = Astro.site ?? new URL(SITE.url);
+
+export async function getStaticPaths() {
+  const toSlug = (basePath: string, lang: Lang): string | undefined => {
+    const localized = localizePath(basePath, lang);
+    const bare = localized.replace(/^\/+|\/+$/g, '');
+    return bare === '' ? undefined : bare;
+  };
+  const posts = await getPosts();
+  const paths: { params: { slug?: string }; props: PageProps }[] = [];
+
+  for (const lang of LANGS) {
+    const add = (basePath: string, props: PageProps) =>
+      paths.push({ params: { slug: toSlug(basePath, lang) }, props });
+
+    add('/', { kind: 'home', lang, basePath: '/' });
+    add('/posts/', { kind: 'posts', lang, basePath: '/posts/' });
+    add('/gallery/', { kind: 'gallery', lang, basePath: '/gallery/' });
+    add('/tools/', { kind: 'tools', lang, basePath: '/tools/' });
+    add('/about/', { kind: 'about', lang, basePath: '/about/' });
+    add('/guestbook/', { kind: 'guestbook', lang, basePath: '/guestbook/' });
+
+    for (const tool of TOOLS) {
+      add(`/tools/${tool.slug}/`, { kind: 'tool', lang, basePath: `/tools/${tool.slug}/`, slug: tool.slug });
+    }
+
+    const langPosts = posts.filter((post) => post.lang === lang);
+    for (const post of langPosts) {
+      add(`/posts/${post.slug}/`, { kind: 'post', lang, basePath: `/posts/${post.slug}/`, slug: post.slug });
+    }
+
+    const tags = new Set(langPosts.flatMap((post) => post.tags));
+    for (const tag of tags) {
+      add(`/tags/${tag}/`, { kind: 'tag', lang, basePath: `/tags/${tag}/`, tag });
+    }
+
+    const categories = new Set(langPosts.map((post) => post.category));
+    for (const category of categories) {
+      add(`/categories/${category}/`, {
+        kind: 'category',
+        lang,
+        basePath: `/categories/${category}/`,
+        category
+      });
+    }
+  }
+
+  return paths;
+}
+
+const props = Astro.props as PageProps;
+const { lang, basePath } = props;
+const t = ui[lang];
+
+const posts = await getPosts();
+const settings = await getSettings();
+const friends = await getFriendLinks();
+const allPosts = posts.filter((post) => post.lang === lang);
+const postYears = [
+  ...allPosts
+    .slice()
+    .sort((a, b) => b.pubDate.getTime() - a.pubDate.getTime())
+    .reduce((map, item) => {
+      const year = item.pubDate.getFullYear();
+      const list = map.get(year) ?? [];
+      list.push(item);
+      map.set(year, list);
+      return map;
+    }, new Map<number, SitePost[]>())
+].sort((a, b) => b[0] - a[0]);
+const monthLabel = (date: Date) =>
+  lang === 'zh' ? `${date.getMonth() + 1} 月` : date.toLocaleString('en', { month: 'short' });
+const heroTagline =
+  lang === 'zh' ? settings.heroTaglineZh || t.hero.tagline1 : settings.heroTaglineEn || t.hero.tagline1;
+const heroStars = Array.from({ length: 30 }, (_, i) => ({
+  x: (i * 37 + 13) % 100,
+  y: ((i * 53 + 7) % 80) + 2,
+  s: i % 6 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
+  d: ((i * 17) % 64) / 10
+}));
+const ringStars = Array.from({ length: 12 }, (_, i) => {
+  const angle = (Math.PI * 2 * i) / 12 - Math.PI / 2;
+  return {
+    x: (320 + Math.cos(angle) * 300).toFixed(1),
+    y: (320 + Math.sin(angle) * 300).toFixed(1),
+    r: i % 3 === 0 ? 3.4 : 1.8
+  };
+});
+
+const activeNav: NavKey | undefined =
+  props.kind === 'home'
+    ? 'home'
+    : props.kind === 'post' || props.kind === 'posts' || props.kind === 'tag' || props.kind === 'category'
+      ? 'posts'
+      : props.kind === 'gallery'
+        ? 'gallery'
+        : props.kind === 'tools' || props.kind === 'tool'
+          ? 'tools'
+          : props.kind === 'about'
+            ? 'about'
+            : props.kind === 'guestbook'
+              ? 'guestbook'
+              : undefined;
+
+const homeHref = localizePath('/', lang);
+const postsHref = localizePath('/posts/', lang);
+const toolsHref = localizePath('/tools/', lang);
+const galleryHref = localizePath('/gallery/', lang);
+const aboutHref = localizePath('/about/', lang);
+
+function breadcrumbLd(items: { name: string; basePath: string }[]) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: new URL(localizePath(item.basePath, lang), site).href
+    }))
+  };
+}
+
+let pageTitle: string = t.siteName;
+let pageDescription: string = t.siteDescription;
+let ogType: 'website' | 'article' | 'profile' = 'website';
+let ogImage: string | undefined;
+let publishedTime: string | undefined;
+let modifiedTime: string | undefined;
+let jsonLd: Record<string, unknown>[] = [];
+let switchBasePath: string | undefined;
+let hasAlternates = true;
+
+let post: SitePost | undefined;
+let postHeadings: { depth: number; slug: string; text: string }[] = [];
+const tool = props.kind === 'tool' ? getTool(props.slug) : undefined;
+
+if (props.kind === 'home') {
+  pageTitle =
+    lang === 'zh'
+      ? `${SITE.brand} · 摄影作品、计算机科普与开源工具`
+      : `${SITE.brand} · Photography, explainers & open-source tools`;
+  pageDescription = t.siteDescription;
+  jsonLd = [
+    {
+      '@type': 'ProfilePage',
+      name: pageTitle,
+      description: pageDescription,
+      url: new URL(localizePath('/', lang), site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      mainEntity: { '@id': new URL('/#person', site).href }
+    }
+  ];
+} else if (props.kind === 'posts') {
+  pageTitle = `${t.posts.title} | ${SITE.brand}`;
+  pageDescription = t.posts.description;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: t.posts.title,
+      description: pageDescription,
+      url: new URL(postsHref, site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.posts, basePath: '/posts/' }
+    ])
+  ];
+} else if (props.kind === 'post') {
+  post = allPosts.find((item) => item.slug === props.slug);
+  if (!post) throw new Error(`Post not found: ${props.slug} (${lang})`);
+  postHeadings = post.headings;
+  pageTitle = `${post.title} | ${SITE.brand}`;
+  pageDescription = post.description;
+  ogType = 'article';
+  ogImage = post.cover;
+  publishedTime = post.pubDate.toISOString();
+  modifiedTime = (post.updatedDate ?? post.pubDate).toISOString();
+  const postUrl = new URL(localizePath(basePath, lang), site).href;
+  jsonLd = [
+    {
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.description,
+      datePublished: post.pubDate.toISOString(),
+      dateModified: (post.updatedDate ?? post.pubDate).toISOString(),
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      articleSection: post.category,
+      keywords: post.tags.join(', '),
+      image: post.cover ? new URL(post.cover, site).href : undefined,
+      url: postUrl,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+      author: { '@type': 'Person', '@id': new URL('/#person', site).href, name: SITE.author, alternateName: SITE.brand },
+      publisher: { '@type': 'Person', '@id': new URL('/#person', site).href, name: SITE.author }
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.posts, basePath: '/posts/' },
+      { name: post.title, basePath }
+    ])
+  ];
+} else if (props.kind === 'gallery') {
+  pageTitle = `${t.gallery.title} | ${SITE.brand}`;
+  pageDescription = t.gallery.description;
+  jsonLd = [
+    {
+      '@type': 'ImageGallery',
+      name: t.gallery.title,
+      description: pageDescription,
+      url: new URL(galleryHref, site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      numberOfItems: photos.length,
+      image: photos.map((photo) => new URL(photo.sizes['2k'].webp, site).href)
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.gallery, basePath: '/gallery/' }
+    ])
+  ];
+} else if (props.kind === 'tools') {
+  pageTitle = `${t.tools.title} | ${SITE.brand}`;
+  pageDescription = t.tools.description;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: t.tools.title,
+      description: pageDescription,
+      url: new URL(toolsHref, site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.tools, basePath: '/tools/' }
+    ])
+  ];
+} else if (props.kind === 'tool') {
+  if (!tool) throw new Error(`Tool not found: ${props.slug}`);
+  const content = tool.content[lang];
+  pageTitle = `${tool.name} ${tool.englishName} · ${t.tools.title} | ${SITE.brand}`;
+  pageDescription = content.description;
+  ogImage = tool.cover;
+  jsonLd = [
+    {
+      '@type': 'SoftwareApplication',
+      name: tool.englishName,
+      alternateName: tool.name,
+      description: content.description,
+      url: new URL(localizePath(basePath, lang), site).href,
+      applicationCategory: tool.slug === 'meowstarmap' ? 'MultimediaApplication' : 'DeveloperApplication',
+      operatingSystem: tool.platforms,
+      softwareVersion: tool.version,
+      license: `https://opensource.org/licenses/${tool.license}`,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      downloadUrl: tool.releasesUrl ?? tool.repoUrl,
+      codeRepository: tool.repoUrl,
+      image: new URL(tool.cover, site).href,
+      author: { '@type': 'Person', '@id': new URL('/#person', site).href, name: SITE.author, alternateName: SITE.brand },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.tools, basePath: '/tools/' },
+      { name: `${tool.name} ${tool.englishName}`, basePath }
+    ])
+  ];
+} else if (props.kind === 'about') {
+  pageTitle = `${t.about.title} | ${SITE.brand}`;
+  pageDescription = t.about.description;
+  ogType = 'profile';
+  jsonLd = [
+    {
+      '@type': 'AboutPage',
+      name: t.about.title,
+      description: pageDescription,
+      url: new URL(aboutHref, site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      mainEntity: { '@id': new URL('/#person', site).href }
+    },
+    {
+      '@type': 'Person',
+      '@id': new URL('/#person', site).href,
+      name: SITE.author,
+      alternateName: SITE.brand,
+      description: t.about.bio1,
+      url: new URL(homeHref, site).href,
+      sameAs: SOCIAL_LINKS.map((link) => link.url),
+      knowsAbout: t.about.interests
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.about, basePath: '/about/' }
+    ])
+  ];
+} else if (props.kind === 'guestbook') {
+  pageTitle = `${t.guestbook.title} | ${SITE.brand}`;
+  pageDescription = t.guestbook.description;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: t.guestbook.title,
+      description: pageDescription,
+      url: new URL(localizePath('/guestbook/', lang), site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.guestbook, basePath: '/guestbook/' }
+    ])
+  ];
+} else if (props.kind === 'tag') {
+  switchBasePath = '/posts/';
+  hasAlternates = false;
+  pageTitle = `#${props.tag} · ${t.posts.title} | ${SITE.brand}`;
+  pageDescription =
+    lang === 'zh'
+      ? `关于「${props.tag}」的文章列表 — 纤璐不会玩摄影`
+      : `Posts tagged “${props.tag}” — 纤璐不会玩摄影`;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: `#${props.tag}`,
+      description: pageDescription,
+      url: new URL(localizePath(basePath, lang), site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.posts, basePath: '/posts/' },
+      { name: `#${props.tag}`, basePath }
+    ])
+  ];
+} else if (props.kind === 'category') {
+  switchBasePath = '/posts/';
+  hasAlternates = false;
+  pageTitle = `${props.category} · ${t.posts.title} | ${SITE.brand}`;
+  pageDescription =
+    lang === 'zh'
+      ? `「${props.category}」分类下的文章列表 — 纤璐不会玩摄影`
+      : `Posts in “${props.category}” — 纤璐不会玩摄影`;
+  jsonLd = [
+    {
+      '@type': 'CollectionPage',
+      name: props.category,
+      description: pageDescription,
+      url: new URL(localizePath(basePath, lang), site).href,
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en'
+    },
+    breadcrumbLd([
+      { name: t.nav.home, basePath: '/' },
+      { name: t.nav.posts, basePath: '/posts/' },
+      { name: props.category, basePath }
+    ])
+  ];
+}
+
+// 文章阅读时间与上一篇/下一篇
+const postIndex = post ? allPosts.findIndex((item) => item.slug === post!.slug) : -1;
+const newerPost = postIndex > 0 ? allPosts[postIndex - 1] : undefined;
+const olderPost = post && postIndex >= 0 && postIndex < allPosts.length - 1 ? allPosts[postIndex + 1] : undefined;
+const minutes = post ? readingMinutes(post.body, lang) : 0;
+
+const galleryLabels = {
+  cardAria: t.gallery.cardAria,
+  modalTitle: t.gallery.modalTitle,
+  modalDesc: t.gallery.modalDesc,
+  prev: t.gallery.prev,
+  next: t.gallery.next,
+  close: t.gallery.close,
+  alt: t.gallery.alt
+};
+const homePhotos = photos.slice(0, 8);
+const featuredPosts = allPosts.slice(0, 3);
+---
+
+<BaseLayout
+  lang={lang}
+  basePath={basePath}
+  switchBasePath={switchBasePath}
+  title={pageTitle}
+  description={pageDescription}
+  activeNav={activeNav}
+  ogType={ogType}
+  ogImage={ogImage}
+  publishedTime={publishedTime}
+  modifiedTime={modifiedTime}
+  jsonLd={jsonLd}
+  hasAlternates={hasAlternates}
+  heroOverlay={props.kind === 'home' || props.kind === 'post'}
+  wide={props.kind === 'post'}
+>
+  {
+    props.kind === 'home' && (
+      <>
+        <section class="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-28 pt-32 text-center text-white sm:px-6 sm:pb-32">
+          <div aria-hidden="true" class="hero-sky absolute inset-0" />
+          <div aria-hidden="true" class="hero-glow absolute inset-0" />
+          <div aria-hidden="true" class="hero-watermark">QIANLU</div>
+          <div aria-hidden="true" class="hero-clouds pointer-events-none absolute inset-x-0 bottom-0 h-[44%] overflow-hidden">
+            <svg class="absolute inset-x-0 bottom-[16%] h-[60%] w-full" viewBox="0 0 1440 420" preserveAspectRatio="none" fill="none">
+              <defs>
+                <filter id="cloud-blur" x="-20%" y="-40%" width="140%" height="180%">
+                  <feGaussianBlur stdDeviation="22"></feGaussianBlur>
+                </filter>
+              </defs>
+              <g filter="url(#cloud-blur)" fill="#ffffff">
+                <ellipse cx="220" cy="340" rx="360" ry="86" opacity="0.32"></ellipse>
+                <ellipse cx="640" cy="368" rx="430" ry="92" opacity="0.28"></ellipse>
+                <ellipse cx="1120" cy="336" rx="390" ry="88" opacity="0.3"></ellipse>
+                <ellipse cx="1420" cy="390" rx="300" ry="66" opacity="0.24"></ellipse>
+              </g>
+              <g filter="url(#cloud-blur)" fill="#ffd9ec">
+                <ellipse cx="420" cy="390" rx="340" ry="66" opacity="0.4"></ellipse>
+                <ellipse cx="980" cy="396" rx="360" ry="68" opacity="0.36"></ellipse>
+              </g>
+            </svg>
+          </div>
+          <div aria-hidden="true" class="hero-waves pointer-events-none absolute inset-x-0 bottom-0 h-[24%] overflow-hidden">
+            <div class="hero-wave hero-wave-back">
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="#4b3274"></path>
+              </svg>
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="#4b3274"></path>
+              </svg>
+            </div>
+            <div class="hero-wave hero-wave-front">
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="#291c46"></path>
+              </svg>
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="#291c46"></path>
+              </svg>
+            </div>
+          </div>
+          <div aria-hidden="true" class="hero-moon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <defs>
+                <mask id="moon-cut">
+                  <rect width="64" height="64" fill="#fff" />
+                  <circle cx="43" cy="25" r="19" fill="#000" />
+                </mask>
+              </defs>
+              <circle cx="32" cy="32" r="21" fill="currentColor" mask="url(#moon-cut)" />
+              <circle cx="18" cy="14" r="1.4" fill="currentColor" opacity="0.9" />
+              <circle cx="10" cy="30" r="1" fill="currentColor" opacity="0.75" />
+              <circle cx="26" cy="54" r="1.1" fill="currentColor" opacity="0.7" />
+            </svg>
+          </div>
+          <div aria-hidden="true" class="hero-stars absolute inset-0">
+            {heroStars.map((star) => (
+              <span
+                class="hero-star"
+                style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-delay:${star.d}s`}
+              />
+            ))}
+          </div>
+          <div aria-hidden="true" class="hero-ring hero-ring-a">
+            <svg viewBox="0 0 640 640" fill="none">
+              <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1" stroke-dasharray="2 10" />
+              <circle cx="320" cy="320" r="286" stroke="currentColor" stroke-width="0.8" />
+              <circle cx="320" cy="320" r="236" stroke="currentColor" stroke-width="0.7" opacity="0.7" />
+              {ringStars.map((s) => (
+                <circle cx={s.x} cy={s.y} r={s.r} fill="currentColor" />
+              ))}
+            </svg>
+          </div>
+          <div aria-hidden="true" class="hero-ring hero-ring-b">
+            <svg viewBox="0 0 640 640" fill="none">
+              <circle cx="320" cy="320" r="298" stroke="currentColor" stroke-width="0.8" stroke-dasharray="1 14" />
+              <circle cx="320" cy="320" r="258" stroke="currentColor" stroke-width="0.6" stroke-dasharray="26 18" />
+            </svg>
+          </div>
+
+          <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center">
+            <div class="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.32em] text-white/80 sm:text-xs">
+              <span aria-hidden="true" class="h-px w-6 bg-gradient-to-r from-transparent to-white/60 sm:w-10"></span>
+              <span class="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" class="text-[#ffd7a8]">✦</span>
+                {t.hero.badge}
+                <span aria-hidden="true" class="text-[#ffd7a8]">✦</span>
+              </span>
+              <span aria-hidden="true" class="h-px w-6 bg-gradient-to-l from-transparent to-white/60 sm:w-10"></span>
+            </div>
+
+            <h1 class="hero-title mt-6">{SITE.brand}</h1>
+            <p class="hero-subtitle mt-4 text-[11px] uppercase text-white/65 sm:text-xs">{SITE.brandEn}</p>
+
+            <div aria-hidden="true" class="mt-6 flex items-center gap-2.5 text-[#ffd7a8]/85">
+              <span class="h-px w-12 bg-gradient-to-r from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
+              <svg width="9" height="9" viewBox="0 0 10 10">
+                <path d="M5 0 10 5 5 10 0 5Z" fill="currentColor"></path>
+              </svg>
+              <span class="h-px w-12 bg-gradient-to-l from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
+            </div>
+
+            <p class="mt-6 text-lg font-semibold tracking-wide text-white/95 drop-shadow-sm sm:text-2xl">{heroTagline}</p>
+            <p class="mt-2 max-w-xl text-sm text-white/75 drop-shadow-sm sm:text-base">{t.hero.tagline2}</p>
+
+            <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={postsHref}
+                class="hero-btn-primary inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
+              >
+                {t.hero.ctaPosts}
+                <span aria-hidden="true">→</span>
+              </a>
+              <a
+                href={galleryHref}
+                class="hero-btn-ghost inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
+              >
+                {t.hero.ctaGallery}
+              </a>
+              <a
+                href={toolsHref}
+                class="hero-btn-ghost inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
+              >
+                {t.hero.ctaTools}
+              </a>
+            </div>
+          </div>
+
+          <a
+            href="#home-content"
+            class="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2.5 text-[11px] font-medium tracking-[0.32em] text-white/70 transition hover:text-white"
+          >
+            <span aria-hidden="true" class="hero-scroll-line" />
+            <span>{t.hero.scrollHint}</span>
+          </a>
+        </section>
+
+        <div id="home-content" class="mx-auto w-full max-w-6xl scroll-mt-28 px-4 py-10 sm:px-6 sm:py-14 md:scroll-mt-20">
+          <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div class="min-w-0">
+              <div class="mb-4 flex items-end justify-between">
+                <h2 class="text-xl font-bold text-ink">{t.home.latestPosts}</h2>
+                <a href={postsHref} class="text-sm font-medium text-accent hover:underline">
+                  {t.home.viewAllPosts} →
+                </a>
+              </div>
+              <div class="space-y-5">
+                {featuredPosts.map((item) => (
+                  <PostCard post={item} lang={lang} />
+                ))}
+                {featuredPosts.length === 0 && <p class="card p-6 text-sm text-muted">{t.posts.empty}</p>}
+              </div>
+
+              <div class="mt-10">
+                <div class="mb-4 flex items-end justify-between">
+                  <div>
+                    <h2 class="text-xl font-bold text-ink">{t.home.toolsTitle}</h2>
+                    <p class="mt-1 text-sm text-ink-soft">{t.home.toolsLead}</p>
+                  </div>
+                  <a href={toolsHref} class="shrink-0 text-sm font-medium text-accent hover:underline">
+                    {t.nav.tools} →
+                  </a>
+                </div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                  {TOOLS.map((item) => (
+                    <ToolCard tool={item} lang={lang} />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <Sidebar lang={lang} posts={allPosts} friends={friends} />
+          </div>
+
+          <section class="mt-12">
+            <div class="mb-4 flex items-end justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-ink">{t.home.galleryTitle}</h2>
+                <p class="mt-1 text-sm text-ink-soft">{t.home.galleryLead}</p>
+              </div>
+              <a href={galleryHref} class="shrink-0 text-sm font-medium text-accent hover:underline">
+                {t.home.galleryMore} →
+              </a>
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {homePhotos.map((photo) => (
+                <a
+                  href={galleryHref}
+                  class="group relative overflow-hidden rounded-lg border border-line bg-surface-muted"
+                  aria-label={t.gallery.cardAria.replace('{title}', photo.title)}
+                >
+                  <picture>
+                    <source type="image/avif" srcset={photo.sizes['2k'].avif} />
+                    <img
+                      src={photo.sizes['2k'].webp}
+                      alt={t.gallery.alt.replace('{title}', photo.title)}
+                      loading="lazy"
+                      decoding="async"
+                      class="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-[1.05]"
+                    />
+                  </picture>
+                </a>
+              ))}
+            </div>
+          </section>
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'posts' && (
+      <>
+        <Breadcrumbs
+          items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.posts }]}
+        />
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.posts.title}</h1>
+          <p class="mt-2 text-sm text-ink-soft">{t.posts.articlesIn.replace('{count}', String(allPosts.length))}</p>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="min-w-0">
+            <section class="card overflow-hidden p-6 sm:p-9">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{t.posts.timelineKicker}</p>
+              <h2 class="mt-2 text-2xl font-bold tracking-tight text-ink">{t.posts.timelineTitle}</h2>
+
+              {allPosts.length === 0 && <p class="mt-6 text-sm text-muted">{t.posts.empty}</p>}
+
+              {postYears.map(([year, yearPosts]) => (
+                <div class="timeline-group mt-8">
+                  <div class="timeline-year">
+                    <span class="timeline-year-dot" aria-hidden="true">
+                      <span />
+                    </span>
+                    <h3 class="text-2xl font-extrabold tracking-tight text-ink">{year}</h3>
+                    <span class="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-ink-soft">
+                      {t.posts.timelineCount.replace('{count}', String(yearPosts.length))}
+                    </span>
+                    <span class="h-px min-w-4 flex-1 bg-line" aria-hidden="true" />
+                  </div>
+                  <ol class="timeline-list">
+                    {yearPosts.map((item) => (
+                      <li class="timeline-item">
+                        <span class="timeline-node" aria-hidden="true" />
+                        <a href={localizePath(`/posts/${item.slug}/`, lang)} class="timeline-card group">
+                          <span class="timeline-date">
+                            <strong>{item.pubDate.getDate()}</strong>
+                            <span>{monthLabel(item.pubDate)}</span>
+                          </span>
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate text-[15px] font-semibold text-ink transition-colors group-hover:text-accent">
+                              {item.title}
+                            </span>
+                            <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                              <span class="inline-flex items-center gap-1.5">
+                                <span class="h-1 w-1 rounded-full bg-accent" aria-hidden="true" />
+                                {item.category}
+                              </span>
+                              {item.tags.slice(0, 3).map((tag) => (
+                                <span>· {tag}</span>
+                              ))}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            class="ml-auto hidden shrink-0 text-xs font-medium text-muted transition-colors group-hover:text-accent sm:inline"
+                          >
+                            →
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+
+              <p class="mt-9 flex items-center gap-3 text-xs text-muted">
+                <span
+                  aria-hidden="true"
+                  class="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-accent"
+                >
+                  ✦
+                </span>
+                {t.posts.timelineFoot}
+              </p>
+            </section>
+          </div>
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'post' && post && (
+      <>
+        <header class="post-banner relative isolate overflow-hidden">
+          {post.cover ? (
+            <div aria-hidden="true" class="post-banner-cover absolute inset-0">
+              <img src={post.cover} alt="" loading="eager" decoding="async" />
+            </div>
+          ) : (
+            <div aria-hidden="true" class="post-banner-sky absolute inset-0" />
+          )}
+          {!post.cover && (
+            <>
+              <div aria-hidden="true" class="post-banner-clouds absolute inset-0">
+                <span class="post-cloud post-cloud-a" />
+                <span class="post-cloud post-cloud-b" />
+                <span class="post-cloud post-cloud-c" />
+                <span class="post-cloud post-cloud-d" />
+              </div>
+              <div aria-hidden="true" class="post-banner-stars absolute inset-0">
+                {heroStars.slice(0, 16).map((star) => (
+                  <span
+                    class="hero-star"
+                    style={`left:${star.x}%;top:${star.y}%;width:${Math.max(1.5, star.s - 0.5)}px;height:${Math.max(1.5, star.s - 0.5)}px;animation-delay:${star.d}s`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-24 pt-36 sm:px-6 md:pb-28 md:pt-32">
+            <div class="flex flex-wrap items-center gap-2">
+              <a href={localizePath(`/categories/${post.category}/`, lang)} class="post-pill post-pill-accent">
+                {post.category}
+              </a>
+              {post.tags.map((tag) => (
+                <a href={localizePath(`/tags/${tag}/`, lang)} class="post-pill">#{tag}</a>
+              ))}
+            </div>
+            <h1 class="post-banner-title mt-5">{post.title}</h1>
+            {post.description && <p class="post-banner-desc mt-4 max-w-2xl">{post.description}</p>}
+            <div class="post-banner-meta mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <path d="M16 2v4M8 2v4M3 10h18"></path>
+                </svg>
+                {t.posts.publishedOn}
+                <time datetime={post.pubDate.toISOString()}>{formatDate(post.pubDate, lang)}</time>
+              </span>
+              {post.updatedDate && (
+                <span class="inline-flex items-center gap-1.5">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <path d="M21 3v6h-6"></path>
+                  </svg>
+                  {t.posts.updatedOn}
+                  <time datetime={post.updatedDate.toISOString()}>{formatDate(post.updatedDate, lang)}</time>
+                </span>
+              )}
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 7v5l3 2"></path>
+                </svg>
+                {t.posts.readingTime.replace('{minutes}', String(minutes))}
+              </span>
+              <span data-page-views data-template={t.views.label} hidden></span>
+            </div>
+          </div>
+
+          <div aria-hidden="true" class="post-banner-wave">
+            <div class="post-banner-wave-track">
+              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
+              </svg>
+              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
+              </svg>
+            </div>
+          </div>
+        </header>
+
+        <div class="mx-auto w-full max-w-6xl px-4 pb-10 pt-7 sm:px-6">
+          <Breadcrumbs
+            items={[
+              { label: t.nav.home, href: homeHref },
+              { label: t.nav.posts, href: postsHref },
+              { label: post.title }
+            ]}
+          />
+          <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+            <div class="min-w-0 space-y-6">
+              <article class="card min-w-0 p-5 sm:p-9">
+                <div class="prose" set:html={post.html} />
+
+                <footer class="mt-10 border-t border-line pt-5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm text-muted">{t.posts.tags}：</span>
+                    {post.tags.map((tag) => (
+                      <a href={localizePath(`/tags/${tag}/`, lang)} class="tag-chip">
+                        #{tag}
+                      </a>
+                    ))}
+                  </div>
+                  <a href={postsHref} class="mt-5 inline-flex text-sm font-medium text-accent hover:underline">
+                    ← {t.posts.backToList}
+                  </a>
+                </footer>
+              </article>
+
+              <Comments lang={lang} target={`post:${post.slug}`} />
+            </div>
+
+            <aside class="hidden lg:block">
+              <div class="sticky top-24 space-y-5">
+                {postHeadings.length > 0 && (
+                  <nav class="card p-5" aria-label={t.posts.toc}>
+                    <h2 class="widget-title">{t.posts.toc}</h2>
+                    <ul class="space-y-2 text-sm">
+                      {postHeadings.map((heading) => (
+                        <li class={heading.depth === 3 ? 'pl-4' : ''}>
+                          <a href={`#${heading.slug}`} class="block text-ink-soft transition hover:text-accent">
+                            {heading.text}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                )}
+                <div class="card p-5">
+                  <h2 class="widget-title">{t.sidebar.aboutTitle}</h2>
+                  <p class="text-sm leading-relaxed text-ink-soft">{t.sidebar.aboutText}</p>
+                  <a href={aboutHref} class="mt-3 inline-flex text-sm font-medium text-accent hover:underline">
+                    {t.home.aboutMore} →
+                  </a>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          {(newerPost || olderPost) && (
+            <nav class="mt-6 grid gap-4 sm:grid-cols-2" aria-label={t.posts.title}>
+              {newerPost ? (
+                <a
+                  href={localizePath(`/posts/${newerPost.slug}/`, lang)}
+                  class="card card-hover group flex flex-col gap-1 p-5"
+                >
+                  <span class="text-xs text-muted">← {t.posts.prev}</span>
+                  <span class="font-semibold text-ink transition group-hover:text-accent">{newerPost.title}</span>
+                </a>
+              ) : (
+                <span />
+              )}
+              {olderPost && (
+                <a
+                  href={localizePath(`/posts/${olderPost.slug}/`, lang)}
+                  class="card card-hover group flex flex-col gap-1 p-5 sm:text-right"
+                >
+                  <span class="text-xs text-muted">{t.posts.next} →</span>
+                  <span class="font-semibold text-ink transition group-hover:text-accent">{olderPost.title}</span>
+                </a>
+              )}
+            </nav>
+          )}
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'gallery' && (
+      <>
+        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.gallery }]} />
+        <div class="mb-7">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.gallery.title}</h1>
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.gallery.lead}</p>
+        </div>
+        <GalleryGrid client:load photos={photos} labels={galleryLabels} />
+      </>
+    )
+  }
+
+  {
+    props.kind === 'tools' && (
+      <>
+        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.tools }]} />
+        <div class="mb-7">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.tools.title}</h1>
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.tools.lead}</p>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="grid min-w-0 gap-5 sm:grid-cols-2">
+            {TOOLS.map((item) => (
+              <ToolCard tool={item} lang={lang} />
+            ))}
+          </div>
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'tool' && tool && (
+      <>
+        {
+          (() => {
+            const content = tool.content[lang];
+            return (
+              <>
+                <Breadcrumbs
+                  items={[
+                    { label: t.nav.home, href: homeHref },
+                    { label: t.nav.tools, href: toolsHref },
+                    { label: `${tool.name} ${tool.englishName}` }
+                  ]}
+                />
+                <div class="mx-auto max-w-4xl">
+                  <article class="card overflow-hidden">
+                    <div class="relative aspect-[16/6] overflow-hidden border-b border-line bg-surface-muted">
+                      <img
+                        src={tool.cover}
+                        alt={lang === 'zh' ? `${tool.name} 封面` : `${tool.englishName} cover`}
+                        class="h-full w-full object-cover"
+                        loading="eager"
+                        decoding="async"
+                      />
+                    </div>
+                    <div class="p-5 sm:p-9">
+                      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{tool.name}</h1>
+                        <span class="text-lg font-semibold text-muted">{tool.englishName}</span>
+                        {tool.alias && <span class="text-sm text-muted">/ {tool.alias}</span>}
+                      </div>
+                      <p class="mt-3 text-base font-medium leading-relaxed text-ink-soft sm:text-lg">{content.tagline}</p>
+
+                      <dl class="mt-5 flex flex-wrap gap-2 text-xs">
+                        <div class="tag-chip">
+                          <dt class="text-muted">{t.tools.version}</dt>
+                          <dd class="font-medium text-ink">v{tool.version}</dd>
+                        </div>
+                        <div class="tag-chip">
+                          <dt class="text-muted">{t.tools.language}</dt>
+                          <dd class="font-medium text-ink">{tool.language}</dd>
+                        </div>
+                        <div class="tag-chip">
+                          <dt class="text-muted">{t.tools.license}</dt>
+                          <dd class="font-medium text-ink">{tool.license}</dd>
+                        </div>
+                        <div class="tag-chip">
+                          <dt class="text-muted">{t.tools.platforms}</dt>
+                          <dd class="font-medium text-ink">{tool.platforms}</dd>
+                        </div>
+                      </dl>
+
+                      <div class="mt-6 flex flex-wrap gap-3">
+                        <a
+                          href={tool.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                        >
+                          {t.tools.repo} <span aria-hidden="true">↗</span>
+                        </a>
+                        {tool.releasesUrl && (
+                          <a
+                            href={tool.releasesUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-accent/50 hover:text-accent"
+                          >
+                            {t.tools.download} <span aria-hidden="true">↗</span>
+                          </a>
+                        )}
+                      </div>
+
+                      <section class="mt-9">
+                        <h2 class="widget-title">{t.tools.overview}</h2>
+                        <div class="space-y-3 text-base leading-relaxed text-ink-soft">
+                          {content.overview.map((paragraph) => (
+                            <p>{paragraph}</p>
+                          ))}
+                        </div>
+                      </section>
+
+                      <section class="mt-9">
+                        <h2 class="widget-title">{t.tools.features}</h2>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                          {content.features.map((feature) => (
+                            <div class="rounded-xl border border-line bg-surface-muted/60 p-4">
+                              <h3 class="text-sm font-bold text-ink">{feature.title}</h3>
+                              <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{feature.description}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+
+                      <section class="mt-9">
+                        <h2 class="widget-title">{t.tools.quickStart}</h2>
+                        <div class="space-y-4">
+                          {content.quickStart.map((snippet) => (
+                            <div>
+                              <p class="mb-2 text-sm font-medium text-ink-soft">{snippet.label}</p>
+                              <pre class="overflow-x-auto rounded-xl border border-line bg-[#1f1b17] p-4 text-sm leading-relaxed text-[#efe6da]"><code>{snippet.code}</code></pre>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+
+                      <section class="mt-9 border-t border-line pt-6">
+                        <h2 class="widget-title">{t.tools.links}</h2>
+                        <ul class="flex flex-wrap gap-2">
+                          {content.links.map((link) => (
+                            <li>
+                              <a
+                                href={link.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="tag-chip"
+                              >
+                                {link.label} <span aria-hidden="true">↗</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                        <a href={toolsHref} class="mt-5 inline-flex text-sm font-medium text-accent hover:underline">
+                          ← {t.tools.backToList}
+                        </a>
+                      </section>
+                    </div>
+                  </article>
+                </div>
+              </>
+            );
+          })()
+        }
+      </>
+    )
+  }
+
+  {
+    props.kind === 'about' && (
+      <>
+        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.about }]} />
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="min-w-0 space-y-6">
+            <section class="card p-6 sm:p-9">
+              <div class="flex items-center gap-4">
+                <span class="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-accent-soft text-accent ring-1 ring-line">
+                  <svg viewBox="0 0 32 32" class="h-9 w-9" fill="none" aria-hidden="true">
+                    <circle cx="16" cy="16" r="9.5" stroke="currentColor" stroke-width="2"></circle>
+                    <circle cx="16" cy="16" r="3.4" fill="currentColor"></circle>
+                    <path
+                      d="M16 6.5 L16 12.4 M23.6 10 L19.3 13.3 M23.6 22 L19.3 18.7 M16 25.5 L16 19.6 M8.4 22 L12.7 18.7 M8.4 10 L12.7 13.3"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                    ></path>
+                  </svg>
+                </span>
+                <div>
+                  <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{t.about.title}</h1>
+                  <p class="mt-1 text-sm text-ink-soft">{t.about.lead}</p>
+                </div>
+              </div>
+
+              <h2 class="widget-title mt-8">{t.about.whoTitle}</h2>
+              <div class="space-y-3 text-base leading-relaxed text-ink-soft">
+                <p>{t.about.bio1}</p>
+                <p>{t.about.bio2}</p>
+                <p>{t.about.bio3}</p>
+              </div>
+
+              <h2 class="widget-title mt-8">{t.about.doingTitle}</h2>
+              <div class="flex flex-wrap gap-2">
+                {t.about.interests.map((item) => (
+                  <span class="tag-chip">{item}</span>
+                ))}
+              </div>
+
+              <div class="mt-8 rounded-xl border border-line bg-surface-muted/60 p-5">
+                <h2 class="text-base font-bold text-ink">{t.about.socialTitle}</h2>
+                <p class="mt-1 text-sm text-muted">{t.about.socialSub}</p>
+                <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                  {SOCIAL_LINKS.map((link) => (
+                    <li>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm transition hover:border-accent/50"
+                      >
+                        <span class="font-medium text-ink">{t.social[link.id]}</span>
+                        <span class="truncate text-xs text-muted">{link.handle}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+
+            <section class="card p-6 sm:p-9">
+              <h2 class="text-xl font-bold text-ink">{t.about.journeyTitle}</h2>
+              <p class="mt-1 text-sm text-ink-soft">{t.about.journeyLead}</p>
+              <ol class="mt-6 space-y-5">
+                {JOURNEY_STAGES.map((stage) => {
+                  const stagePhoto = photos.find((photo) => photo.id === stage.photoId);
+                  const text = stage.text[lang];
+                  return (
+                    <li class="grid gap-4 rounded-xl border border-line bg-surface-muted/50 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
+                      {stagePhoto && (
+                        <picture>
+                          <source type="image/avif" srcset={stagePhoto.sizes['2k'].avif} />
+                          <img
+                            src={stagePhoto.sizes['2k'].webp}
+                            alt={text.photoAlt}
+                            loading="lazy"
+                            decoding="async"
+                            class="aspect-[4/3] w-full rounded-lg border border-line object-cover"
+                          />
+                        </picture>
+                      )}
+                      <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-accent">
+                          0{stage.order}
+                        </p>
+                        <h3 class="mt-1 text-base font-bold text-ink">{text.title}</h3>
+                        <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{text.description}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          </div>
+
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+
+  {
+    props.kind === 'guestbook' && (
+      <>
+        <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.guestbook }]} />
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.guestbook.title}</h1>
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.guestbook.lead}</p>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="min-w-0">
+            <Comments lang={lang} target="guestbook" />
+          </div>
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+
+  {
+    (props.kind === 'tag' || props.kind === 'category') && (
+      <>
+        <Breadcrumbs
+          items={[
+            { label: t.nav.home, href: homeHref },
+            { label: t.nav.posts, href: postsHref },
+            { label: props.kind === 'tag' ? `#${props.tag}` : props.category }
+          ]}
+        />
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-ink sm:text-3xl">
+            {props.kind === 'tag' ? `#${props.tag}` : props.category}
+          </h1>
+          <p class="mt-2 text-sm text-ink-soft">
+            {t.posts.articlesIn.replace(
+              '{count}',
+              String(
+                allPosts.filter((item) =>
+                  props.kind === 'tag' ? item.tags.includes(props.tag) : item.category === props.category
+                ).length
+              )
+            )}
+          </p>
+        </div>
+        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="min-w-0 space-y-5">
+            {allPosts
+              .filter((item) =>
+                props.kind === 'tag' ? item.tags.includes(props.tag) : item.category === props.category
+              )
+              .map((item) => (
+                <PostCard post={item} lang={lang} />
+              ))}
+          </div>
+          <Sidebar lang={lang} posts={allPosts} friends={friends} />
+        </div>
+      </>
+    )
+  }
+</BaseLayout>

@@ -1,0 +1,163 @@
+---
+import type { Lang } from '../i18n/ui';
+import { ui } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+import { TOOLS } from '../data/tools';
+import { SOCIAL_LINKS } from '../data/social';
+import { SITE } from '../data/site';
+import type { FriendLink, SitePost } from '../lib/content';
+
+interface Props {
+  lang: Lang;
+  posts: SitePost[];
+  friends?: FriendLink[];
+}
+
+const { lang, posts, friends = [] } = Astro.props;
+const t = ui[lang];
+
+const tagCounts = new Map<string, number>();
+const categoryCounts = new Map<string, number>();
+for (const post of posts) {
+  categoryCounts.set(post.category, (categoryCounts.get(post.category) ?? 0) + 1);
+  for (const tag of post.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+}
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+
+<aside class="space-y-5">
+  <section class="card p-5">
+    <div class="flex items-center gap-3">
+      <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft text-accent ring-1 ring-line">
+        <svg viewBox="0 0 32 32" class="h-7 w-7" fill="none" aria-hidden="true">
+          <circle cx="16" cy="16" r="9.5" stroke="currentColor" stroke-width="2"></circle>
+          <circle cx="16" cy="16" r="3.4" fill="currentColor"></circle>
+          <path
+            d="M16 6.5 L16 12.4 M23.6 10 L19.3 13.3 M23.6 22 L19.3 18.7 M16 25.5 L16 19.6 M8.4 22 L12.7 18.7 M8.4 10 L12.7 13.3"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      </span>
+      <div>
+        <p class="text-base font-bold text-ink">{SITE.brand}</p>
+        <p class="text-xs text-muted">{lang === 'zh' ? '用镜头收藏温度，用代码整理灵感' : 'Warmth through a lens, inspiration through code'}</p>
+      </div>
+    </div>
+    <h2 class="sr-only">{t.sidebar.aboutTitle}</h2>
+    <p class="mt-4 text-sm leading-relaxed text-ink-soft">{t.sidebar.aboutText}</p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {
+        SOCIAL_LINKS.map((link) => (
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded-md border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-accent/50 hover:text-accent"
+          >
+            {t.social[link.id]}
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="widget-title">{t.sidebar.toolsTitle}</h2>
+    <ul class="space-y-3">
+      {
+        TOOLS.map((tool) => (
+          <li>
+            <a href={localizePath(`/tools/${tool.slug}/`, lang)} class="group flex items-center gap-3">
+              <img src={tool.cover} alt="" class="h-11 w-16 shrink-0 rounded-md border border-line object-cover" loading="lazy" />
+              <span class="min-w-0">
+                <span class="block text-sm font-semibold text-ink transition group-hover:text-accent">{tool.name}</span>
+                <span class="block truncate text-xs text-muted">{tool.englishName} · v{tool.version}</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    categories.length > 0 && (
+      <section class="card p-5">
+        <h2 class="widget-title">{t.sidebar.categoriesTitle}</h2>
+        <ul class="space-y-1.5">
+          {categories.map(([category, count]) => (
+            <li>
+              <a
+                href={localizePath(`/categories/${category}/`, lang)}
+                class="flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-ink-soft transition hover:bg-surface-muted hover:text-accent"
+              >
+                <span>{category}</span>
+                <span class="rounded-full bg-surface-muted px-2 text-xs text-muted">{count}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    tags.length > 0 && (
+      <section class="card p-5">
+        <h2 class="widget-title">{t.sidebar.tagsTitle}</h2>
+        <div class="flex flex-wrap gap-2">
+          {tags.map(([tag, count]) => (
+            <a href={localizePath(`/tags/${tag}/`, lang)} class="tag-chip">
+              #{tag}
+              <span class="text-muted">{count}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    friends.length > 0 && (
+      <section class="card p-5">
+        <h2 class="widget-title">{t.sidebar.linksTitle}</h2>
+        <ul class="space-y-3">
+          {friends.map((friend) => (
+            <li>
+              <a
+                href={friend.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group flex items-center gap-2.5"
+              >
+                {friend.avatar ? (
+                  <img
+                    src={friend.avatar}
+                    alt=""
+                    loading="lazy"
+                    class="h-8 w-8 shrink-0 rounded-full border border-line object-cover"
+                  />
+                ) : (
+                  <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent ring-1 ring-line">
+                    {friend.name.slice(0, 1)}
+                  </span>
+                )}
+                <span class="min-w-0">
+                  <span class="block truncate text-sm font-semibold text-ink transition group-hover:text-accent">
+                    {friend.name}
+                  </span>
+                  {friend.description && (
+                    <span class="block truncate text-xs text-muted">{friend.description}</span>
+                  )}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</aside>

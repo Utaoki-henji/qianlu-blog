@@ -1,0 +1,250 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { HTML_LANG, OG_LOCALE, ui, type Lang } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+import { SITE } from '../data/site';
+import { SOCIAL_LINKS } from '../data/social';
+import { SITE_API_BASE } from '../lib/api';
+
+export type NavKey = 'home' | 'posts' | 'gallery' | 'tools' | 'about' | 'guestbook';
+
+interface Props {
+  lang: Lang;
+  /** 语言中立路径，如 `/`、`/posts/`、`/posts/meowstarmap-3-0/` */
+  basePath: string;
+  /** 语言切换目标（分类/标签等跨语言不存在对应页时指到文章列表） */
+  switchBasePath?: string;
+  title: string;
+  description: string;
+  activeNav?: NavKey;
+  ogType?: 'website' | 'article' | 'profile';
+  ogImage?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  jsonLd?: Record<string, unknown>[];
+  noindex?: boolean;
+  hasAlternates?: boolean;
+  /** 首页全屏 Hero：头部透明叠在首屏大图上，主内容区不套默认宽度容器 */
+  heroOverlay?: boolean;
+  /** 主内容区不套默认宽度容器（页面自行处理通栏横幅与内部容器） */
+  wide?: boolean;
+}
+
+const {
+  lang,
+  basePath,
+  switchBasePath,
+  title,
+  description,
+  activeNav,
+  ogType = 'website',
+  ogImage,
+  publishedTime,
+  modifiedTime,
+  jsonLd = [],
+  noindex = false,
+  hasAlternates = true,
+  heroOverlay = false,
+  wide = false
+} = Astro.props;
+
+const site = Astro.site ?? new URL('https://qianlu.example');
+const canonical = new URL(localizePath(basePath, lang), site).href;
+const zhUrl = new URL(localizePath(basePath, 'zh'), site).href;
+const enUrl = new URL(localizePath(basePath, 'en'), site).href;
+const defaultOgImage = new URL('/photos/photo-04-4k.webp', site).href;
+const ogImageUrl = ogImage ? new URL(ogImage, site).href : defaultOgImage;
+
+const personLd = {
+  '@type': 'Person',
+  '@id': new URL('/#person', site).href,
+  name: SITE.author,
+  alternateName: SITE.brand,
+  url: new URL(localizePath('/', lang), site).href,
+  sameAs: SOCIAL_LINKS.map((link) => link.url)
+};
+
+const websiteLd = {
+  '@type': 'WebSite',
+  '@id': new URL('/#website', site).href,
+  name: SITE.brand,
+  alternateName: SITE.brandEn,
+  url: site.href,
+  description: ui.zh.siteDescription,
+  inLanguage: ['zh-CN', 'en'],
+  author: { '@id': new URL('/#person', site).href }
+};
+
+const structuredData = [
+  { '@context': 'https://schema.org', ...websiteLd },
+  { '@context': 'https://schema.org', ...personLd },
+  ...jsonLd.map((item) => ({ '@context': 'https://schema.org', ...item }))
+];
+---
+
+<!doctype html>
+<html lang={HTML_LANG[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE.author} />
+    <link rel="canonical" href={canonical} />
+
+    {
+      hasAlternates && (
+        <>
+          <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
+          <link rel="alternate" hreflang="en" href={enUrl} />
+          <link rel="alternate" hreflang="x-default" href={zhUrl} />
+        </>
+      )
+    }
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={lang === 'zh' ? `${SITE.brand} · RSS` : `${SITE.brand} (EN) · RSS`}
+      href={localizePath('/rss.xml', lang)}
+    />
+
+    {noindex && <meta name="robots" content="noindex, follow" />}
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={SITE.brand} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={OG_LOCALE[lang]} />
+    <meta property="og:locale:alternate" content={OG_LOCALE[lang === 'zh' ? 'en' : 'zh']} />
+    <meta property="og:image" content={ogImageUrl} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="theme-color" content="#f6f1e9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181411" media="(prefers-color-scheme: dark)" />
+
+    <!-- 首帧前应用主题，避免暗色模式闪白 -->
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('qianlu.theme');
+          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
+
+    {structuredData.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
+  </head>
+  <body class="min-h-screen bg-bg text-ink antialiased">
+    <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} />
+    <main
+      class:list={[
+        'flex-1',
+        heroOverlay || wide ? 'w-full' : 'mx-auto w-full max-w-6xl px-4 pb-8 pt-28 sm:px-6 sm:pb-10 md:pt-24'
+      ]}
+    >
+      <slot />
+    </main>
+    <Footer lang={lang} />
+
+    <!-- 卡片交互：全局跟随鼠标的光效；可点击卡片（.card-hover）叠加 3D 翘动 -->
+    <script is:inline>
+      (function () {
+        if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var cards = document.querySelectorAll('.card');
+        var MAX = 7;
+        cards.forEach(function (card) {
+          var tilt = card.classList.contains('card-hover') && !reduce;
+          card.addEventListener('pointermove', function (e) {
+            if (e.pointerType && e.pointerType !== 'mouse') return;
+            var rect = card.getBoundingClientRect();
+            var px = (e.clientX - rect.left) / rect.width;
+            var py = (e.clientY - rect.top) / rect.height;
+            card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+            card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+            card.setAttribute('data-glare', 'true');
+            if (tilt) {
+              card.style.setProperty('--ry', ((px - 0.5) * MAX).toFixed(2) + 'deg');
+              card.style.setProperty('--rx', ((0.5 - py) * MAX).toFixed(2) + 'deg');
+              card.style.setProperty('--lift', '-4px');
+              card.style.setProperty('--zoom', '1.012');
+              card.setAttribute('data-tilting', 'true');
+            }
+          });
+          card.addEventListener('pointerleave', function () {
+            card.removeAttribute('data-glare');
+            card.style.setProperty('--mx', '50%');
+            card.style.setProperty('--my', '50%');
+            if (tilt) {
+              card.style.setProperty('--ry', '0deg');
+              card.style.setProperty('--rx', '0deg');
+              card.style.setProperty('--lift', '0px');
+              card.style.setProperty('--zoom', '1');
+              card.removeAttribute('data-tilting');
+            }
+          });
+        });
+      })();
+    </script>
+
+    <!--
+      访问统计：同一会话同一路径只计一次；POST /api/site/views 返回该路径累计阅读量，
+      回填到页面里带 [data-page-views][data-template="…{count}…"] 的元素。接口不可达时静默失败。
+    -->
+    <script is:inline define:vars={{ apiBase: SITE_API_BASE }}>
+      (function () {
+        if (!apiBase) return;
+        var path = location.pathname;
+        var key = 'qianlu.viewed:' + path;
+        var seen = false;
+        try {
+          seen = sessionStorage.getItem(key) === '1';
+        } catch (e) {}
+        var nodes = document.querySelectorAll('[data-page-views]');
+        function apply(total) {
+          for (var i = 0; i < nodes.length; i++) {
+            var tpl = nodes[i].getAttribute('data-template') || '{count}';
+            nodes[i].textContent = tpl.replace('{count}', Number(total).toLocaleString());
+            nodes[i].hidden = false;
+          }
+        }
+        function send(increment) {
+          try {
+            fetch(apiBase + '/api/site/views', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ path: path, increment: increment })
+            })
+              .then(function (res) {
+                return res.ok ? res.json() : null;
+              })
+              .then(function (data) {
+                if (!data) return;
+                if (increment) {
+                  try {
+                    sessionStorage.setItem(key, '1');
+                  } catch (e) {}
+                }
+                if (typeof data.views === 'number') apply(data.views);
+              })
+              .catch(function () {
+                if (increment) send(false);
+              });
+          } catch (e) {}
+        }
+        send(!seen);
+      })();
+    </script>
+  </body>
+</html>

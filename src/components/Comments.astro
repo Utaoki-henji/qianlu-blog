@@ -1,0 +1,263 @@
+---
+import { ui, type Lang } from '../i18n/ui';
+import { SITE_API_BASE } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+  /** `guestbook` 或 `post:<translationKey>` */
+  target: string;
+}
+
+const { lang, target } = Astro.props;
+const t = ui[lang].comments;
+
+const labels = {
+  loading: t.loading,
+  loadFailed: t.loadFailed,
+  empty: t.empty,
+  pending: t.pending,
+  invalid: t.invalid,
+  websiteInvalid: t.websiteInvalid,
+  failed: t.failed,
+  submitting: t.submitting,
+  submit: t.submit,
+  countLabel: t.countLabel
+};
+
+const inputClass =
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition focus:border-accent focus:outline-none';
+---
+
+<section
+  class="card p-5 sm:p-7"
+  data-comments
+  data-api={SITE_API_BASE}
+  data-target={target}
+  data-lang={lang}
+  data-labels={JSON.stringify(labels)}
+  id="comments"
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="widget-title mb-0">{t.title}</h2>
+    <span class="text-xs text-muted" data-comment-count />
+  </div>
+  <p class="mt-1 text-sm text-muted">{t.lead}</p>
+
+  <div class="mt-5 space-y-4" data-comment-list>
+    <p class="text-sm text-muted">{t.loading}</p>
+  </div>
+
+  <form class="mt-7 border-t border-line pt-6" data-comment-form novalidate>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <label class="block">
+        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.nickname}</span>
+        <input
+          type="text"
+          name="nickname"
+          maxlength="40"
+          required
+          autocomplete="nickname"
+          placeholder={t.nicknamePlaceholder}
+          class={inputClass}
+        />
+      </label>
+      <label class="block">
+        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.website}</span>
+        <input
+          type="url"
+          name="website"
+          maxlength="200"
+          autocomplete="url"
+          placeholder={t.websitePlaceholder}
+          class={inputClass}
+        />
+      </label>
+    </div>
+
+    <label class="mt-3 block">
+      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.content}</span>
+      <textarea
+        name="content"
+        rows="4"
+        maxlength="1000"
+        required
+        placeholder={t.contentPlaceholder}
+        class:list={[inputClass, 'resize-y leading-relaxed']}
+      />
+    </label>
+
+    <!-- 蜜罐：正常用户看不见也碰不到，被填写即视为机器人 -->
+    <div class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+      <label>Homepage <input type="text" name="honeypot" tabindex="-1" autocomplete="off" /></label>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button
+        type="submit"
+        data-comment-submit
+        class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {t.submit}
+      </button>
+      <p class="min-h-5 text-sm" data-comment-status role="status" aria-live="polite" />
+    </div>
+  </form>
+</section>
+
+<script>
+  interface CommentItem {
+    id: string;
+    nickname: string;
+    website: string | null;
+    content: string;
+    createdAt: string;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-comments]');
+
+  if (root) {
+    const api = root.dataset.api ?? '';
+    const target = root.dataset.target ?? 'guestbook';
+    const lang = root.dataset.lang === 'en' ? 'en' : 'zh-CN';
+    const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<string, string>;
+    const list = root.querySelector<HTMLElement>('[data-comment-list]');
+    const count = root.querySelector<HTMLElement>('[data-comment-count]');
+    const form = root.querySelector<HTMLFormElement>('[data-comment-form]');
+    const status = root.querySelector<HTMLElement>('[data-comment-status]');
+    const submit = root.querySelector<HTMLButtonElement>('[data-comment-submit]');
+
+    const dateFormatter = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'short', day: 'numeric' });
+
+    function setStatus(text: string, kind: 'ok' | 'error' | '') {
+      if (!status) return;
+      status.textContent = text;
+      status.className = `min-h-5 text-sm ${
+        kind === 'ok' ? 'text-accent' : kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-muted'
+      }`;
+    }
+
+    function renderItem(item: CommentItem): HTMLElement {
+      const wrap = document.createElement('article');
+      wrap.className = 'rounded-xl border border-line bg-surface-muted/50 p-4';
+
+      const head = document.createElement('div');
+      head.className = 'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted';
+
+      const name = document.createElement('strong');
+      name.className = 'text-sm font-semibold text-ink';
+      name.textContent = item.nickname;
+      head.appendChild(name);
+
+      if (item.website && /^https?:\/\//i.test(item.website)) {
+        const link = document.createElement('a');
+        link.href = item.website;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer nofollow';
+        link.className = 'text-accent hover:underline';
+        link.textContent = item.website.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+        head.appendChild(link);
+      }
+
+      const time = document.createElement('time');
+      time.dateTime = item.createdAt;
+      const parsed = new Date(item.createdAt);
+      time.textContent = Number.isNaN(parsed.valueOf()) ? item.createdAt : dateFormatter.format(parsed);
+      head.appendChild(time);
+
+      const body = document.createElement('p');
+      body.className = 'mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft';
+      body.textContent = item.content;
+
+      wrap.append(head, body);
+      return wrap;
+    }
+
+    function renderList(items: CommentItem[]) {
+      if (!list) return;
+      list.replaceChildren();
+      if (items.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'text-sm text-muted';
+        empty.textContent = labels.empty ?? '';
+        list.appendChild(empty);
+      } else {
+        for (const item of items) list.appendChild(renderItem(item));
+      }
+      if (count) count.textContent = (labels.countLabel ?? '{count}').replace('{count}', String(items.length));
+    }
+
+    async function loadComments() {
+      if (!list) return;
+      try {
+        const res = await fetch(`${api}/api/site/comments?target=${encodeURIComponent(target)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as { items?: CommentItem[] };
+        renderList(Array.isArray(data.items) ? data.items : []);
+      } catch {
+        list.replaceChildren();
+        const failed = document.createElement('p');
+        failed.className = 'text-sm text-muted';
+        failed.textContent = labels.loadFailed ?? '';
+        list.appendChild(failed);
+      }
+    }
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const nickname = String(data.get('nickname') ?? '').trim();
+      const website = String(data.get('website') ?? '').trim();
+      const content = String(data.get('content') ?? '').trim();
+      const honeypot = String(data.get('honeypot') ?? '').trim();
+
+      if (!nickname || !content) {
+        setStatus(labels.invalid ?? '', 'error');
+        return;
+      }
+      if (website && !/^https?:\/\//i.test(website)) {
+        setStatus(labels.websiteInvalid ?? '', 'error');
+        return;
+      }
+
+      if (submit) {
+        submit.disabled = true;
+        submit.textContent = labels.submitting ?? '';
+      }
+      setStatus('', '');
+      try {
+        const res = await fetch(`${api}/api/site/comments`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            target,
+            nickname,
+            website: website || null,
+            content,
+            honeypot: honeypot || undefined
+          })
+        });
+        if (res.status === 201) {
+          setStatus(labels.pending ?? '', 'ok');
+          const textarea = form.querySelector<HTMLTextAreaElement>('textarea[name="content"]');
+          if (textarea) textarea.value = '';
+        } else {
+          let message = labels.failed ?? '';
+          try {
+            const body = (await res.json()) as { error?: { message?: string } };
+            if (body?.error?.message) message = body.error.message;
+          } catch {}
+          setStatus(message, 'error');
+        }
+      } catch {
+        setStatus(labels.failed ?? '', 'error');
+      } finally {
+        if (submit) {
+          submit.disabled = false;
+          submit.textContent = labels.submit ?? '';
+        }
+      }
+    });
+
+    void loadComments();
+  }
+</script>
