@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fetchPage, startSsrServer } from './lib/ssr-server.mjs'
+import { XMLParser } from 'fast-xml-parser'
+import { SOCIAL_LINKS } from '../src/data/social.ts'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const distDir = join(root, 'dist')
@@ -120,6 +122,130 @@ try {
     assert.ok(html.includes('aria-hidden="true"'), `${label}打字机动画容器应 aria-hidden`)
     assert.ok(html.includes('data-typewriter-output'), `${label}应含打字机输出节点`)
     assert.ok(html.includes('prefers-reduced-motion'), `${label}脚本应尊重 reduce 动效设置`)
+    // 循环播放：打完停留 -> 回删 -> 重播，光标持续闪烁不淡出，页面隐藏暂停
+    assert.ok(!html.includes('data-done'), `${label}打字机光标不应再播完淡出`)
+    assert.ok(html.includes("phase = 'deleting'"), `${label}打字机脚本应包含回删阶段`)
+    assert.ok(html.includes('HOLD_DELAY = 3000'), `${label}打字机脚本应在两行打完后停留约 3 秒`)
+    assert.ok(html.includes('RESTART_DELAY = 600'), `${label}打字机脚本应在删空后停顿再重新播放`)
+    assert.ok(html.includes('visibilitychange'), `${label}打字机脚本应在页面隐藏时暂停定时器`)
+  }
+
+  // Hero CTA：两个站外入口按钮，新标签页打开并带 noopener noreferrer，旧站内按钮文案不再出现
+  const enHomeHtml = decodeHtml(enHome.text)
+  for (const { label, html, items, oldTexts } of [
+    {
+      label: '中文首页',
+      html: homeHtml,
+      items: [
+        { href: 'https://meow.qianqianlulu.cn', text: '喵星图官网', cls: 'hero-btn-primary' },
+        { href: 'https://github.com/QianQianLuLu1/FlashGaze', text: '瞬选灵眸仓库', cls: 'hero-btn-ghost' }
+      ],
+      oldTexts: ['阅读最新文章', '查看摄影作品', '浏览开源工具']
+    },
+    {
+      label: '英文首页',
+      html: enHomeHtml,
+      items: [
+        { href: 'https://meow.qianqianlulu.cn', text: 'MeowStarMap Website', cls: 'hero-btn-primary' },
+        { href: 'https://github.com/QianQianLuLu1/FlashGaze', text: 'FlashGaze Repository', cls: 'hero-btn-ghost' }
+      ],
+      oldTexts: ['Read the latest posts', 'View my photography', 'Browse open-source tools']
+    }
+  ]) {
+    for (const item of items) {
+      const anchor = html.match(
+        new RegExp(`<a[^>]*href="${escapeRegExp(item.href)}"[^>]*class="${item.cls}[^"]*"[^>]*>[\\s\\S]*?<\\/a>`)
+      )
+      assert.ok(anchor, `${label} Hero 应包含指向 ${item.href} 的 ${item.cls} 按钮`)
+      assert.ok(anchor[0].includes('target="_blank"'), `${label} ${item.text} 应在新标签页打开`)
+      assert.ok(
+        anchor[0].includes('rel="noopener noreferrer"'),
+        `${label} ${item.text} 应设置 rel="noopener noreferrer"`
+      )
+      assert.ok(anchor[0].includes(item.text), `${label} 按钮应显示文案「${item.text}」`)
+      if (item.cls === 'hero-btn-primary') {
+        assert.ok(anchor[0].includes('→'), `${label} 主按钮应保留 →`)
+      }
+    }
+    for (const oldText of oldTexts) {
+      assert.ok(!html.includes(oldText), `${label} Hero 不应再出现旧按钮文案「${oldText}」`)
+    }
+  }
+
+  // Hero 社交入口：5 个纯图标外链位于 CTA 按钮之前，新标签页打开，含 aria-label/title 与内联 svg
+  const heroSocialLabels = {
+    zh: { douyin: '抖音', bilibili: '哔哩哔哩', xiaohongshu: '小红书', qq: 'QQ', github: 'GitHub' },
+    en: { douyin: 'Douyin', bilibili: 'Bilibili', xiaohongshu: 'Xiaohongshu', qq: 'QQ', github: 'GitHub' }
+  }
+  assert.equal(SOCIAL_LINKS.length, 5, 'Hero 社交入口应覆盖 5 个平台')
+  for (const [label, html, lang] of [
+    ['中文首页', homeHtml, 'zh'],
+    ['英文首页', enHomeHtml, 'en']
+  ]) {
+    const navMatch = html.match(/<nav[^>]*data-hero-social[^>]*>[\s\S]*?<\/nav>/)
+    assert.ok(navMatch, `${label}应包含 Hero 社交入口容器`)
+    const visibleText = decodeHtml(navMatch[0].replace(/<[^>]+>/g, '')).trim()
+    assert.equal(visibleText, '', `${label} Hero 社交入口应只显示图标，不出现可见文字`)
+    const ctaIndex = html.indexOf('https://meow.qianqianlulu.cn')
+    assert.ok(ctaIndex > 0, `${label}应包含 Hero 主按钮`)
+    let socialIndex = -1
+    for (const link of SOCIAL_LINKS) {
+      const anchor = html.match(
+        new RegExp(`<a[^>]*data-hero-social-link="${link.id}"[^>]*>[\\s\\S]*?<\\/a>`)
+      )
+      assert.ok(anchor, `${label} Hero 应包含 ${link.id} 社交入口`)
+      assert.ok(anchor[0].includes(`href="${link.url}"`), `${label} ${link.id} 应指向 ${link.url}`)
+      assert.ok(anchor[0].includes('target="_blank"'), `${label} ${link.id} 应在新标签页打开`)
+      assert.ok(
+        anchor[0].includes('rel="noopener noreferrer"'),
+        `${label} ${link.id} 应设置 rel="noopener noreferrer"`
+      )
+      const expectedLabel = heroSocialLabels[lang][link.id]
+      assert.ok(anchor[0].includes(`aria-label="${expectedLabel}"`), `${label} ${link.id} 应有 aria-label「${expectedLabel}」`)
+      assert.ok(anchor[0].includes(`title="${expectedLabel}"`), `${label} ${link.id} 应有 title「${expectedLabel}」`)
+      assert.ok(anchor[0].includes('<svg'), `${label} ${link.id} 应渲染内联 svg 图标`)
+      assert.ok(anchor[0].includes('viewBox="0 0 24 24"'), `${label} ${link.id} 图标应统一 viewBox="0 0 24 24"`)
+      assert.ok(anchor[0].includes('aria-hidden="true"'), `${label} ${link.id} 图标应 aria-hidden`)
+      assert.ok(anchor[0].includes('focusable="false"'), `${label} ${link.id} 图标应 focusable="false"`)
+      const index = html.indexOf(anchor[0])
+      assert.ok(index > 0 && index < ctaIndex, `${label} ${link.id} 社交入口应位于 CTA 按钮之前`)
+      socialIndex = Math.max(socialIndex, index)
+    }
+    assert.ok(socialIndex < ctaIndex, `${label} 社交入口整行应位于 CTA 按钮之前`)
+  }
+
+  // 侧栏 Butterfly 风格资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
+  for (const { label, html, tagline, labels } of [
+    {
+      label: '中文首页',
+      html: homeHtml,
+      tagline: '用镜头收藏温度，用代码整理灵感',
+      labels: { posts: '文章', tags: '标签', categories: '分类' }
+    },
+    {
+      label: '英文首页',
+      html: enHomeHtml,
+      tagline: 'Warmth through a lens, inspiration through code',
+      labels: { posts: 'Posts', tags: 'Tags', categories: 'Categories' }
+    }
+  ]) {
+    const profile = html.match(/<section[^>]*data-sidebar-profile[^>]*>[\s\S]*?<\/section>/)
+    assert.ok(profile, `${label}侧栏应包含资料卡`)
+    assert.ok(profile[0].includes('data-sidebar-avatar'), `${label}资料卡应包含头像容器`)
+    const avatar = profile[0].match(/<img[^>]*src="https:\/\/github\.com\/QianQianLuLu1\.png\?size=240"[^>]*>/)
+    assert.ok(avatar, `${label}资料卡应使用 GitHub 头像`)
+    assert.ok(avatar[0].includes('loading="lazy"'), `${label}资料卡头像应懒加载`)
+    assert.ok(avatar[0].includes('decoding="async"'), `${label}资料卡头像应异步解码`)
+    assert.ok(avatar[0].includes('referrerpolicy="no-referrer"'), `${label}资料卡头像应设置 referrerpolicy`)
+    assert.ok(avatar[0].includes('onerror='), `${label}资料卡头像加载失败应降级为首字`)
+    assert.ok(profile[0].includes('纤璐不会玩摄影'), `${label}资料卡应显示品牌名`)
+    assert.ok(profile[0].includes(tagline), `${label}资料卡应显示标语`)
+    assert.ok(!profile[0].includes('这里记录摄影作品'), `${label}资料卡应移除旧 aboutText 段落`)
+    for (const [key, labelText] of Object.entries(labels)) {
+      assert.ok(profile[0].includes(labelText), `${label}资料卡应显示「${labelText}」统计标签`)
+      const stat = profile[0].match(new RegExp(`data-sidebar-stat="${key}"[^>]*>\\s*(\\d+)\\s*<`))
+      assert.ok(stat, `${label}资料卡应显示 ${key} 统计数字`)
+    }
   }
 
   const zhLinks = await fetchPage(server.baseUrl, '/links/')
@@ -140,6 +266,112 @@ try {
   const about = await fetchPage(server.baseUrl, '/about/')
   assert.equal(about.status, 200, '关于页应返回 200')
   assert.ok(about.text.includes('摄影之路'), '关于页应包含摄影之路内容')
+  const enAbout = await fetchPage(server.baseUrl, '/en/about/')
+  assert.equal(enAbout.status, 200, '英文关于页应返回 200')
+  const aboutHtmlDecoded = decodeHtml(about.text)
+  const enAboutHtml = decodeHtml(enAbout.text)
+  for (const text of [
+    '我们是谁',
+    '纤璐不会玩摄影',
+    '痕迹',
+    '独立创作者 · 开发者',
+    '开发者 · 喵星图 3.0 架构师',
+    '在做的事',
+    '全网同名：纤璐不会玩摄影',
+    '摄影之路'
+  ]) {
+    assert.ok(aboutHtmlDecoded.includes(text), `中文关于页应包含「${text}」`)
+  }
+  assert.ok(aboutHtmlDecoded.includes('两位开发者共同维护'), '中文关于页 description 应体现两位开发者')
+  assert.ok(
+    aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
+    '中文关于页应渲染两位开发者卡片'
+  )
+  const aboutAvatars = [
+    ['https://github.com/QianQianLuLu1.png?size=200', '纤璐不会玩摄影'],
+    ['https://github.com/Utaoki-henji.png?size=200', '痕迹']
+  ]
+  for (const [label, html] of [
+    ['中文关于页', aboutHtmlDecoded],
+    ['英文关于页', enAboutHtml]
+  ]) {
+    for (const [src, alt] of aboutAvatars) {
+      const img = html.match(new RegExp(`<img[^>]*src="${escapeRegExp(src)}"[^>]*>`))
+      assert.ok(img, `${label}人物卡应包含 GitHub 头像 ${src}`)
+      assert.ok(img[0].includes(`alt="${alt}"`), `${label}头像 alt 应为「${alt}」`)
+      assert.ok(img[0].includes('loading="lazy"'), `${label}头像应懒加载`)
+      assert.ok(img[0].includes('decoding="async"'), `${label}头像应异步解码`)
+      assert.ok(img[0].includes('referrerpolicy="no-referrer"'), `${label}头像应设置 referrerpolicy`)
+      assert.ok(img[0].includes('onerror='), `${label}头像加载失败应降级为首字`)
+    }
+  }
+  for (const text of [
+    'Who we are',
+    '纤璐不会玩摄影',
+    '痕迹',
+    'Independent Creator · Developer',
+    'Developer · MeowStarMap 3.0 Architect',
+    "What we're working on",
+    'The Photography Journey'
+  ]) {
+    assert.ok(enAboutHtml.includes(text), `英文关于页应包含「${text}」`)
+  }
+  assert.ok(enAboutHtml.includes('two developers'), '英文关于页 description 应体现两位开发者')
+  for (const [label, html] of [
+    ['中文关于页', aboutHtmlDecoded],
+    ['英文关于页', enAboutHtml]
+  ]) {
+    for (const href of [
+      'https://github.com/QianQianLuLu1',
+      'https://github.com/Utaoki-henji',
+      'https://www.utaoki.online'
+    ]) {
+      const anchor = html.match(new RegExp(`<a[^>]*href="${escapeRegExp(href)}"[^>]*>[\\s\\S]*?<\\/a>`))
+      assert.ok(anchor, `${label}应包含链接 ${href}`)
+      assert.ok(anchor[0].includes('target="_blank"'), `${label} ${href} 应在新标签页打开`)
+      assert.ok(
+        anchor[0].includes('rel="noopener noreferrer"'),
+        `${label} ${href} 应设置 rel="noopener noreferrer"`
+      )
+    }
+    assert.ok(html.includes('GitHub'), `${label}应显示 GitHub 链接文案`)
+  }
+  assert.ok(aboutHtmlDecoded.includes('个人站') && enAboutHtml.includes('Website'), '痕迹个人站链接应使用对应语言文案')
+
+  const ldBlocksOf = (html) =>
+    [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
+  const aboutLdBlocks = ldBlocksOf(about.text)
+  const aboutPageLd = aboutLdBlocks.find((item) => item['@type'] === 'AboutPage')
+  assert.ok(aboutPageLd, '关于页应输出 AboutPage JSON-LD')
+  assert.ok(Array.isArray(aboutPageLd.mainEntity) && aboutPageLd.mainEntity.length === 2, 'AboutPage.mainEntity 应引用两位开发者')
+  const aboutHenjiLd = aboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '痕迹')
+  assert.ok(aboutHenjiLd, '关于页 JSON-LD 应包含痕迹 Person')
+  assert.ok(aboutHenjiLd.jobTitle.includes('喵星图 3.0 架构师'), '痕迹 jobTitle 应体现喵星图 3.0 架构师')
+  assert.ok(
+    aboutHenjiLd.sameAs.includes('https://github.com/Utaoki-henji') &&
+      aboutHenjiLd.sameAs.includes('https://www.utaoki.online'),
+    '痕迹 Person 应包含 GitHub 与个人站'
+  )
+  const aboutQianluLd = aboutLdBlocks.find(
+    (item) => item['@type'] === 'Person' && typeof item.jobTitle === 'string' && item.jobTitle.includes('独立创作者')
+  )
+  assert.ok(aboutQianluLd, '关于页 JSON-LD 应包含纤璐 Person 与角色')
+  const enAboutLdBlocks = ldBlocksOf(enAbout.text)
+  const enAboutHenjiLd = enAboutLdBlocks.find((item) => item['@type'] === 'Person' && item.name === '痕迹')
+  assert.ok(
+    enAboutHenjiLd?.jobTitle?.includes('MeowStarMap 3.0 Architect'),
+    '英文关于页 JSON-LD 应包含英文架构师角色'
+  )
+
+  // 页脚 ICP 备案：中英文与各页面页脚都显示备案号并链接工信部备案系统
+  for (const path of ['/', '/en/', '/links/', '/en/links/', '/gallery/', '/about/', '/definitely-missing/']) {
+    const pageHtml = decodeHtml((await fetchPage(server.baseUrl, path)).text)
+    const icpAnchor = pageHtml.match(/<a[^>]*href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>[\s\S]*?<\/a>/)
+    assert.ok(icpAnchor, `${path} 页脚应包含 ICP 备案链接`)
+    assert.ok(icpAnchor[0].includes('晋ICP备2025053470号-4'), `${path} 页脚应显示 ICP 备案号`)
+    assert.ok(icpAnchor[0].includes('target="_blank"'), `${path} ICP 链接应在新标签页打开`)
+    assert.ok(icpAnchor[0].includes('rel="noopener noreferrer"'), `${path} ICP 链接应设置 rel="noopener noreferrer"`)
+  }
 
   // 动态 sitemap / robots / llms / rss
   const sitemapIndex = await fetchPage(server.baseUrl, '/sitemap-index.xml')
@@ -163,10 +395,48 @@ try {
   assert.equal(robots.status, 200, 'robots.txt 应返回 200')
   assert.ok(robots.text.includes('Sitemap: https://www.qianqianlulu.cn/sitemap-index.xml'), 'robots.txt 应指向 sitemap-index.xml')
 
+  const xmlParser = new XMLParser({ parseTagValue: false })
+  const feedItems = (xml) => {
+    const parsed = xmlParser.parse(xml)
+    const channel = parsed?.rss?.channel
+    assert.ok(channel, 'RSS 应为可解析的 XML 并包含 channel')
+    if (!channel.item) return []
+    return Array.isArray(channel.item) ? channel.item : [channel.item]
+  }
+
   const rss = await fetchPage(server.baseUrl, '/rss.xml')
   assert.equal(rss.status, 200, 'RSS 应返回 200')
   assert.ok(rss.text.includes('<rss'), 'RSS 应返回 RSS XML')
-  assert.equal((await fetchPage(server.baseUrl, '/en/rss.xml')).status, 200, '英文 RSS 应返回 200')
+  assert.ok(!rss.text.includes('content:encoded'), 'RSS 不应输出 content:encoded 正文全文')
+  assert.ok(!rss.text.includes('为什么要重写'), 'RSS 不应包含文章正文全文')
+  const zhFeedItems = feedItems(rss.text)
+  assert.ok(zhFeedItems.length >= 2, 'RSS 应包含文章与友链条目')
+  const zhArticleItem = zhFeedItems.find((item) => item.title === '喵星图 3.0：一次彻底的重写')
+  assert.ok(zhArticleItem, 'RSS 应包含中文文章条目')
+  assert.ok(
+    String(zhArticleItem.description).includes('Electron 41 + React 19 架构与插件体系'),
+    'RSS 文章条目应保留摘要 description'
+  )
+  assert.ok(Array.isArray(zhArticleItem.category) && zhArticleItem.category.includes('喵星图'), 'RSS 文章条目应保留分类/标签')
+  const zhFriendItem = zhFeedItems.at(-1)
+  assert.equal(zhFriendItem.title, '友情链接', 'RSS 末尾应追加中文友情链接条目')
+  assert.equal(zhFriendItem.link, 'https://www.qianqianlulu.cn/links/', '友情链接条目应指向 /links/')
+  const zhFriendsDescription = String(zhFriendItem.description)
+  assert.ok(zhFriendsDescription.includes('还没有友链'), '离线无友链时条目应显示空状态文案')
+
+  const enRss = await fetchPage(server.baseUrl, '/en/rss.xml')
+  assert.equal(enRss.status, 200, '英文 RSS 应返回 200')
+  assert.ok(!enRss.text.includes('content:encoded'), '英文 RSS 不应输出 content:encoded 正文全文')
+  assert.ok(!enRss.text.includes('People often ask how I got into photography.'), '英文 RSS 不应包含英文正文全文')
+  const enFeedItems = feedItems(enRss.text)
+  const enArticleItem = enFeedItems.find((item) => item.title === 'The Photography Journey: From Gear to Style')
+  assert.ok(enArticleItem, '英文 RSS 应包含英文文章条目')
+  assert.ok(String(enArticleItem.description).length > 0, '英文 RSS 文章条目应保留摘要 description')
+  const enFriendItem = enFeedItems.at(-1)
+  assert.equal(enFriendItem.title, 'Friends', '英文 RSS 末尾应追加 Friends 条目')
+  assert.equal(enFriendItem.link, 'https://www.qianqianlulu.cn/en/links/', '英文友情链接条目应指向 /en/links/')
+  const enFriendsDescription = String(enFriendItem.description)
+  assert.ok(enFriendsDescription.includes('No links yet'), '英文离线无友链时条目应显示空状态文案')
 
   const llms = await fetchPage(server.baseUrl, '/llms.txt')
   assert.equal(llms.status, 200, 'llms.txt 应返回 200')

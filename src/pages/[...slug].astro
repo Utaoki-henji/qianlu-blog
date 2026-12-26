@@ -7,6 +7,7 @@ import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Comments from '../components/Comments.astro';
 import FriendLinkApplication from '../components/FriendLinkApplication.astro';
 import HeroTaglines from '../components/HeroTaglines.astro';
+import SocialIcon from '../components/SocialIcon.astro';
 import NotFoundContent from '../components/NotFoundContent.astro';
 import GalleryGrid from '../components/GalleryGrid.tsx';
 import { HTML_LANG, ui, type Lang } from '../i18n/ui';
@@ -17,6 +18,7 @@ import { parseSlug, type ResolvedRoute } from '../lib/routes';
 import { TOOLS, getTool } from '../data/tools';
 import { JOURNEY_STAGES } from '../data/journey';
 import { SOCIAL_LINKS } from '../data/social';
+import { PEOPLE } from '../data/people';
 import { SITE } from '../data/site';
 
 const site = Astro.site ?? new URL(SITE.url);
@@ -261,27 +263,44 @@ if (notFound) {
     ])
   ];
 } else if (props.kind === 'about') {
-  pageTitle = `${t.about.title} | ${SITE.brand}`;
+  const qianlu = PEOPLE.find((person) => person.id === 'qianlu')!;
+  const henji = PEOPLE.find((person) => person.id === 'henji')!;
+  const henjiSite = henji.links.find((link) => link.kind === 'website')?.href;
+  pageTitle = `${t.about.title} | ${PEOPLE.map((person) => person.name).join(' & ')}`;
   pageDescription = t.about.description;
   ogType = 'profile';
   jsonLd = [
     {
       '@type': 'AboutPage',
-      name: t.about.title,
+      name: pageTitle,
       description: pageDescription,
       url: new URL(aboutHref, site).href,
       inLanguage: HTML_LANG[lang],
-      mainEntity: { '@id': new URL('/#person', site).href }
+      mainEntity: [
+        { '@id': new URL('/#person', site).href },
+        { '@id': new URL('/#person-henji', site).href }
+      ]
     },
     {
       '@type': 'Person',
       '@id': new URL('/#person', site).href,
       name: SITE.author,
-      alternateName: SITE.brand,
-      description: t.about.bio1,
+      alternateName: qianlu.name,
+      jobTitle: qianlu.role[lang],
+      description: qianlu.bio[lang][0],
       url: new URL(homeHref, site).href,
       sameAs: SOCIAL_LINKS.map((link) => link.url),
       knowsAbout: t.about.interests
+    },
+    {
+      '@type': 'Person',
+      '@id': new URL('/#person-henji', site).href,
+      name: henji.name,
+      alternateName: 'Utaoki-henji',
+      jobTitle: henji.role[lang],
+      description: henji.bio[lang][0],
+      url: henjiSite,
+      sameAs: henji.links.map((link) => link.href)
     },
     breadcrumbLd([
       { name: t.nav.home, basePath: '/' },
@@ -512,25 +531,43 @@ const featuredPosts = allPosts.slice(0, 3);
 
             <HeroTaglines tagline1={t.hero.tagline1} tagline2={t.hero.tagline2} />
 
+            <nav
+              aria-label={t.about.socialTitle}
+              class="mt-7 flex max-w-xl flex-wrap items-center justify-center gap-2.5"
+              data-hero-social
+            >
+              {SOCIAL_LINKS.map((link) => (
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.social[link.id]}
+                  title={t.social[link.id]}
+                  data-hero-social-link={link.id}
+                  class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white/85 backdrop-blur-sm transition hover:border-white/55 hover:bg-white/20 hover:text-white"
+                >
+                  <SocialIcon id={link.id} />
+                </a>
+              ))}
+            </nav>
+
             <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
               <a
-                href={postsHref}
+                href="https://meow.qianqianlulu.cn"
+                target="_blank"
+                rel="noopener noreferrer"
                 class="hero-btn-primary inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
               >
-                {t.hero.ctaPosts}
+                {t.hero.ctaMeowStarMap}
                 <span aria-hidden="true">→</span>
               </a>
               <a
-                href={galleryHref}
+                href="https://github.com/QianQianLuLu1/FlashGaze"
+                target="_blank"
+                rel="noopener noreferrer"
                 class="hero-btn-ghost inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
               >
-                {t.hero.ctaGallery}
-              </a>
-              <a
-                href={toolsHref}
-                class="hero-btn-ghost inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
-              >
-                {t.hero.ctaTools}
+                {t.hero.ctaFlashGaze}
               </a>
             </div>
           </div>
@@ -1074,10 +1111,56 @@ const featuredPosts = allPosts.slice(0, 3);
               </div>
 
               <h2 class="widget-title mt-8">{t.about.whoTitle}</h2>
-              <div class="space-y-3 text-base leading-relaxed text-ink-soft">
-                <p>{t.about.bio1}</p>
-                <p>{t.about.bio2}</p>
-                <p>{t.about.bio3}</p>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {PEOPLE.map((person) => (
+                  <article
+                    class="flex h-full flex-col rounded-xl border border-line bg-surface-muted/50 p-5"
+                    data-person={person.id}
+                  >
+                    <div class="flex items-center gap-3">
+                      <span class="relative grid h-12 w-12 shrink-0 place-items-center" data-person-avatar>
+                        <span
+                          aria-hidden="true"
+                          class="absolute inset-0 grid place-items-center rounded-full bg-accent-soft text-lg font-bold text-accent ring-1 ring-line"
+                        >
+                          {person.name.slice(0, 1)}
+                        </span>
+                        <img
+                          src={person.avatar}
+                          alt={person.name}
+                          loading="lazy"
+                          decoding="async"
+                          referrerpolicy="no-referrer"
+                          class="relative h-12 w-12 rounded-full border border-line object-cover"
+                          onerror="this.remove()"
+                        />
+                      </span>
+                      <div class="min-w-0">
+                        <h3 class="text-base font-bold text-ink">{person.name}</h3>
+                        <div class="mt-1.5">
+                          <span class="tag-chip">{person.role[lang]}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-soft">
+                      {person.bio[lang].map((paragraph) => (
+                        <p>{paragraph}</p>
+                      ))}
+                    </div>
+                    <div class="mt-auto flex flex-wrap gap-2 pt-4">
+                      {person.links.map((link) => (
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="tag-chip transition hover:border-accent/50 hover:text-accent"
+                        >
+                          {link.label[lang]} <span aria-hidden="true">↗</span>
+                        </a>
+                      ))}
+                    </div>
+                  </article>
+                ))}
               </div>
 
               <h2 class="widget-title mt-8">{t.about.doingTitle}</h2>

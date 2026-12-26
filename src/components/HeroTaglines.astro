@@ -80,12 +80,6 @@ const lines = [
     animation: typewriter-blink 1s steps(1, end) infinite;
   }
 
-  .typewriter-line :global(.typewriter-cursor[data-done='true']::after) {
-    animation:
-      typewriter-blink 1s steps(1, end) 3,
-      typewriter-cursor-fade 0.5s ease 3.1s forwards;
-  }
-
   @keyframes typewriter-blink {
     0%,
     49% {
@@ -93,12 +87,6 @@ const lines = [
     }
     50%,
     100% {
-      opacity: 0;
-    }
-  }
-
-  @keyframes typewriter-cursor-fade {
-    to {
       opacity: 0;
     }
   }
@@ -119,54 +107,126 @@ const lines = [
     var lines = outputs.map(function (el) {
       return Array.from(el.textContent || '');
     });
-    if (!lines.some(function (chars) { return chars.length > 0; })) return;
+    var order = [];
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].length > 0) order.push(i);
+    }
+    if (order.length === 0) return;
 
     var cursor = document.createElement('span');
     cursor.className = 'typewriter-cursor';
     cursor.setAttribute('aria-hidden', 'true');
 
-    outputs.forEach(function (el) {
+    // 每行保留一个文本节点，光标零宽独立追加；sizer 保持完整文案占位，避免布局抖动
+    var textNodes = outputs.map(function (el) {
+      var node = document.createTextNode('');
       el.textContent = '';
+      el.appendChild(node);
+      return node;
     });
 
-    var lineIndex = 0;
-    var charIndex = 0;
+    var TYPE_DELAY = 46;
+    var SPACE_DELAY = 28;
+    var PUNCT_DELAY = 240;
+    var PAUSE_PUNCT = '，。、；：！？,.!?;:';
+    var LINE_DELAY = 420;
+    var START_DELAY = 200;
+    var HOLD_DELAY = 3000;
+    var DELETE_DELAY = 18;
+    var RESTART_DELAY = 600;
 
-    function skipEmptyLines() {
-      while (lineIndex < outputs.length && lines[lineIndex].length === 0) lineIndex++;
+    // typing: 逐字打出；holding: 两行打完停留；deleting: 从末行回删；回到起点后重新 typing，无限循环
+    var phase = 'typing';
+    var orderIndex = 0;
+    var position = 0;
+    var timer = 0;
+    var paused = false;
+
+    function currentIndex() {
+      return order[orderIndex];
     }
 
-    function typeNext() {
-      skipEmptyLines();
-      if (lineIndex >= outputs.length) return;
+    function showCurrentLine() {
+      var idx = currentIndex();
+      textNodes[idx].data = lines[idx].slice(0, position).join('');
+      outputs[idx].appendChild(cursor);
+    }
 
-      var chars = lines[lineIndex];
-      var output = outputs[lineIndex];
+    function schedule(delay) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(step, delay);
+    }
 
-      if (charIndex < chars.length) {
-        var ch = chars[charIndex++];
-        output.insertBefore(document.createTextNode(ch), cursor);
-        var delay = 46;
-        if ('，。、；：！？,.!?;:'.indexOf(ch) !== -1) delay = 240;
-        else if (ch === ' ') delay = 28;
-        window.setTimeout(typeNext, delay);
+    function step() {
+      timer = 0;
+      var idx = currentIndex();
+      var chars = lines[idx];
+
+      if (phase === 'typing') {
+        if (position < chars.length) {
+          var ch = chars[position++];
+          showCurrentLine();
+          var delay = TYPE_DELAY;
+          if (PAUSE_PUNCT.indexOf(ch) !== -1) delay = PUNCT_DELAY;
+          else if (ch === ' ') delay = SPACE_DELAY;
+          schedule(delay);
+          return;
+        }
+        if (orderIndex < order.length - 1) {
+          orderIndex++;
+          position = 0;
+          showCurrentLine();
+          schedule(LINE_DELAY);
+          return;
+        }
+        phase = 'holding';
+        schedule(HOLD_DELAY);
         return;
       }
 
-      lineIndex++;
-      charIndex = 0;
-      skipEmptyLines();
-      if (lineIndex < outputs.length) {
-        outputs[lineIndex].appendChild(cursor);
-        window.setTimeout(typeNext, 420);
-      } else {
-        cursor.setAttribute('data-done', 'true');
+      if (phase === 'holding') {
+        phase = 'deleting';
+        schedule(DELETE_DELAY);
+        return;
       }
+
+      // deleting：从末行开始回删，删空后移回上一行继续
+      if (position > 0) {
+        position--;
+        textNodes[idx].data = chars.slice(0, position).join('');
+        schedule(DELETE_DELAY);
+        return;
+      }
+      if (orderIndex > 0) {
+        orderIndex--;
+        position = lines[order[orderIndex]].length;
+        outputs[order[orderIndex]].appendChild(cursor);
+        schedule(DELETE_DELAY);
+        return;
+      }
+
+      // 全部删空：短暂停顿后从头重新播放
+      for (var k = 0; k < outputs.length; k++) textNodes[k].data = '';
+      orderIndex = 0;
+      position = 0;
+      phase = 'typing';
+      showCurrentLine();
+      schedule(RESTART_DELAY);
     }
 
-    skipEmptyLines();
-    if (lineIndex >= outputs.length) return;
-    outputs[lineIndex].appendChild(cursor);
-    window.setTimeout(typeNext, 200);
+    // 页面隐藏时暂停定时器，重新可见时恢复当前阶段，避免后台空转与定时器叠加
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        paused = true;
+        window.clearTimeout(timer);
+        timer = 0;
+      } else if (paused) {
+        paused = false;
+        schedule(300);
+      }
+    });
+
+    showCurrentLine();
+    schedule(START_DELAY);
   })();
 </script>

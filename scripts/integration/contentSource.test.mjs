@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { XMLParser } from 'fast-xml-parser'
 import { fetchPage, root, startSsrServer } from '../lib/ssr-server.mjs'
 
 const PUBLIC_API_BASE = 'https://public.example.test'
@@ -63,6 +64,16 @@ const backendStats = {
   asOf: '2026-12-26T12:00:00.000Z'
 }
 
+const xmlParser = new XMLParser({ parseTagValue: false })
+
+function feedItems(xml) {
+  const parsed = xmlParser.parse(xml)
+  const channel = parsed?.rss?.channel
+  assert.ok(channel, 'RSS 应为可解析的 XML 并包含 channel')
+  if (!channel.item) return []
+  return Array.isArray(channel.item) ? channel.item : [channel.item]
+}
+
 function backendPhoto(id, title, width, height, sortOrder, formats = ['image/avif', 'image/webp']) {
   const variant = (suffix, pixelWidth) => ({
     sources: formats.map((type) => ({
@@ -94,8 +105,9 @@ const backendPhotos = [
   backendPhoto('photo-webp-only', '新照片', 3000, 2000, 5, ['image/webp'])
 ]
 
-function startFakeAdminApi({ fail = false, empty = false } = {}) {
+function startFakeAdminApi({ fail = false, empty = false, friends = null } = {}) {
   const requests = []
+  let currentFriends = friends ?? (empty ? [] : [friend])
   const server = createServer((req, res) => {
     requests.push(req.url)
     res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -109,7 +121,7 @@ function startFakeAdminApi({ fail = false, empty = false } = {}) {
       return
     }
     if (req.url === '/api/site/friends') {
-      res.end(JSON.stringify({ items: empty ? [] : [friend] }))
+      res.end(JSON.stringify({ items: currentFriends }))
       return
     }
     if (req.url === '/api/site/photos') {
@@ -133,6 +145,9 @@ function startFakeAdminApi({ fail = false, empty = false } = {}) {
       resolveServer({
         baseUrl: `http://127.0.0.1:${address.port}`,
         requests,
+        setFriends: (next) => {
+          currentFriends = next
+        },
         close: () => new Promise((done) => server.close(done))
       })
     })
@@ -177,7 +192,7 @@ async function withStack(options, fn) {
     ssr = await startSsrServer({
       env: {
         ADMIN_API_BASE: api.baseUrl,
-        SITE_DATA_CACHE_TTL_SECONDS: '60'
+        SITE_DATA_CACHE_TTL_SECONDS: options.ttl ?? '60'
       }
     })
     await fn(api, ssr)
@@ -211,6 +226,16 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const enHome = await get('/en/')
     assert.equal(enHome.status, 200, '英文首页应返回 200')
     assert.ok(enHome.text.includes('In a stylist'), '英文首页应使用英文界面语言包')
+
+    // 侧栏资料卡：GitHub 头像 + 当前语言文章/标签/分类统计
+    assert.match(
+      homeHtml,
+      /<section[^>]*data-sidebar-profile[^>]*>[\s\S]*?src="https:\/\/github\.com\/QianQianLuLu1\.png\?size=240"/
+    )
+    assert.match(homeHtml, /data-sidebar-stat="posts"[^>]*>\s*2\s*</, '中文侧栏资料卡文章数应为 2')
+    assert.match(homeHtml, /data-sidebar-stat="tags"[^>]*>\s*2\s*</, '中文侧栏资料卡标签数应为 2')
+    assert.match(homeHtml, /data-sidebar-stat="categories"[^>]*>\s*2\s*</, '中文侧栏资料卡分类数应为 2')
+    assert.match(enHome.text, /data-sidebar-stat="posts"[^>]*>\s*2\s*</, '英文侧栏资料卡文章数应为 2')
 
     // 站点信息卡片：运行天数、当前语言文章数与后台 /api/site/stats 的访问量
     assert.ok(homeHtml.includes('data-site-info'), '首页侧栏应包含站点信息卡片')
@@ -278,6 +303,14 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const aboutRes = await get('/about/')
     assert.equal(aboutRes.status, 200, '关于页应返回 200')
     const aboutHtml = aboutRes.text
+    assert.ok(
+      aboutHtml.includes('痕迹') && aboutHtml.includes('喵星图 3.0 架构师'),
+      '关于页应包含两位开发者信息与痕迹的角色'
+    )
+    assert.ok(
+      aboutHtml.includes('https://github.com/Utaoki-henji') && aboutHtml.includes('https://www.utaoki.online'),
+      '关于页应包含痕迹的 GitHub 与个人站链接'
+    )
     for (const [label, html, files] of [
       ['首页', homeHtml, ['photo-01-2k.avif', 'photo-01-2k.webp']],
       ['作品集', galleryHtml, ['photo-01-2k.avif', 'photo-01-2k.webp', 'photo-webp-only-2k.webp']],
@@ -354,7 +387,45 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     assert.ok(!sitemap.text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'), 'sitemap 不应包含历史非中文行')
     assert.equal((await get('/sitemap-index.xml')).status, 200, 'sitemap-index 应返回 200')
     assert.equal((await get('/robots.txt')).status, 200, 'robots.txt 应返回 200')
-    assert.equal((await get('/rss.xml')).status, 200, 'RSS 应返回 200')
+    const rssRes = await get('/rss.xml')
+    assert.equal(rssRes.status, 200, 'RSS 应返回 200')
+    assert.ok(!rssRes.text.includes('content:encoded'), 'RSS 不应输出 content:encoded 正文全文')
+    assert.ok(!rssRes.text.includes('BACKEND_ZH_BODY'), 'RSS 不应包含文章正文全文')
+    const zhFeedItems = feedItems(rssRes.text)
+    assert.ok(zhFeedItems.length >= 3, 'RSS 应包含文章与友链条目')
+    const zhPostItem = zhFeedItems.find((item) => item.title === backendZhPost.title)
+    assert.ok(zhPostItem, 'RSS 应包含后台中文源文章')
+    assert.equal(zhPostItem.description, backendZhPost.description, 'RSS 文章条目应保留摘要 description')
+    const zhFriendItem = zhFeedItems[zhFeedItems.length - 1]
+    assert.equal(zhFriendItem.title, '友情链接', 'RSS 末尾应追加中文友情链接条目')
+    assert.equal(zhFriendItem.link, 'https://www.qianqianlulu.cn/links/', '中文友链 item 应指向 /links/')
+    const zhFriendsDescription = String(zhFriendItem.description)
+    assert.ok(zhFriendsDescription.includes('<ul>') && zhFriendsDescription.includes('<li>'), '友链 item 应输出 HTML 列表')
+    assert.ok(zhFriendsDescription.includes(`href="${friend.url}"`), '友链 item 应包含友链 URL')
+    assert.ok(zhFriendsDescription.includes(friend.name), '友链 item 应包含友链名称')
+    assert.ok(
+      zhFriendsDescription.includes('target="_blank"') && zhFriendsDescription.includes('rel="noopener noreferrer"'),
+      '友链 item 链接应新标签页打开并带 noopener noreferrer'
+    )
+    assert.ok(!rssRes.text.includes('LEGACY_EN_ROW_SHOULD_NOT_APPEAR'), '中文 RSS 不应包含历史非中文行')
+
+    const enRssRes = await get('/en/rss.xml')
+    assert.equal(enRssRes.status, 200, '英文 RSS 应返回 200')
+    assert.ok(!enRssRes.text.includes('content:encoded'), '英文 RSS 不应输出 content:encoded 正文全文')
+    assert.ok(!enRssRes.text.includes('People often ask how I got into photography.'), '英文 RSS 不应包含英文正文全文')
+    const enFeedItems = feedItems(enRssRes.text)
+    const enPostItem = enFeedItems.find((item) => item.title === 'The Photography Journey: From Gear to Style')
+    assert.ok(enPostItem, '英文 RSS 应包含英文译文文章')
+    assert.ok(String(enPostItem.description).length > 0, '英文 RSS 文章条目应保留摘要 description')
+    const enFriendItem = enFeedItems[enFeedItems.length - 1]
+    assert.equal(enFriendItem.title, 'Friends', '英文 RSS 末尾应追加 Friends 条目')
+    assert.equal(enFriendItem.link, 'https://www.qianqianlulu.cn/en/links/', '英文友链 item 应指向 /en/links/')
+    const enFriendsDescription = String(enFriendItem.description)
+    assert.ok(
+      enFriendsDescription.includes(friend.name) && enFriendsDescription.includes(friend.url),
+      '英文友链 item 应包含后台友链'
+    )
+
     const llms = await get('/llms.txt')
     assert.equal(llms.status, 200, 'llms.txt 应返回 200')
     assert.ok(llms.text.includes('仅后台文章（验收）'), 'llms.txt 应包含后台新文章')
@@ -492,5 +563,43 @@ test('后台可达但文章、友链与照片均为空：页面空态正确且�
     assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求友链接口')
     assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求照片接口')
     assert.ok(api.requests.includes('/api/site/stats'), '运行时应请求站点统计接口')
+  })
+})
+
+test('RSS 友链条目随后台数据在 TTL 后更新，且特殊字符正确转义', async () => {
+  const friendA = {
+    id: 'ttl-friend-a',
+    name: 'TTL_FRIEND_A "引号" <tag>',
+    url: 'https://a.example.test/?a=1&b=2',
+    description: 'A & B <tag> "quoted"',
+    avatar: null
+  }
+  const friendB = {
+    id: 'ttl-friend-b',
+    name: 'TTL_FRIEND_B',
+    url: 'https://b.example.test/',
+    description: 'second friend',
+    avatar: null
+  }
+  await withStack({ friends: [friendA], ttl: '0.2' }, async (api, ssr) => {
+    const get = (path) => fetchPage(ssr.baseUrl, path)
+    const firstRes = await get('/rss.xml')
+    assert.equal(firstRes.status, 200, 'RSS 应返回 200')
+    const firstDescription = String(feedItems(firstRes.text).at(-1).description)
+    assert.ok(firstDescription.includes('TTL_FRIEND_A &quot;引号&quot; &lt;tag&gt;'), '友链名称中的特殊字符应正确转义')
+    assert.ok(firstDescription.includes('href="https://a.example.test/?a=1&amp;b=2"'), '友链 URL 中的 & 应正确转义')
+    assert.ok(firstDescription.includes('A &amp; B &lt;tag&gt; &quot;quoted&quot;'), '友链描述中的特殊字符应正确转义')
+
+    api.setFriends([friendB])
+    await new Promise((resolveWait) => setTimeout(resolveWait, 350))
+    const secondRes = await get('/rss.xml')
+    assert.equal(secondRes.status, 200, 'TTL 过期后 RSS 应仍返回 200')
+    const secondDescription = String(feedItems(secondRes.text).at(-1).description)
+    assert.ok(secondDescription.includes('TTL_FRIEND_B'), 'TTL 过期后 RSS 应包含更新后的友链')
+    assert.ok(!secondDescription.includes('TTL_FRIEND_A'), 'TTL 过期后 RSS 不应保留旧友链')
+    assert.ok(
+      api.requests.filter((url) => url === '/api/site/friends').length >= 2,
+      'TTL 过期后应重新请求友链接口'
+    )
   })
 })

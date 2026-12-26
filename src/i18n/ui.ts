@@ -34,9 +34,8 @@ export const ui = {
       badge: '全网同名',
       tagline1: '在搭配师的世界里，顺手把计算机调教明白',
       tagline2: '消解「暖暖玩家」与「不懂计算机」之间的刻板等号',
-      ctaPosts: '阅读最新文章',
-      ctaGallery: '查看摄影作品',
-      ctaTools: '浏览开源工具',
+      ctaMeowStarMap: '喵星图官网',
+      ctaFlashGaze: '瞬选灵眸仓库',
       scrollHint: '向下滚动'
     },
     views: {
@@ -173,12 +172,9 @@ export const ui = {
     },
     about: {
       title: '关于',
-      description: '关于纤璐不会玩摄影：独立创作者，拍照也写代码，做无限暖暖的计算机科普与开源工具。',
-      lead: '消解「暖暖玩家」与「不懂计算机」之间的刻板等号',
-      whoTitle: '我是谁',
-      bio1: '我是纤璐，全网同名「纤璐不会玩摄影」——一个用镜头收藏温度、用代码整理灵感的独立创作者。平时拍照，也写代码。',
-      bio2: '在搭配师的世界里做轻量计算机科普：把无限暖暖的画质、帧率、闪退这些事，拆成一步步能照着做的设置，发在 B 站、小红书等平台。',
-      bio3: '后来干脆把经验做成了开源工具：喵星图（MeowStarMap，前身 NikkiGallery）替玩家把散落的游戏截图与录像管成一本本地相册，瞬选灵眸（FlashGaze）用 AI 在本机批量给照片打分——与其每次都从头教一遍，不如让它们自己跑起来。',
+      description: '关于纤璐不会玩摄影与痕迹：两位开发者共同维护的个人主页，记录摄影作品、计算机科普与喵星图、瞬选灵眸等开源工具。',
+      lead: '两位开发者，一起记录光、代码与开源工具',
+      whoTitle: '我们是谁',
       doingTitle: '在做的事',
       interests: ['人像摄影', '夜景', '无限暖暖', 'PC 画质与帧率优化', '开源工具', '计算机科普'],
       journeyTitle: '摄影之路',
@@ -212,7 +208,10 @@ export const ui = {
         viewsUnit: '次',
         posts: '文章',
         postsUnit: '篇'
-      }
+      },
+      statsPosts: '文章',
+      statsTags: '标签',
+      statsCategories: '分类'
     },
     rss: {
       feedTitle: '{siteName} · 博客',
@@ -253,9 +252,8 @@ export const ui = {
       badge: 'Same name everywhere',
       tagline1: "In a stylist's world, getting computers to behave along the way",
       tagline2: 'Breaking the stereotype that equates Infinity Nikki players with being bad at computers',
-      ctaPosts: 'Read the latest posts',
-      ctaGallery: 'View my photography',
-      ctaTools: 'Browse open-source tools',
+      ctaMeowStarMap: 'MeowStarMap Website',
+      ctaFlashGaze: 'FlashGaze Repository',
       scrollHint: 'Scroll down'
     },
     views: {
@@ -392,13 +390,10 @@ export const ui = {
     },
     about: {
       title: 'About',
-      description: 'About 纤璐不会玩摄影: independent creator who takes photos, writes code, and makes Infinity Nikki computer explainers and open-source tools.',
-      lead: 'Breaking the stereotype that equates Infinity Nikki players with being bad at computers',
-      whoTitle: 'Who I am',
-      bio1: "I'm QianLu, known everywhere as “纤璐不会玩摄影” — an independent creator who collects warmth through a lens and organizes inspiration with code. I take photos, and I write code.",
-      bio2: "I make bite-sized computer explainers for the styling community: turning Infinity Nikki's graphics, frame rates, and crashes into step-by-step settings anyone can follow, published on Bilibili, Xiaohongshu, and more.",
-      bio3: "Eventually I turned that experience into open-source tools: MeowStarMap keeps players' scattered screenshots and recordings as one local album, and FlashGaze uses AI to batch-score photos on your own machine — instead of teaching it all from scratch every time, I let the tools run themselves.",
-      doingTitle: "What I'm working on",
+      description: 'About 纤璐不会玩摄影 and 痕迹 (Henji): two developers sharing this personal site, photography, computer-science explainers, and open-source tools including MeowStarMap and FlashGaze.',
+      lead: 'Two developers — photography, code, and open-source tools',
+      whoTitle: 'Who we are',
+      doingTitle: "What we're working on",
       interests: ['Portrait photography', 'Night scenes', 'Infinity Nikki', 'PC graphics & frame-rate tuning', 'Open-source tools', 'Computer science explainers'],
       journeyTitle: 'The Photography Journey',
       journeyLead: 'From figuring out the gear in my hands to shots you can tell are mine',
@@ -431,7 +426,10 @@ export const ui = {
         viewsUnit: 'views',
         posts: 'Posts',
         postsUnit: 'posts'
-      }
+      },
+      statsPosts: 'Posts',
+      statsTags: 'Tags',
+      statsCategories: 'Categories'
     },
     rss: {
       feedTitle: '{siteName} · Blog',

@@ -21,10 +21,11 @@
 | `SITE_DATA_CACHE_TTL_SECONDS` | SSR 运行时数据内存缓存 TTL（秒），默认 60，设为 0 可关闭缓存 |
 
 - **服务端渲染数据层**：每次 SSR 请求由 `src/lib/content.ts` 并行从 `/api/site/posts`（只返回后台维护的中文源文章）、`/api/site/friends`、`/api/site/photos`（只返回启用的作品集照片）与 `/api/site/stats`（访问统计汇总 `{ totalViews, todayViews, asOf }`）拉取数据（Markdown 由 `marked` 渲染，自动生成目录锚点）；运行时内存缓存按 TTL（默认 60s）复用并合并并发请求。后台可达但返回 200 空列表时以后台为准；未配置或请求失败时文章回退到 `src/content/posts/` 本地中文 Markdown，友链与照片为空、站点统计为 `null` 并 warn，不阻塞渲染。非中文语言的译文覆盖始终取自仓库内本地 Markdown，缺失时回退中文源。后台发布内容后 TTL 内自动生效，无需重新构建。
+- **侧栏资料卡**：侧栏 `src/components/Sidebar.astro` 顶部为 Hexo/Butterfly 风格资料卡——居中圆形 GitHub 头像（`SITE.avatar` = `https://github.com/QianQianLuLu1.png?size=240`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出底层的品牌首字头像）、品牌名 `SITE.brand`、标语 `sidebar.tagline`，以及居中的三列统计：文章（当前语言文章数）/ 标签（唯一标签数）/ 分类（唯一分类数），文案在中英文 `sidebar.statsPosts/statsTags/statsCategories`；旧 `aboutText` 段落与社交小标签行已从该卡片移除（文章页右侧「关于本站」卡片仍使用 `aboutText`，Hero 社交入口与关于页社交链接盒保留）。
 - **站点信息卡片**：侧栏 `src/components/Sidebar.astro` 末尾展示站点信息——已运行天数（按 `src/data/site.ts` 的 `startedAt` 到当前 Asia/Shanghai 日历日、含建站当天，纯函数 `src/lib/siteInfo.ts`）、当前语言文章数，以及运行期 `getSiteStats()` 取到的总访问量/今日访问量；`stats` 为 `null`（未配置后台、接口失败或字段非数字）时只隐藏访问量行，仍展示运行天数与文章数。中英文文案在 `src/i18n/ui.ts` 的 `sidebar.siteInfo`。
 - **路由与规范化**：`[...slug].astro` 按 `Astro.params.slug` 解析语言、页面类型、文章/工具/标签/分类（中文标签/分类会 `decodeURIComponent`）；未知路径或不存在的文章/工具返回 HTTP 404 并渲染 404 页（`noindex`，不输出 canonical/hreflang）。无尾斜杠的页面 URL 通过 `src/middleware.ts` 301 到带尾斜杠规范 URL，静态资源与端点不重定向。
 - **运行时动态**：页面加载时 `POST /api/site/views` 记一次访问（同会话同路径去重），并把该路径累计阅读量回填到文章头部的 `data-page-views`；文章底部与 `/guestbook/` 留言板通过 `/api/site/comments` 读取已审留言、`POST` 提交留言（蜜罐 + 待审核）。留言审核在管理后台「个人主页 → 留言管理」完成。
-- 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。两行标语由 `src/components/HeroTaglines.astro` 做逐字打字机动画（先主标语后副标语，带闪烁光标），`prefers-reduced-motion: reduce` 时直接显示全文；HTML 初始包含完整文本，无 JS 或爬虫也能读到全文，屏幕阅读器读取 `sr-only` 完整文本。
+- 首页全屏 Hero：100svh 粉紫暮色天空（CSS/SVG 星月、云层、法阵环，不依赖图片），居中站名/标语 + 底部下滑提示；首页标语直接使用 `src/i18n/ui.ts` 的中英文默认值，友链展示在侧栏。两行标语由 `src/components/HeroTaglines.astro` 做循环打字机动画（先主标语后副标语逐字打出，带闪烁光标；打完停留约 3 秒后从末行回删，再从头重新播放，页面隐藏时暂停），`prefers-reduced-motion: reduce` 时直接显示全文；HTML 初始包含完整文本，无 JS 或爬虫也能读到全文，屏幕阅读器读取 `sr-only` 完整文本。Hero 底部两个站外入口按钮（新标签页打开、`rel="noopener noreferrer"`）：主按钮「喵星图官网」→ `https://meow.qianqianlulu.cn`，次按钮「瞬选灵眸仓库」→ `https://github.com/QianQianLuLu1/FlashGaze`；按钮上方还有一行纯图标社交入口（复用 `src/data/social.ts` 的抖音、哔哩哔哩、小红书、QQ、GitHub，图标内联自 `src/components/SocialIcon.astro` 的 Simple Icons CC0 路径，不显示可见文字，可访问名与悬停提示由 `aria-label`/`title` 取 `ui[lang].social`）。全站页脚（`src/components/Footer.astro`）展示 ICP 备案号 `晋ICP备2025053470号-4`（链接 `https://beian.miit.gov.cn/`，中英文页面均显示，法定信息不翻译）。
 - 未配置 `ADMIN_API_BASE` 或后台请求失败时站点仍可用：文章回退本地中文 Markdown、友链与作品集照片为空、站点信息卡片隐藏访问量、留言显示空状态。后台可达但返回 200 空列表时以后台为准（文章列表为空，不回退本地；照片为空时作品集显示空态；统计为 0 时显示 0），接口失败不阻塞页面。
 
 ## 常用命令
@@ -174,6 +175,7 @@ src/
 ├── data/
 │   ├── tools.ts     # 开源工具数据（中英文内容）
 │   ├── journey.ts   # 摄影之路四阶段
+│   ├── people.ts    # 关于页双人开发者资料（纤璐不会玩摄影 / 痕迹）
 │   ├── social.ts    # 社交平台链接
 │   └── site.ts      # 站点名、作者、占位域名、建站日期 startedAt
 ├── i18n/
@@ -181,7 +183,7 @@ src/
 │   └── utils.ts     # 语言路径映射 localizePath
 ├── layouts/BaseLayout.astro   # head meta / hreflang / OG / JSON-LD / 主题脚本 / 访问统计
 ├── middleware.ts    # 尾斜杠 301 规范化、HTML 缓存头
-├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、HeroTaglines、NotFoundContent、GalleryGrid
+├── components/      # Header、Footer、Sidebar、PostCard、ToolCard、Breadcrumbs、Comments、FriendLinkApplication、HeroTaglines、SocialIcon、NotFoundContent、GalleryGrid
 ├── lib/             # 日期格式、阅读时长、RSS、动态 sitemap；content.ts 后台内容层（文章/友链/照片/站点统计，运行时 TTL 缓存）、siteInfo.ts 运行天数、runtimeEnv.ts、routes.ts 路由解析、photoTypes.ts 相册类型、posts/ 文章来源策略、api.ts 公开接口地址
 ├── pages/
 │   ├── [...slug].astro     # SSR 全部内容路由（首页/文章/图库/工具/关于/留言/友链申请/标签/分类，中英文通配）
@@ -219,6 +221,14 @@ draft: false          # 可选，true 不参与路由/列表
 - 分类页、标签页按各语言实际展示的文章动态提供（中文 `/categories/xxx/`、`/tags/xxx/`，英文在 `/en/` 下）；不存在的分类/标签返回 404。
 - 文章详情自动生成目录、上一篇/下一篇、阅读时长、BlogPosting 与 BreadcrumbList 结构化数据；评论目标仍是 `post:<translationKey>`。
 
+## 关于页
+
+`/about/` 与 `/en/about/` 展示两位共同维护者：资料集中在 `src/data/people.ts`（姓名、GitHub 头像、角色、中英文简介与站外链接），页面在 `[...slug].astro` 的 `about` 分支渲染。
+
+- 页头保留「关于」标题与双人 lead；「我们是谁 / Who we are」为响应式双列卡片：纤璐不会玩摄影（独立创作者 · 开发者，GitHub `QianQianLuLu1`）与痕迹（开发者 · 喵星图 3.0 架构师，GitHub `Utaoki-henji`、个人站 `https://www.utaoki.online`），每人含圆形 GitHub 头像（`people.ts` 的 `avatar` 字段：`https://github.com/QianQianLuLu1.png?size=200` / `https://github.com/Utaoki-henji.png?size=200`，`loading="lazy" decoding="async" referrerpolicy="no-referrer"`，加载失败 `onerror` 移除后露出姓名首字）、名字、角色标签、简介与 `target="_blank" rel="noopener noreferrer"` 站外链接。
+- 保留「在做的事」标签区、「全网同名：纤璐不会玩摄影」社交链接盒与页面下方的「摄影之路」（`JOURNEY_STAGES`）版块。
+- 页面 title/description 与 JSON-LD 体现两位开发者：`AboutPage` 的 `mainEntity` 引用两位 `Person`（纤璐 `/#person` 与痕迹 `/#person-henji`），两人的 `jobTitle` 随语言切换，痕迹附 GitHub 与个人站 `sameAs`。
+
 ## 作品集照片
 
 作品集照片由管理后台「个人主页 → 相册管理」托管，仓库不再保存 `public/photos` 与 `src/data/photos.json`，站点只保存数据的展示逻辑。
@@ -235,7 +245,7 @@ draft: false          # 可选，true 不参与路由/列表
 - 页面展示本站友链信息（`SITE.brand`、`SITE.url`、按语言维护的描述、`/favicon.svg` 头像）与申请要求：对方需先在贵站挂上指向 `https://www.qianqianlulu.cn/` 的友链，提交时服务端会抓取贵站页面自动检测。
 - 申请表单字段：站点名称（必填，≤80）、站点地址（必填，`http(s)://`）、站点描述（可选，≤300）、头像地址（可选，`http(s)://` 或站内 `/…` 路径，≤500），以及隐藏蜜罐字段。
 - 浏览器直接请求 `${PUBLIC_ADMIN_API_BASE}/api/site/friend-applications`：成功后提示「申请已提交，等待审核」并清空表单；失败直接展示后端 `error.message`（未检测到友链、站点不可达、重复申请、限流等）。
-- 当前友链来自运行期 `getFriendLinks()`（`GET /api/site/friends`，带 TTL 缓存）；审核通过后由管理后台写入友链列表，TTL 内自动展示在本页与侧栏，无需重建。
+- 当前友链来自运行期 `getFriendLinks()`（`GET /api/site/friends`，带 TTL 缓存）；审核通过后由管理后台写入友链列表，TTL 内自动展示在本页、侧栏与 RSS 的「友情链接」条目，无需重建。
 
 ## 新增开源工具
 
@@ -260,7 +270,7 @@ draft: false          # 可选，true 不参与路由/列表
 
 - 服务端渲染输出完整 HTML（正文不依赖客户端 JS 拉取），每页独立 `<title>`、`description`、`canonical`、OG / Twitter Card、`hreflang`
 - canonical 统一由 `Astro.site` + `localizePath` 生成绝对 `https://www.qianqianlulu.cn` URL；页面 URL 统一带尾斜杠，无尾斜杠页面 301 到规范 URL（静态资源与端点不重定向）；未知路径/不存在的文章或工具返回 HTTP 404 并渲染 404 页（`noindex`，不输出 canonical/hreflang）
-- 动态生成 `/sitemap-index.xml` + `/sitemap-0.xml`：覆盖全部语言页面、文章（`lastmod` 取 `updatedDate ?? pubDate`）、工具（`updatedAt`）、标签/分类（取组内最新文章日期），中文 URL 正确编码；`robots.txt` 指向 `/sitemap-index.xml`；RSS（中英文）与 `/llms.txt` 运行时生成
+- 动态生成 `/sitemap-index.xml` + `/sitemap-0.xml`：覆盖全部语言页面、文章（`lastmod` 取 `updatedDate ?? pubDate`）、工具（`updatedAt`）、标签/分类（取组内最新文章日期），中文 URL 正确编码；`robots.txt` 指向 `/sitemap-index.xml`；RSS（中英文）与 `/llms.txt` 运行时生成。RSS 每条文章只包含标题、摘要、发布日期、链接与分类/标签（不放正文全文，不输出 `content:encoded`），并在末尾追加一条「友情链接 / Friends」条目（指向当前语言的 `/links/` 或 `/en/links/`，用 `description` 输出启用友链的 HTML 列表，无友链时显示空态文案）；友链与文章并行获取并共用 TTL 缓存，后台修改友链后 60 秒内自动反映
 - 响应头：HTML `Cache-Control: public, max-age=0, must-revalidate`；Node 托管的 `/_astro/*` 哈希资源自带 `public, max-age=31536000, immutable`，`/projects/*` 通过 Nginx 静态 location 设置 `public, max-age=31536000, immutable`（Node 直出为 `public, max-age=0`）；数据层短 TTL 内存缓存（`SITE_DATA_CACHE_TTL_SECONDS`，默认 60s）降低 TTFB
 - JSON-LD：`WebSite`、`Person`、`ProfilePage`、`BlogPosting`、`SoftwareApplication`、`ImageGallery`、`AboutPage`、`BreadcrumbList`
 - `llms.txt`：面向 AI 生成式搜索的站点摘要与核心链接清单（含中英文页面、文章、工具、社交账号）
