@@ -69,17 +69,8 @@ SSR 产物并不打包所有生产依赖，服务器需要 Node >= 22.23.4 并�
    - 端口：`4329`
    - 启动选项：`npm start`（`package.json` 的 `start` 脚本为 `node ./server/entry.mjs`；也可选自定义命令 `node ./server/entry.mjs`）
    - 运行用户：`www`（与宝塔其它站点一致）
-   - 环境变量（面板「环境变量」里逐项填写）：
-     ```
-     NODE_ENV=production
-     HOST=127.0.0.1
-     PORT=4329
-     ADMIN_API_BASE=https://api.qianqianlulu.cn
-     PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn
-     SITE_DATA_CACHE_TTL_SECONDS=60
-     ```
-   - 依赖：创建时勾选「自动安装依赖」，或在项目列表点「安装依赖」（等效 `npm ci --omit=dev --no-audit --no-fund`，装在 `ssr/node_modules`）
-   - 绑定域名：`www.qianqianlulu.cn`（如宝塔自动生成反代配置即可先跑通；需要自定义 SEO 缓存/跳转时按下面第 4 步改配置）
+   - 环境变量：**面板没有环境变量入口也没关系，`npm start` 启动脚本已内置默认值**（`HOST=127.0.0.1`、`PORT=4329`、`NODE_ENV=production`、`ADMIN_API_BASE` / `PUBLIC_ADMIN_API_BASE=https://api.qianqianlulu.cn`、`SITE_DATA_CACHE_TTL_SECONDS=60`，脚本使用 `${VAR:-默认值}`，面板若提供环境变量入口可覆盖）。包管理器选 `npm`，不要勾选「不安装 node_module」，让它安装依赖（或在项目列表点「安装依赖」，装在 `ssr/node_modules`）。
+   - 绑定域名：创建时可先留空（`www.qianqianlulu.cn` 仍由旧静态站点占用，避免同域名冲突或误删旧站点目录）；Node 项目启动正常后，按下面第 4 步用 Nginx 反代/域名切换接管。
 3. **单一实例**：`SITE_DATA_CACHE_TTL_SECONDS` 是进程内内存缓存 TTL（默认 60 秒），保持项目 1 个进程即可；多实例时各进程缓存独立。不要在命令行再手动起同名进程。
 4. **Nginx 配置**：使用宝塔 Node 项目绑定域名后，把下面 server 段粘到该项目的「配置文件」（或对应站点「配置文件」）里，保留面板已有的 `ssl_certificate` / `ssl_certificate_key` 行（证书可在面板 SSL 页申请后重新应用）：
    - 保留宝塔 `.well-known`（ACME 校验）、http→https、非 www→www 301、gzip/可选 brotli、反代到 `127.0.0.1:4329`、`/_astro/` 与 `/projects/` 静态长缓存。
