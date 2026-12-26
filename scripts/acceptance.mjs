@@ -328,11 +328,20 @@ try {
     '背景层应固定底层且不拦截交互'
   )
   assert.ok(
-    siteBgRule[0].includes('#f7fbff') &&
-      siteBgRule[0].includes('rgb(198 232 255') &&
-      siteBgRule[0].includes('rgb(205 247 239') &&
-      !siteBgRule[0].includes('rgb(255 224 198'),
-    '日间背景应使用无限暖暖天蓝 / 薄荷 / 淡粉 / 薰衣草 / 奶油配色且不含桃橙色块'
+    siteBgRule[0].includes('linear-gradient(180deg, #ffffff 0%, #fdfdff') &&
+      siteBgRule[0].includes('rgb(246 249 255') &&
+      siteBgRule[0].includes('rgb(248 246 255') &&
+      siteBgRule[0].includes('--site-ribbon-1: #e8f0ff') &&
+      siteBgRule[0].includes('--site-ribbon-2: #f6ecff') &&
+      siteBgRule[0].includes('--site-ribbon-3: #e8f6f2'),
+    '日间背景应为干净白底 + 极淡珍珠冷光，丝带变量改为极浅珍珠冷白'
+  )
+  assert.ok(
+    !/rgb\(\s*(255 214 238|198 232 255|205 247 239|221 208 255|255 246 232|255 224 198)/.test(siteBgRule[0]) &&
+      !siteBgRule[0].includes('#f7fbff') &&
+      !siteBgRule[0].includes('#fdf2fa') &&
+      !siteBgRule[0].includes('#f1fbf7'),
+    '日间背景不应保留大面积粉蓝紫 / 桃橙彩色渐变铺色'
   )
   assert.ok(
     siteBgRule[0].includes('--site-ribbon-1') && darkSiteBgRule[0].includes('--site-ribbon-1'),
