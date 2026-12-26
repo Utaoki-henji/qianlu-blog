@@ -692,7 +692,7 @@ const featuredPosts = allPosts.slice(0, 3);
                     {yearPosts.map((item) => (
                       <li class="timeline-item">
                         <span class="timeline-node" aria-hidden="true" />
-                        <a href={localizePath(`/posts/${item.slug}/`, lang)} class="timeline-card group">
+                        <a href={localizePath(`/posts/${item.slug}/`, lang)} class="card timeline-card group">
                           <span class="timeline-date">
                             <strong>{item.pubDate.getDate()}</strong>
                             <span>{formatMonth(item.pubDate, lang)}</span>
@@ -1162,7 +1162,7 @@ const featuredPosts = allPosts.slice(0, 3);
                 {PEOPLE.map((person) => (
                   <article
                     id={`person-${person.id}`}
-                    class="about-person-card scroll-mt-28"
+                    class="card about-person-card scroll-mt-28"
                     data-person={person.id}
                   >
                     <div class="flex items-center gap-4">
@@ -1204,7 +1204,7 @@ const featuredPosts = allPosts.slice(0, 3);
                           href={link.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="about-link-btn"
+                          class="card about-link-btn"
                         >
                           {link.label[lang]} <span aria-hidden="true">↗</span>
                         </a>
@@ -1237,7 +1237,7 @@ const featuredPosts = allPosts.slice(0, 3);
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="about-social-link group"
+                        class="card about-social-link group"
                       >
                         <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent ring-1 ring-line">
                           <SocialIcon id={link.id} class="h-4 w-4" />
@@ -1266,7 +1266,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   href="https://meow.qianqianlulu.cn"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="about-project-card group"
+                  class="card about-project-card group"
                   data-about-project="meowstarmap"
                 >
                   <img
@@ -1289,7 +1289,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   href="https://github.com/QianQianLuLu1/FlashGaze"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="about-project-card group"
+                  class="card about-project-card group"
                   data-about-project="flashgaze"
                 >
                   <img

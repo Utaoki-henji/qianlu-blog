@@ -284,6 +284,35 @@ try {
   const toolsLayout = await fetchPage(server.baseUrl, '/tools/')
   assert.ok(toolsLayout.text.includes('content-start'), '/tools/ 工具卡网格应设置 content-start 防止拉伸')
 
+  // 全站卡片统一使用 .card 封装（翘动 + 鼠标光斑），自定义卡片也带 card 类
+  assert.ok(homeHtml.includes('class="card card-hover group overflow-hidden'), '首页文章卡应使用 .card 封装效果')
+  assert.ok(homeHtml.includes('class="card p-5 text-center"'), '侧栏资料卡应使用 .card 封装效果')
+  assert.ok(
+    toolsLayout.text.includes('class="card card-hover group overflow-hidden"'),
+    '/tools/ 工具卡应使用 .card 封装效果'
+  )
+  const postsPage = await fetchPage(server.baseUrl, '/posts/')
+  assert.ok(
+    postsPage.text.includes('class="card timeline-card group"'),
+    '文章列表时间线卡应使用 .card 封装效果'
+  )
+
+  // 卡片交互脚本：单一全局指针监听 + rAF，跨卡片连续换算局部光斑，不再逐卡绑定
+  assert.equal(
+    (homeHtml.match(/addEventListener\('pointermove'/g) || []).length,
+    1,
+    '卡片交互只应有一个全局 pointermove 监听'
+  )
+  assert.ok(homeHtml.includes("window.addEventListener('pointermove'"), '卡片交互应在 window 上监听 pointermove')
+  assert.ok(!homeHtml.includes('cards.forEach'), '卡片交互不应逐卡遍历绑定事件')
+  assert.ok(!homeHtml.includes("card.addEventListener('pointermove'"), '不应给每张卡片单独绑定 pointermove')
+  assert.ok(!homeHtml.includes("card.addEventListener('pointerleave'"), '不应给每张卡片单独绑定 pointerleave')
+  assert.ok(homeHtml.includes('requestAnimationFrame(update)'), '卡片交互应使用 rAF 节流')
+  assert.ok(homeHtml.includes('getBoundingClientRect()'), '卡片交互应实时读取卡片 rect 换算局部坐标')
+  assert.ok(homeHtml.includes('GLOW_REACH'), '卡片光效应有跨卡片邻域过渡')
+  assert.ok(homeHtml.includes("window.addEventListener('pointerout'"), '离开窗口 / 卡片区域时应统一清除')
+  assert.ok(homeHtml.includes("document.addEventListener('visibilitychange'"), '页面隐藏时应清除光效')
+
   const about = await fetchPage(server.baseUrl, '/about/')
   assert.equal(about.status, 200, '关于页应返回 200')
   assert.ok(!about.text.includes('data-about-journey'), '关于页不应再渲染摄影之路区块')
@@ -339,6 +368,14 @@ try {
     aboutHtmlDecoded.includes('data-about-person="qianlu"') && aboutHtmlDecoded.includes('data-about-person="henji"'),
     '中文关于页页头应包含两位人物视觉锚点'
   )
+  for (const cls of [
+    'card about-person-card',
+    'card about-link-btn',
+    'card about-social-link group',
+    'card about-project-card group'
+  ]) {
+    assert.ok(aboutHtmlDecoded.includes(cls), `关于页卡片应使用 .card 封装效果：${cls}`)
+  }
   // 顶部复用文章详情页通栏 post-banner 横幅（天空 + 云团 + 星星 + 波浪 + 白色标题/描述）
   for (const [label, html, title] of [
     ['中文关于页', aboutHtmlDecoded, '关于'],

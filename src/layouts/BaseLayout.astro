@@ -167,43 +167,154 @@ const structuredData = [
     </main>
     <Footer lang={lang} />
 
-    <!-- 卡片交互：全局跟随鼠标的光效；可点击卡片（.card-hover）叠加 3D 翘动 -->
+    <!-- 卡片交互：单一全局指针坐标驱动所有 .card 的光斑与 3D 翘动，跨卡片连续移动 -->
     <script is:inline>
       (function () {
         if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var cards = document.querySelectorAll('.card');
-        var MAX = 7;
-        cards.forEach(function (card) {
-          var tilt = card.classList.contains('card-hover') && !reduce;
-          card.addEventListener('pointermove', function (e) {
-            if (e.pointerType && e.pointerType !== 'mouse') return;
+        var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+        if (cards.length === 0) return;
+
+        var MAX_TILT = 7;
+        var GLOW_REACH = 28;
+        var pointerX = 0;
+        var pointerY = 0;
+        var insideWindow = false;
+        var frame = 0;
+
+        // 预计算每张卡片的嵌套深度：嵌套卡片（如时间线卡、关于页链接/社交/项目卡）只让最内层翘动
+        var depths = cards.map(function (card) {
+          var depth = 0;
+          for (var parent = card.parentElement; parent; parent = parent.parentElement) {
+            if (parent.classList && parent.classList.contains('card')) depth++;
+          }
+          return depth;
+        });
+
+        function clamp(value, min, max) {
+          return Math.max(min, Math.min(max, value));
+        }
+
+        function resetTilt(card) {
+          card.removeAttribute('data-tilting');
+          card.style.setProperty('--rx', '0deg');
+          card.style.setProperty('--ry', '0deg');
+          card.style.setProperty('--lift', '0px');
+          card.style.setProperty('--zoom', '1');
+        }
+
+        function resetCard(card) {
+          card.removeAttribute('data-glare');
+          card.style.setProperty('--mx', '50%');
+          card.style.setProperty('--my', '50%');
+          resetTilt(card);
+        }
+
+        function clearAll() {
+          insideWindow = false;
+          for (var i = 0; i < cards.length; i++) resetCard(cards[i]);
+        }
+
+        function update() {
+          frame = 0;
+          if (!insideWindow) return;
+
+          var geometry = [];
+          var tiltTarget = -1;
+          var tiltDepth = -1;
+          var tiltArea = Infinity;
+          for (var i = 0; i < cards.length; i++) {
+            var card = cards[i];
             var rect = card.getBoundingClientRect();
-            var px = (e.clientX - rect.left) / rect.width;
-            var py = (e.clientY - rect.top) / rect.height;
-            card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
-            card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
-            card.setAttribute('data-glare', 'true');
-            if (tilt) {
-              card.style.setProperty('--ry', ((px - 0.5) * MAX).toFixed(2) + 'deg');
-              card.style.setProperty('--rx', ((0.5 - py) * MAX).toFixed(2) + 'deg');
-              card.style.setProperty('--lift', '-4px');
-              card.style.setProperty('--zoom', '1.012');
-              card.setAttribute('data-tilting', 'true');
+            var width = rect.width;
+            var height = rect.height;
+            var valid = width > 0 && height > 0;
+            var contains =
+              valid &&
+              pointerX >= rect.left &&
+              pointerX <= rect.right &&
+              pointerY >= rect.top &&
+              pointerY <= rect.bottom;
+            var near =
+              valid &&
+              pointerX >= rect.left - GLOW_REACH &&
+              pointerX <= rect.right + GLOW_REACH &&
+              pointerY >= rect.top - GLOW_REACH &&
+              pointerY <= rect.bottom + GLOW_REACH;
+            geometry.push({ rect: rect, width: width, height: height, near: near });
+            if (contains) {
+              var area = width * height;
+              if (depths[i] > tiltDepth || (depths[i] === tiltDepth && area < tiltArea)) {
+                tiltDepth = depths[i];
+                tiltArea = area;
+                tiltTarget = i;
+              }
             }
-          });
-          card.addEventListener('pointerleave', function () {
-            card.removeAttribute('data-glare');
-            card.style.setProperty('--mx', '50%');
-            card.style.setProperty('--my', '50%');
-            if (tilt) {
-              card.style.setProperty('--ry', '0deg');
-              card.style.setProperty('--rx', '0deg');
-              card.style.setProperty('--lift', '0px');
-              card.style.setProperty('--zoom', '1');
-              card.removeAttribute('data-tilting');
+          }
+
+          for (var j = 0; j < cards.length; j++) {
+            var el = cards[j];
+            var info = geometry[j];
+            if (!info.near) {
+              if (
+                el.hasAttribute('data-glare') ||
+                el.hasAttribute('data-tilting') ||
+                el.style.getPropertyValue('--mx') !== '50%' ||
+                el.style.getPropertyValue('--my') !== '50%'
+              ) {
+                resetCard(el);
+              }
+              continue;
             }
-          });
+            var r = info.rect;
+            var px = clamp((pointerX - r.left) / info.width, -0.35, 1.35);
+            var py = clamp((pointerY - r.top) / info.height, -0.35, 1.35);
+            el.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+            el.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+            el.setAttribute('data-glare', 'true');
+            if (!reduce && j === tiltTarget) {
+              var tx = clamp((pointerX - r.left) / info.width, 0, 1);
+              var ty = clamp((pointerY - r.top) / info.height, 0, 1);
+              el.style.setProperty('--ry', ((tx - 0.5) * MAX_TILT).toFixed(2) + 'deg');
+              el.style.setProperty('--rx', ((0.5 - ty) * MAX_TILT).toFixed(2) + 'deg');
+              el.style.setProperty('--lift', '-4px');
+              el.style.setProperty('--zoom', '1.012');
+              el.setAttribute('data-tilting', 'true');
+            } else if (el.hasAttribute('data-tilting')) {
+              resetTilt(el);
+            }
+          }
+        }
+
+        function schedule() {
+          if (!frame) frame = window.requestAnimationFrame(update);
+        }
+
+        function onPointerMove(e) {
+          if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+          pointerX = e.clientX;
+          pointerY = e.clientY;
+          insideWindow = true;
+          schedule();
+        }
+
+        function onPointerOut(e) {
+          if (e.relatedTarget) return;
+          clearAll();
+        }
+
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+        window.addEventListener('pointerdown', onPointerMove, { passive: true });
+        window.addEventListener('pointerout', onPointerOut, { passive: true });
+        window.addEventListener('blur', clearAll);
+        window.addEventListener('scroll', function () {
+          if (insideWindow) schedule();
+        }, { passive: true });
+        window.addEventListener('resize', function () {
+          if (insideWindow) schedule();
+        }, { passive: true });
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) clearAll();
         });
       })();
     </script>

@@ -281,3 +281,8 @@ draft: false          # 可选，true 不参与路由/列表
 ## 主题与配色
 
 配色取自旧站 favicon 的暖纸底色与赭红点缀（`src/styles/global.css` 的 `:root` 与 `.dark` 令牌）。主题键沿用 `qianlu.theme`，首帧前内联脚本应用暗色类避免闪白。
+
+## 卡片交互
+
+- 全站卡片统一使用 `src/styles/global.css` 的 `.card` 封装：3D 翘动变量（`--rx/--ry/--lift/--zoom`）、跟随鼠标的光斑（`--mx/--my`）与 `::after` 光效；文章卡（PostCard）、工具卡（ToolCard）、侧栏各卡片、文章列表时间线卡（`.timeline-card`）以及关于页人物卡（`.about-person-card`）/链接按钮（`.about-link-btn`）/社交卡（`.about-social-link`）/项目卡（`.about-project-card`）都带 `card` 类，自定义强调色、边框、渐变与 `::before` 装饰保留，不再各自写 `hover transform`。
+- `src/layouts/BaseLayout.astro` 底部脚本使用单一全局 `pointermove` / `pointerdown` 监听 + `requestAnimationFrame` 节流：维护全局指针坐标，在 rAF 内用每张卡片的 `getBoundingClientRect()` 换算该卡片自己的 `--mx/--my`，鼠标跨卡片移动时同一套坐标驱动光斑连续移动；`data-glare` 在卡片范围内及相邻 28px 邻域点亮，离开所有卡片 / 离开窗口（`pointerout`、`blur`、`visibilitychange`）时统一清除并复位；`data-tilting` 只对指针所在的最内层 `.card` 生效（嵌套卡片不叠加 transform）。`prefers-reduced-motion: reduce` 时禁用翘动与过渡、保留光效；`hover: hover` + fine pointer 判定，触摸设备不启用。

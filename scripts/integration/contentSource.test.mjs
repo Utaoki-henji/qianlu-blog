@@ -332,6 +332,9 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       '关于页不应残留旧 about-hero 标记'
     )
     assert.ok(!aboutHtml.includes('post-pill-accent'), '关于页横幅不应再出现品牌胶囊标签')
+    for (const cls of ['card about-person-card', 'card about-link-btn', 'card about-social-link group', 'card about-project-card group']) {
+      assert.ok(aboutHtml.includes(cls), `关于页卡片应使用 .card 封装效果：${cls}`)
+    }
     assert.ok(
       !aboutHtml.includes('data-about-journey') && !aboutHtml.includes('摄影之路'),
       '关于页不应再渲染摄影之路区块'

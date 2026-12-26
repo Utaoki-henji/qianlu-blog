@@ -751,16 +751,10 @@
   border: 1px solid var(--line);
   background: var(--surface);
   padding: 0.85rem 1rem;
-  transition:
-    border-color 0.2s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
 }
 
 .timeline-card:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  transform: translateX(4px);
-  box-shadow: 0 12px 28px -20px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .timeline-date {
@@ -1007,12 +1001,7 @@
   background:
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--pc) 16%, transparent), transparent 58%),
     var(--surface);
-  box-shadow: var(--shadow-card);
   padding: 1.5rem;
-  transition:
-    border-color 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
 }
 
 .about-person-card::before {
@@ -1020,15 +1009,13 @@
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
+  pointer-events: none;
+  z-index: 2;
   background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 85%, white), transparent 85%);
 }
 
 .about-person-card:hover {
   border-color: color-mix(in srgb, var(--pc) 55%, var(--line));
-  transform: translateY(-2px);
-  box-shadow:
-    0 18px 40px -24px color-mix(in srgb, var(--pc) 60%, transparent),
-    var(--shadow-card);
 }
 
 .about-person-card[data-person='qianlu'] {
@@ -1065,18 +1052,12 @@
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink);
-  transition:
-    border-color 0.2s ease,
-    color 0.2s ease,
-    background-color 0.2s ease,
-    transform 0.2s ease;
 }
 
 .about-link-btn:hover {
   border-color: color-mix(in srgb, var(--pc) 65%, var(--line));
   background: color-mix(in srgb, var(--pc) 16%, var(--surface));
   color: color-mix(in srgb, var(--pc) 80%, var(--ink));
-  transform: translateY(-1px);
 }
 
 .about-social-link {
@@ -1087,16 +1068,11 @@
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 88%, var(--surface-muted));
   padding: 0.55rem 0.7rem;
-  transition:
-    border-color 0.2s ease,
-    transform 0.2s ease,
-    background-color 0.2s ease;
 }
 
 .about-social-link:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: var(--surface);
-  transform: translateX(2px);
 }
 
 .about-project-card {
@@ -1107,18 +1083,11 @@
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
   padding: 0.6rem;
-  transition:
-    border-color 0.2s ease,
-    transform 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.2s ease;
 }
 
 .about-project-card:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: var(--surface);
-  transform: translateY(-2px);
-  box-shadow: 0 16px 34px -24px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
 .about-project-cover {
@@ -1137,19 +1106,12 @@
     animation: none;
   }
 
-  .about-banner-person,
-  .about-person-card,
-  .about-link-btn,
-  .about-social-link,
-  .about-project-card {
+  .card,
+  .about-banner-person {
     transition: none;
   }
 
-  .about-banner-person:hover,
-  .about-person-card:hover,
-  .about-link-btn:hover,
-  .about-social-link:hover,
-  .about-project-card:hover {
+  .about-banner-person:hover {
     transform: none;
   }
 }
