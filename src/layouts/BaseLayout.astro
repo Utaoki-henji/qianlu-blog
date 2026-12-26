@@ -29,6 +29,8 @@ interface Props {
   hasAlternates?: boolean;
   /** 首页全屏 Hero：头部透明叠在首屏大图上，主内容区不套默认宽度容器 */
   heroOverlay?: boolean;
+  /** 头部透明叠加时的底色主题：light（日间 Hero 亮底）或 dark（文章/关于深色横幅） */
+  overlayTheme?: 'light' | 'dark';
   /** 主内容区不套默认宽度容器（页面自行处理通栏横幅与内部容器） */
   wide?: boolean;
 }
@@ -48,6 +50,7 @@ const {
   noindex = false,
   hasAlternates = true,
   heroOverlay = false,
+  overlayTheme = 'dark',
   wide = false
 } = Astro.props;
 
@@ -156,7 +159,7 @@ const structuredData = [
     {structuredData.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
   </head>
   <body class="min-h-screen bg-bg text-ink antialiased">
-    <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} />
+    <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} overlayTheme={overlayTheme} />
     <main
       class:list={[
         'flex-1',
@@ -167,13 +170,16 @@ const structuredData = [
     </main>
     <Footer lang={lang} />
 
-    <!-- 卡片交互：单一全局指针坐标驱动所有 .card 的光斑与 3D 翘动，跨卡片连续移动 -->
+    <!-- 卡片与 Hero 交互：单一全局指针坐标驱动所有 .card 光斑/翘动与 Hero 分层视差 -->
     <script is:inline>
       (function () {
         if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-        if (cards.length === 0) return;
+        var hero = document.querySelector('[data-hero]');
+        var heroLayers =
+          hero && !reduce ? Array.prototype.slice.call(hero.querySelectorAll('[data-hero-layer]')) : [];
+        if (cards.length === 0 && heroLayers.length === 0) return;
 
         var MAX_TILT = 14;
         var GLOW_REACH = 28;
@@ -181,6 +187,10 @@ const structuredData = [
         var pointerY = 0;
         var insideWindow = false;
         var frame = 0;
+        var heroTargetX = 0;
+        var heroTargetY = 0;
+        var heroX = 0;
+        var heroY = 0;
 
         // 预计算每张卡片的嵌套深度：嵌套卡片（如时间线卡、关于页链接/社交/项目卡）只让最内层翘动
         var depths = cards.map(function (card) {
@@ -210,9 +220,21 @@ const structuredData = [
           resetTilt(card);
         }
 
+        function resetHero() {
+          heroTargetX = 0;
+          heroTargetY = 0;
+          heroX = 0;
+          heroY = 0;
+          for (var i = 0; i < heroLayers.length; i++) {
+            heroLayers[i].style.setProperty('--hero-tx', '0px');
+            heroLayers[i].style.setProperty('--hero-ty', '0px');
+          }
+        }
+
         function clearAll() {
           insideWindow = false;
           for (var i = 0; i < cards.length; i++) resetCard(cards[i]);
+          resetHero();
         }
 
         function update() {
@@ -283,6 +305,28 @@ const structuredData = [
             } else if (el.hasAttribute('data-tilting')) {
               resetTilt(el);
             }
+          }
+
+          if (heroLayers.length && hero) {
+            var hrect = hero.getBoundingClientRect();
+            if (hrect.width > 0 && hrect.height > 0) {
+              heroTargetX = clamp(((pointerX - hrect.left) / hrect.width - 0.5) * 2, -1, 1);
+              heroTargetY = clamp(((pointerY - hrect.top) / hrect.height - 0.5) * 2, -1, 1);
+            }
+            heroX += (heroTargetX - heroX) * 0.14;
+            heroY += (heroTargetY - heroY) * 0.14;
+            var settled = Math.abs(heroTargetX - heroX) < 0.001 && Math.abs(heroTargetY - heroY) < 0.001;
+            if (settled) {
+              heroX = heroTargetX;
+              heroY = heroTargetY;
+            }
+            for (var k = 0; k < heroLayers.length; k++) {
+              var layer = heroLayers[k];
+              var depth = parseFloat(layer.getAttribute('data-depth')) || 0;
+              layer.style.setProperty('--hero-tx', (heroX * depth).toFixed(2) + 'px');
+              layer.style.setProperty('--hero-ty', (heroY * depth).toFixed(2) + 'px');
+            }
+            if (!settled) schedule();
           }
         }
 

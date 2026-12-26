@@ -10,9 +10,11 @@ interface Props {
   switchBasePath: string;
   /** 首页全屏 Hero 模式：顶部透明叠在大图上，滚动后切为毛玻璃横幅 */
   overlay?: boolean;
+  /** overlay 模式下的底色主题：light 用于日间 Hero（亮底深字），dark 用于文章/关于等深色横幅 */
+  overlayTheme?: 'light' | 'dark';
 }
 
-const { lang, activeNav, switchBasePath, overlay = false } = Astro.props;
+const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark' } = Astro.props;
 const t = ui[lang];
 const langLinks = LANGS.filter((target) => target !== lang).map((target) => ({
   lang: target,
@@ -41,7 +43,7 @@ const linkClass = (active: boolean, mobile = false) =>
   ].join(' ');
 ---
 
-<header class="site-header" data-overlay={overlay ? 'true' : 'false'} data-scrolled={overlay ? 'false' : 'true'}>
+<header class="site-header" data-overlay={overlay ? 'true' : 'false'} data-overlay-theme={overlay ? overlayTheme : undefined} data-scrolled={overlay ? 'false' : 'true'}>
   <div class="mx-auto w-full max-w-6xl px-4 sm:px-6">
     <div class="flex h-16 items-center justify-between gap-4">
       <a href={localizePath('/', lang)} class="group flex items-center gap-2.5" aria-label={SITE.brand}>

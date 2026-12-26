@@ -214,6 +214,65 @@ try {
     assert.ok(socialIndex < ctaIndex, `${label} 社交入口整行应位于 CTA 按钮之前`)
   }
 
+  // Hero 日/夜主题与动效氛围：日间明媚壁纸 / 夜间暮色星月，多层云、极光、粒子、HUD 光环与指针视差
+  assert.ok(homeHtml.includes('data-hero'), '首页应包含 Hero 视差容器')
+  assert.ok(homeHtml.includes('hero-sun'), '日间 Hero 应包含太阳光晕层')
+  assert.ok(homeHtml.includes('hero-aurora'), 'Hero 应包含极光 / 光束层')
+  assert.ok(
+    homeHtml.includes('hero-cloud-band-a') && homeHtml.includes('hero-cloud-band-b'),
+    'Hero 应包含多层漂移云带'
+  )
+  assert.ok(homeHtml.includes('hero-particles') && homeHtml.includes('hero-particle'), 'Hero 应包含漂浮粒子 / 星屑')
+  assert.ok(
+    (homeHtml.match(/class="hero-particle"/g) || []).length >= 10,
+    'Hero 应包含至少 10 个漂浮粒子 / 星屑'
+  )
+  assert.ok(homeHtml.includes('hero-ring-c'), 'Hero 应包含 HUD 轨道光环层')
+  assert.ok(homeHtml.includes('data-hero-layer'), 'Hero 各层应标记视差层级')
+  assert.ok(homeHtml.includes('data-overlay-theme="light"'), '首页 Header 应使用日间亮底叠加主题')
+  assert.ok(homeHtml.includes('全网同名') || homeHtml.includes('Same name everywhere'), 'Hero 应保留 badge 内容')
+  assert.ok(homeHtml.includes('向下滚动') || homeHtml.includes('Scroll down'), 'Hero 应保留底部滚动提示')
+
+  const heroCss = read('src/styles/global.css')
+  const daySky = heroCss.match(/\.hero-sky\s*\{[\s\S]*?\}/)
+  const darkSky = heroCss.match(/\.dark \.hero-sky\s*\{[\s\S]*?\}/)
+  assert.ok(daySky && darkSky && daySky[0] !== darkSky[0], '日间默认与夜间 .dark 天空样式应存在且不同')
+  assert.ok(daySky[0].includes('#6fb3ff'), '日间 Hero 天空应使用明亮晴空渐变')
+  assert.ok(darkSky[0].includes('#1e1740'), '夜间 Hero 天空应保留暮色渐变')
+  assert.ok(
+    heroCss.includes('.dark .hero-sun') && heroCss.includes('.dark .hero-moon') && heroCss.includes('.dark .hero-stars'),
+    '太阳 / 月亮 / 星星应做日间与夜间主题差异'
+  )
+  assert.ok(
+    heroCss.includes('.site-header[data-overlay="true"][data-overlay-theme="light"][data-scrolled="false"]') &&
+      heroCss.includes('.dark .site-header[data-overlay="true"][data-overlay-theme="light"][data-scrolled="false"]'),
+    'Header 应适配日间亮底 Hero 与夜间切换'
+  )
+  for (const key of [
+    'hero-glow-breathe',
+    'hero-aurora-sweep',
+    'hero-aurora-spin',
+    'hero-cloud-drift-a',
+    'hero-cloud-drift-b',
+    'hero-cloud-sway',
+    'hero-sun-breathe',
+    'hero-particle-float',
+    'hero-ring-c'
+  ]) {
+    assert.ok(heroCss.includes(key), `Hero 应包含动效 ${key}`)
+  }
+  const heroReduced = heroCss.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/)
+  assert.ok(heroReduced, '应存在 prefers-reduced-motion 规则')
+  for (const cls of ['.hero-glow', '.hero-aurora', '.hero-cloud-band', '.hero-particle', '.hero-ring-c', '.hero-sun-halo']) {
+    assert.ok(heroReduced[0].includes(cls), `prefers-reduced-motion 应覆盖 ${cls}`)
+  }
+  assert.ok(homeHtml.includes("querySelector('[data-hero]')"), 'Hero 视差应定位 data-hero 容器')
+  assert.ok(homeHtml.includes('heroLayers'), 'Hero 视差应复用全局指针脚本统一调度')
+  assert.ok(
+    homeHtml.includes("setProperty('--hero-tx'") && homeHtml.includes("setProperty('--hero-ty'"),
+    'Hero 视差应通过 CSS 变量平移各层'
+  )
+
   // 侧栏 Butterfly 风格资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
   for (const { label, html, tagline, labels } of [
     {
@@ -373,6 +432,10 @@ try {
   assert.ok(!aboutHtmlDecoded.includes('独立创作者'), '中文关于页不应再出现「独立创作者」表述')
   assert.ok(!aboutHtmlDecoded.includes('独立开发者'), '中文关于页不应再出现「独立开发者」表述')
   assert.ok(aboutHtmlDecoded.includes('两位开发者共同维护'), '中文关于页 description 应体现两位开发者')
+  assert.ok(
+    aboutHtmlDecoded.includes('data-overlay-theme="dark"') && !aboutHtmlDecoded.includes('data-overlay-theme="light"'),
+    '关于页 Header 应保持深色横幅叠加主题，不受首页日间主题影响'
+  )
   assert.ok(
     aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
     '中文关于页应渲染两位开发者卡片'

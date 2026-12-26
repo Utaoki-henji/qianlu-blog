@@ -81,6 +81,15 @@ const ringStars = Array.from({ length: 12 }, (_, i) => {
     r: i % 3 === 0 ? 3.4 : 1.8
   };
 });
+const heroParticles = Array.from({ length: 18 }, (_, i) => ({
+  x: ((i * 37 + 11) % 94) + 2,
+  y: ((i * 53 + 17) % 80) + 8,
+  s: i % 5 === 0 ? 5 : i % 3 === 0 ? 3 : 2,
+  drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 8),
+  delay: ((i * 1.7) % 12).toFixed(1),
+  duration: (9 + ((i * 3) % 9)).toFixed(1)
+}));
+
 const activeNav: NavKey | undefined = notFound
   ? undefined
   : props.kind === 'home'
@@ -416,6 +425,7 @@ const featuredPosts = allPosts.slice(0, 3);
   noindex={notFound}
   hasAlternates={notFound ? false : hasAlternates}
   heroOverlay={!notFound && (props.kind === 'home' || props.kind === 'post' || props.kind === 'about')}
+  overlayTheme={!notFound && props.kind === 'home' ? 'light' : 'dark'}
   wide={!notFound && (props.kind === 'post' || props.kind === 'about')}
 >
   {notFound ? (
@@ -425,11 +435,22 @@ const featuredPosts = allPosts.slice(0, 3);
   {
     props.kind === 'home' && (
       <>
-        <section class="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-28 pt-32 text-center text-white sm:px-6 sm:pb-32">
+        <section
+          class="hero relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-28 pt-32 text-center sm:px-6 sm:pb-32"
+          data-hero
+        >
           <div aria-hidden="true" class="hero-sky absolute inset-0" />
           <div aria-hidden="true" class="hero-glow absolute inset-0" />
+          <div aria-hidden="true" class="hero-aurora absolute inset-0" data-hero-layer data-depth="4" />
           <div aria-hidden="true" class="hero-watermark">QIANLU</div>
-          <div aria-hidden="true" class="hero-clouds pointer-events-none absolute inset-x-0 bottom-0 h-[44%] overflow-hidden">
+          <div
+            aria-hidden="true"
+            class="hero-clouds pointer-events-none absolute inset-x-0 bottom-0 h-[48%] overflow-hidden"
+            data-hero-layer
+            data-depth="10"
+          >
+            <div class="hero-cloud-band hero-cloud-band-a" />
+            <div class="hero-cloud-band hero-cloud-band-b" />
             <svg class="absolute inset-x-0 bottom-[16%] h-[60%] w-full" viewBox="0 0 1440 420" preserveAspectRatio="none" fill="none">
               <defs>
                 <filter id="cloud-blur" x="-20%" y="-40%" width="140%" height="180%">
@@ -448,25 +469,11 @@ const featuredPosts = allPosts.slice(0, 3);
               </g>
             </svg>
           </div>
-          <div aria-hidden="true" class="hero-waves pointer-events-none absolute inset-x-0 bottom-0 h-[24%] overflow-hidden">
-            <div class="hero-wave hero-wave-back">
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="#4b3274"></path>
-              </svg>
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="#4b3274"></path>
-              </svg>
-            </div>
-            <div class="hero-wave hero-wave-front">
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="#291c46"></path>
-              </svg>
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="#291c46"></path>
-              </svg>
-            </div>
+          <div aria-hidden="true" class="hero-sun" data-hero-layer data-depth="12">
+            <span class="hero-sun-halo"></span>
+            <span class="hero-sun-core"></span>
           </div>
-          <div aria-hidden="true" class="hero-moon">
+          <div aria-hidden="true" class="hero-moon" data-hero-layer data-depth="12">
             <svg viewBox="0 0 64 64" fill="none">
               <defs>
                 <mask id="moon-cut">
@@ -480,7 +487,7 @@ const featuredPosts = allPosts.slice(0, 3);
               <circle cx="26" cy="54" r="1.1" fill="currentColor" opacity="0.7" />
             </svg>
           </div>
-          <div aria-hidden="true" class="hero-stars absolute inset-0">
+          <div aria-hidden="true" class="hero-stars absolute inset-0" data-hero-layer data-depth="6">
             {heroStars.map((star) => (
               <span
                 class="hero-star"
@@ -488,43 +495,85 @@ const featuredPosts = allPosts.slice(0, 3);
               />
             ))}
           </div>
-          <div aria-hidden="true" class="hero-ring hero-ring-a">
+          <div aria-hidden="true" class="hero-particles absolute inset-0" data-hero-layer data-depth="10">
+            {heroParticles.map((p) => (
+              <span
+                class="hero-particle"
+                style={`left:${p.x}%;top:${p.y}%;width:${p.s}px;height:${p.s}px;--drift:${p.drift}px;animation-delay:${p.delay}s;animation-duration:${p.duration}s`}
+              />
+            ))}
+          </div>
+          <div
+            aria-hidden="true"
+            class="hero-waves pointer-events-none absolute inset-x-0 bottom-0 h-[24%] overflow-hidden"
+            data-hero-layer
+            data-depth="14"
+          >
+            <div class="hero-wave hero-wave-back">
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="currentColor"></path>
+              </svg>
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="currentColor"></path>
+              </svg>
+            </div>
+            <div class="hero-wave hero-wave-front">
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="currentColor"></path>
+              </svg>
+              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
+                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="currentColor"></path>
+              </svg>
+            </div>
+          </div>
+          <div aria-hidden="true" class="hero-ring hero-ring-a" data-hero-layer data-depth="5">
             <svg viewBox="0 0 640 640" fill="none">
               <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1" stroke-dasharray="2 10" />
               <circle cx="320" cy="320" r="286" stroke="currentColor" stroke-width="0.8" />
               <circle cx="320" cy="320" r="236" stroke="currentColor" stroke-width="0.7" opacity="0.7" />
+              <circle cx="320" cy="320" r="210" stroke="currentColor" stroke-width="0.6" stroke-dasharray="6 14" opacity="0.65" />
               {ringStars.map((s) => (
                 <circle cx={s.x} cy={s.y} r={s.r} fill="currentColor" />
               ))}
             </svg>
           </div>
-          <div aria-hidden="true" class="hero-ring hero-ring-b">
+          <div aria-hidden="true" class="hero-ring hero-ring-b" data-hero-layer data-depth="7">
             <svg viewBox="0 0 640 640" fill="none">
+              <circle cx="320" cy="320" r="312" stroke="currentColor" stroke-width="0.7" stroke-dasharray="36 22" />
               <circle cx="320" cy="320" r="298" stroke="currentColor" stroke-width="0.8" stroke-dasharray="1 14" />
               <circle cx="320" cy="320" r="258" stroke="currentColor" stroke-width="0.6" stroke-dasharray="26 18" />
+              <circle cx="320" cy="320" r="200" stroke="currentColor" stroke-width="0.5" stroke-dasharray="2 16" opacity="0.8" />
+              <circle cx="320" cy="8" r="4" fill="currentColor" />
+            </svg>
+          </div>
+          <div aria-hidden="true" class="hero-ring hero-ring-c" data-hero-layer data-depth="8">
+            <svg viewBox="0 0 640 640" fill="none">
+              <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1.2" stroke-dasharray="90 60 20 60" />
+              <circle cx="320" cy="320" r="270" stroke="currentColor" stroke-width="0.7" stroke-dasharray="2 12" />
+              <circle cx="320" cy="20" r="5" fill="currentColor" />
             </svg>
           </div>
 
           <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center">
-            <div class="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.32em] text-white/80 sm:text-xs">
-              <span aria-hidden="true" class="h-px w-6 bg-gradient-to-r from-transparent to-white/60 sm:w-10"></span>
+            <div class="hero-badge flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.32em] sm:text-xs">
+              <span aria-hidden="true" class="hero-badge-line hero-badge-line-left h-px w-6 sm:w-10"></span>
               <span class="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" class="text-[#ffd7a8]">✦</span>
+                <span aria-hidden="true" class="hero-badge-star">✦</span>
                 {t.hero.badge}
-                <span aria-hidden="true" class="text-[#ffd7a8]">✦</span>
+                <span aria-hidden="true" class="hero-badge-star">✦</span>
               </span>
-              <span aria-hidden="true" class="h-px w-6 bg-gradient-to-l from-transparent to-white/60 sm:w-10"></span>
+              <span aria-hidden="true" class="hero-badge-line hero-badge-line-right h-px w-6 sm:w-10"></span>
             </div>
 
             <h1 class="hero-title mt-6">{SITE.brand}</h1>
-            <p class="hero-subtitle mt-4 text-[11px] uppercase text-white/65 sm:text-xs">{SITE.brandEn}</p>
+            <p class="hero-subtitle mt-4 text-[11px] uppercase sm:text-xs">{SITE.brandEn}</p>
 
-            <div aria-hidden="true" class="mt-6 flex items-center gap-2.5 text-[#ffd7a8]/85">
-              <span class="h-px w-12 bg-gradient-to-r from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
+            <div aria-hidden="true" class="hero-divider mt-6 flex items-center gap-2.5">
+              <span class="hero-divider-line hero-divider-line-left h-px w-12 sm:w-16"></span>
               <svg width="9" height="9" viewBox="0 0 10 10">
                 <path d="M5 0 10 5 5 10 0 5Z" fill="currentColor"></path>
               </svg>
-              <span class="h-px w-12 bg-gradient-to-l from-transparent to-[#ffd7a8]/60 sm:w-16"></span>
+              <span class="hero-divider-line h-px w-12 sm:w-16"></span>
             </div>
 
             <HeroTaglines tagline1={t.hero.tagline1} tagline2={t.hero.tagline2} />
@@ -542,7 +591,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   aria-label={t.social[link.id]}
                   title={t.social[link.id]}
                   data-hero-social-link={link.id}
-                  class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white/85 backdrop-blur-sm transition hover:border-white/55 hover:bg-white/20 hover:text-white"
+                  class="hero-social-link"
                 >
                   <SocialIcon id={link.id} />
                 </a>
@@ -572,7 +621,7 @@ const featuredPosts = allPosts.slice(0, 3);
 
           <a
             href="#home-content"
-            class="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2.5 text-[11px] font-medium tracking-[0.32em] text-white/70 transition hover:text-white"
+            class="hero-scroll absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2.5 text-[11px] font-medium tracking-[0.32em]"
           >
             <span aria-hidden="true" class="hero-scroll-line" />
             <span>{t.hero.scrollHint}</span>

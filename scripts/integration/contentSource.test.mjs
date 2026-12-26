@@ -217,6 +217,14 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const homeHtml = homeRes.text
     assert.ok(homeHtml.includes('验收友链 ACCEPT_FRIEND'), '友链应写入首页')
     assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '首页应包含默认标语')
+    assert.ok(
+      homeHtml.includes('data-hero') &&
+        homeHtml.includes('hero-sun') &&
+        homeHtml.includes('hero-aurora') &&
+        homeHtml.includes('hero-particles') &&
+        homeHtml.includes('data-overlay-theme="light"'),
+      '首页 Hero 应包含日/夜主题与动效层，Header 使用亮底叠加主题'
+    )
     assert.ok(homeHtml.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/">'), '首页应包含 canonical')
     assert.ok(
       homeHtml.includes('hreflang="zh-CN"') && homeHtml.includes('hreflang="en"') && homeHtml.includes('hreflang="x-default"'),
@@ -256,6 +264,10 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     const zhArticle = await get('/posts/photography-journey/')
     assert.equal(zhArticle.status, 200, '中文文章页应返回 200')
     assert.ok(zhArticle.text.includes('后台中文源·摄影之路（验收）'), '中文文章页应使用后台中文源标题')
+    assert.ok(
+      zhArticle.text.includes('data-overlay-theme="dark"'),
+      '文章页 Header 应保持深色横幅叠加主题'
+    )
     assert.ok(zhArticle.text.includes('BACKEND_ZH_BODY'), '中文文章页应使用后台中文源正文')
     assert.ok(!zhArticle.text.includes('The Photography Journey: From Gear to Style'), '中文文章页不应出现英文译文标题')
 
