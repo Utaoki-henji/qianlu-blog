@@ -12,6 +12,7 @@ on:
       - 'public/**'
       - 'astro.config.mjs'
       - 'package*.json'
+      - 'deploy/**'
       - '.github/workflows/deploy-site.yml'
   workflow_dispatch:
 
@@ -59,8 +60,8 @@ jobs:
 
       - name: 组装 SSR 部署目录
         shell: bash
-        # 服务器用 npm ci --omit=dev 安装生产依赖后直接运行 node server/entry.mjs，
-        # 因此上传目录同时包含 dist 内容（client/、server/）与 package.json、package-lock.json；
+        # 服务器用 npm ci --omit=dev 安装生产依赖后运行 npm start（node --env-file-if-exists=.env server/entry.mjs），
+        # 因此上传目录同时包含 dist 内容（client/、server/）、package.json、package-lock.json 与运行时配置 .env；
         # 不上传本地 node_modules。
         run: |
           set -euo pipefail
@@ -68,12 +69,14 @@ jobs:
           mkdir -p deploy-ssr
           cp -R dist/. deploy-ssr/
           cp package.json package-lock.json deploy-ssr/
+          cp deploy/ssr.env deploy-ssr/.env
           test -f deploy-ssr/server/entry.mjs
           test -d deploy-ssr/client
           test -d deploy-ssr/client/_astro
           test -f deploy-ssr/package.json
           test -f deploy-ssr/package-lock.json
-          echo "SSR 部署目录组装完成：deploy-ssr/（dist 内容 + package.json + package-lock.json）"
+          test -f deploy-ssr/.env
+          echo "SSR 部署目录组装完成：deploy-ssr/（dist 内容 + package.json + package-lock.json + .env）"
 
       - name: 校验部署配置
         id: config
