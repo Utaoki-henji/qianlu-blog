@@ -2,7 +2,7 @@ name: Deploy site
 
 # astro-trial 是 SSR 站点：CI 构建出 dist/client（静态资源）与 dist/server/entry.mjs（Node 服务），
 # 再组装 deploy-ssr/（dist 内容 + package.json + package-lock.json），通过显式 TLS 的 FTPS 同步到站点根下的 ssr/ 子目录，
-# 不触碰站点根其它文件；mirror 排除 ssr/node_modules，避免清理服务器上已安装的生产依赖。
+# 不触碰站点根其它文件；mirror 不使用 --delete，保留 ssr/node_modules 等服务器上已有文件。
 # 服务器需一次性配置 Nginx 反代 + 常驻 Node 进程（见 README「部署」）；部署完成后需重启 Node 进程。
 on:
   push:
@@ -111,8 +111,8 @@ jobs:
         if: steps.config.outputs.configured == 'true'
         # Pure-FTPd 用自签名证书，关闭证书校验但仍走显式 TLS，避免密码明文传输。
         # SSR 部署目录整体放到 <FTP_REMOTE_DIR>/ssr/（client/ + server/ + package.json + package-lock.json），
-        # mirror 只作用于该子目录，--delete 仅清理旧构建；站点根其它文件与 .well-known/.user.ini/.htaccess 不受影响。
-        # 排除 node_modules：服务器上的生产依赖由 npm ci --omit=dev 安装并保留，不被 mirror 删除或覆盖。
+        # mirror 只作用于该子目录且不使用 --delete：只增量覆盖本次上传的构建文件，
+        # 不会触碰站点根其它文件（.well-known/.user.ini/.htaccess）或 ssr/node_modules 等服务器自有文件。
         run: |
           SSR_DIR="${FTP_REMOTE_DIR%/}/ssr/"
           cat > /tmp/deploy.lftp <<EOF
@@ -126,10 +126,7 @@ jobs:
           set net:reconnect-interval-base 5
           set net:reconnect-interval-max 30
           set mirror:parallel-transfer-count 1
-          mirror -R --continue --delete --verbose \
-            --exclude-glob node_modules \
-            --exclude-glob node_modules/* \
-            deploy-ssr/ "$SSR_DIR"
+          mirror -R --continue --verbose deploy-ssr/ "$SSR_DIR"
           bye
           EOF
           ok=0
