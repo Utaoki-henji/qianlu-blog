@@ -14,9 +14,11 @@ interface Props {
   overlay?: boolean;
   /** overlay 模式下的底色主题：light 用于日间 Hero（亮底深字），dark 用于文章/关于等深色横幅 */
   overlayTheme?: 'light' | 'dark';
+  /** 是否显示分享入口（noindex 页面不分享） */
+  showShare?: boolean;
 }
 
-const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark' } = Astro.props;
+const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark', showShare = true } = Astro.props;
 const t = ui[lang];
 const searchCopy = SEARCH_COPY[lang];
 const langLinks = LANGS.filter((target) => target !== lang).map((target) => ({
@@ -111,6 +113,37 @@ const linkClass = (active: boolean, mobile = false) =>
             {searchCopy.shortcutHint}
           </kbd>
         </button>
+        {
+          showShare && (
+            <button
+              type="button"
+              data-share-open
+              aria-label={t.share.openAria}
+              aria-haspopup="dialog"
+              aria-controls="share-dialog"
+              aria-expanded="false"
+              title={t.share.label}
+              class="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--h-border)] px-2.5 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
+            >
+              <svg
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path>
+              </svg>
+              <span class="hidden sm:inline">{t.share.label}</span>
+            </button>
+          )
+        }
         {
           langLinks.map((link) => (
             <a

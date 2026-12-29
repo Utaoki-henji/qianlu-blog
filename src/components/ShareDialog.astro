@@ -1,0 +1,687 @@
+---
+import type { Lang } from '../i18n/ui';
+import { ui } from '../i18n/ui';
+import { buildQrPath, buildShareLinks } from '../lib/share';
+
+interface Props {
+  lang: Lang;
+  url: string;
+  title: string;
+  description: string;
+  image?: string;
+}
+
+const { lang, url, title, description, image } = Astro.props;
+const t = ui[lang].share;
+const links = buildShareLinks({ url, title, description, image });
+const qr = buildQrPath(url);
+const qrViewBox = qr.size + 8;
+const displayUrl = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+---
+
+<div
+  class="share-root"
+  data-share-root
+  data-share-url={url}
+  data-share-title={title}
+  data-share-text={description}
+  data-share-copied={t.copied}
+  data-share-copy-failed={t.copyFailed}
+>
+  <div class="share-backdrop" data-share-backdrop hidden></div>
+  <section
+    class="share-panel"
+    id="share-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="share-dialog-title"
+    data-share-dialog
+    hidden
+  >
+    <header class="share-head">
+      <div class="share-head-text">
+        <h2 id="share-dialog-title" class="share-title">{t.title}</h2>
+        <p class="share-subject">{title}</p>
+      </div>
+      <button type="button" class="share-close" data-share-close aria-label={t.close} title={t.close}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </header>
+
+    <div class="share-body">
+      <div class="share-qr-card">
+        <div class="share-qr" role="img" aria-label={t.qrAria.replace('{title}', title)}>
+          <svg viewBox={`0 0 ${qrViewBox} ${qrViewBox}`} shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+            <rect width={qrViewBox} height={qrViewBox} fill="#ffffff"></rect>
+            <path d={qr.path} transform="translate(4 4)" fill="#1a1225"></path>
+          </svg>
+        </div>
+        <div class="share-qr-copy">
+          <span class="share-qr-label">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M9.4 4.2C5.9 4.2 3 6.5 3 9.4c0 1.6.9 3 2.3 4l-.6 1.9 2.2-1.1c.8.2 1.6.4 2.5.4.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.8 0-3 2.9-5.4 6.6-5.4.3 0 .6 0 .9.1-.7-1.9-3-3.2-5.6-3.2Zm-2.2 3.5a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Zm4.4 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Z"></path>
+              <path d="M21 12.8c0-2.4-2.4-4.3-5.3-4.3s-5.3 1.9-5.3 4.3 2.4 4.3 5.3 4.3c.7 0 1.3-.1 1.9-.3l1.8.9-.5-1.6c1.2-.8 2.1-2 2.1-3.3Zm-7.1-.8a.7.7 0 1 1 0-1.4.7.7 0 0 1 0 1.4Zm3.7 0a.7.7 0 1 1 0-1.4.7.7 0 0 1 0 1.4Z"></path>
+            </svg>
+            {t.wechat}
+          </span>
+          <p class="share-qr-hint">{t.wechatHint}</p>
+        </div>
+      </div>
+
+      <div class="share-actions">
+        <button type="button" class="share-native" data-share-native hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 3v12"></path>
+            <path d="m7 8 5-5 5 5"></path>
+            <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path>
+          </svg>
+          {t.native}
+        </button>
+
+        <div class="share-grid">
+          <a
+            class="share-item share-item-weibo"
+            href={links.weibo}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M10.2 19.5c-3.9.4-7.2-1.4-7.5-4-.3-2.6 2.6-5.1 6.5-5.5 3.9-.4 7.2 1.4 7.5 4 .3 2.6-2.6 5.1-6.5 5.5Zm-1-2.2c1.7-.2 3-1.4 2.8-2.7-.1-1.3-1.6-2.2-3.3-2-1.7.2-3 1.4-2.8 2.7.1 1.3 1.6 2.2 3.3 2Zm-1.7-.6a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6Zm8.5-8.3a5.2 5.2 0 0 1 4.7 5.3.75.75 0 0 1-1.5-.1 3.7 3.7 0 0 0-3.3-3.7.75.75 0 0 1 .1-1.5Zm-.2-2.5a7.8 7.8 0 0 1 7.1 7.8.75.75 0 0 1-1.5-.1 6.3 6.3 0 0 0-5.7-6.2.75.75 0 0 1 .1-1.5Z"></path>
+            </svg>
+            <span>{t.platforms.weibo}</span>
+          </a>
+          <a
+            class="share-item share-item-tieba"
+            href={links.tieba}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="2" y="2" width="20" height="20" rx="6" fill="#3385ff"></rect>
+              <text x="12" y="16.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff" font-family="'PingFang SC','Microsoft YaHei',sans-serif">贴</text>
+            </svg>
+            <span>{t.platforms.tieba}</span>
+          </a>
+          <a
+            class="share-item share-item-qq"
+            href={links.qq}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M12 2.5c-3.1 0-5.2 2.5-5.2 5.6 0 .9-.1 1.7-.5 2.5-1.1 2-1.8 4-1.8 5.7 0 1.1.5 1.8 1.5 1.8.8 0 1.5-.4 2.1-.9.5.4 1.2.7 2 1-.3.6-.7 1.3-1.2 2-.3.4-.1.9.4.9 1.5 0 2.7-.8 3.5-1.7h.4c.8.9 2 1.7 3.5 1.7.5 0 .7-.5.4-.9-.5-.7-.9-1.4-1.2-2 .8-.3 1.5-.6 2-1 .6.5 1.3.9 2.1.9 1 0 1.5-.7 1.5-1.8 0-1.7-.7-3.7-1.8-5.7-.4-.8-.5-1.6-.5-2.5 0-3.1-2.1-5.6-5.2-5.6h.1Zm-2.1 4.9a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8Zm4.2 0a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8Zm-2.1 2.1c1 0 2 .5 2 1.1 0 .2-.2.3-.5.3-.5 0-.8-.4-1.5-.4s-1 .4-1.5.4c-.3 0-.5-.1-.5-.3 0-.6 1-1.1 2-1.1Z"></path>
+            </svg>
+            <span>{t.platforms.qq}</span>
+          </a>
+          <a
+            class="share-item share-item-qzone"
+            href={links.qzone}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="m12 2.6 2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5-4.9-4.5 6.6-.8L12 2.6Z"></path>
+            </svg>
+            <span>{t.platforms.qzone}</span>
+          </a>
+          <a
+            class="share-item share-item-facebook"
+            href={links.facebook}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M13.4 21v-7.4h2.5l.4-2.9h-2.9V8.8c0-.85.24-1.43 1.46-1.43h1.56V4.78c-.27-.04-1.2-.12-2.28-.12-2.26 0-3.8 1.38-3.8 3.9v2.14H8v2.9h2.34V21h3.06Z"></path>
+            </svg>
+            <span>{t.platforms.facebook}</span>
+          </a>
+          <a
+            class="share-item share-item-telegram"
+            href={links.telegram}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M21.3 4.1 2.9 11.2c-1.1.4-1.1 1.1-.2 1.4l4.6 1.4 1.8 5.5c.3.7.6.9 1.2.4l2.6-2.4 4.8 3.5c.9.5 1.4.2 1.6-.8l3-14.1c.3-1.2-.4-1.8-1-1.4Zm-4 4.2-7.7 7-.3 3.4-1.4-4.3 9.4-6.1Z"></path>
+            </svg>
+            <span>{t.platforms.telegram}</span>
+          </a>
+          <a
+            class="share-item share-item-x"
+            href={links.x}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-share-external
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.2-8.3L2 3h6.4l4.4 5.9L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z"></path>
+            </svg>
+            <span>{t.platforms.x}</span>
+          </a>
+          <button type="button" class="share-item share-item-copy" data-share-copy>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path>
+              <path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path>
+            </svg>
+            <span data-share-copy-label>{t.copy}</span>
+          </button>
+        </div>
+        <p class="share-url" title={url}>{displayUrl}</p>
+      </div>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite" data-share-status></p>
+  </section>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-share-root]');
+  if (root) {
+    const dialog = root.querySelector<HTMLElement>('[data-share-dialog]');
+    const backdrop = root.querySelector<HTMLElement>('[data-share-backdrop]');
+    const closeButton = root.querySelector<HTMLButtonElement>('[data-share-close]');
+    const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-share-open]'));
+    const copyButton = root.querySelector<HTMLButtonElement>('[data-share-copy]');
+    const copyLabel = root.querySelector<HTMLElement>('[data-share-copy-label]');
+    const nativeButton = root.querySelector<HTMLButtonElement>('[data-share-native]');
+    const status = root.querySelector<HTMLElement>('[data-share-status]');
+    const externalLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-share-external]'));
+
+    if (dialog && backdrop && closeButton) {
+      const shareUrl = root.dataset.shareUrl ?? location.href;
+      const shareTitle = root.dataset.shareTitle ?? document.title;
+      const shareText = root.dataset.shareText ?? '';
+      const copiedLabel = root.dataset.shareCopied ?? 'Copied';
+      const copyFailedLabel = root.dataset.shareCopyFailed ?? 'Copy failed';
+      const initialCopyLabel = copyLabel?.textContent ?? '';
+      let isOpen = false;
+      let lastFocused: HTMLElement | null = null;
+      let previousBodyOverflow = '';
+      let copyResetTimer: number | null = null;
+
+      const setStatus = (text: string) => {
+        if (status) status.textContent = text;
+      };
+
+      const open = () => {
+        if (isOpen) return;
+        isOpen = true;
+        lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        backdrop.hidden = false;
+        dialog.hidden = false;
+        root.dataset.open = 'true';
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'true'));
+        closeButton.focus();
+      };
+
+      const close = () => {
+        if (!isOpen) return;
+        isOpen = false;
+        root.dataset.open = 'false';
+        backdrop.hidden = true;
+        dialog.hidden = true;
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+        document.body.style.overflow = previousBodyOverflow;
+        lastFocused?.focus();
+      };
+
+      triggers.forEach((trigger) => trigger.addEventListener('click', open));
+      closeButton.addEventListener('click', close);
+      backdrop.addEventListener('click', close);
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isOpen) {
+          event.preventDefault();
+          close();
+        }
+      });
+
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusable = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((node) => node.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+
+      const fallbackCopy = (text: string): boolean => {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch {
+          ok = false;
+        }
+        area.remove();
+        return ok;
+      };
+
+      const markCopied = (ok: boolean) => {
+        if (!copyButton || !copyLabel) return;
+        if (ok) {
+          copyLabel.textContent = copiedLabel;
+          copyButton.dataset.copied = 'true';
+          setStatus(copiedLabel);
+          if (copyResetTimer) window.clearTimeout(copyResetTimer);
+          copyResetTimer = window.setTimeout(() => {
+            copyLabel.textContent = initialCopyLabel;
+            delete copyButton.dataset.copied;
+            setStatus('');
+          }, 1800);
+        } else {
+          setStatus(copyFailedLabel);
+        }
+      };
+
+      const copy = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(
+            () => markCopied(true),
+            () => markCopied(fallbackCopy(shareUrl))
+          );
+        } else {
+          markCopied(fallbackCopy(shareUrl));
+        }
+      };
+
+      copyButton?.addEventListener('click', copy);
+
+      if (nativeButton && typeof navigator.share === 'function') {
+        nativeButton.hidden = false;
+        nativeButton.addEventListener('click', () => {
+          navigator.share({ title: shareTitle, text: shareText, url: shareUrl }).then(
+            () => close(),
+            () => {}
+          );
+        });
+      }
+
+      externalLinks.forEach((link) => {
+        link.addEventListener('click', () => {
+          window.setTimeout(close, 0);
+        });
+      });
+    }
+  }
+</script>
+
+<style is:global>
+  .share-backdrop[hidden],
+  .share-panel[hidden],
+  .share-native[hidden] {
+    display: none;
+  }
+
+  .share-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 92;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .share-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 93;
+    width: min(540px, calc(100vw - 1.5rem));
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    transform: translate(-50%, -50%);
+    border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
+    border-radius: 1.15rem;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    padding: 1.1rem 1.15rem 1.15rem;
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.65),
+      0 24px 64px -20px rgb(60 32 92 / 0.35),
+      0 8px 22px -12px color-mix(in srgb, var(--accent) 36%, transparent);
+    animation: ms-share-pop 0.18s ease-out;
+  }
+
+  .dark .share-backdrop {
+    background: rgb(8 6 16 / 0.62);
+  }
+
+  .dark .share-panel {
+    border-color: color-mix(in srgb, #ffffff 18%, var(--line));
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 24px 64px -20px rgb(0 0 0 / 0.65),
+      0 8px 22px -12px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  @keyframes ms-share-pop {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -46%) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .share-panel {
+      animation: none;
+    }
+  }
+
+  .share-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.95rem;
+  }
+
+  .share-head-text {
+    min-width: 0;
+  }
+
+  .share-title {
+    margin: 0;
+    color: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .share-subject {
+    margin: 0.2rem 0 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+  }
+
+  .share-close {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, #ffffff 45%, var(--line));
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .share-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .share-close:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .share-body {
+    display: grid;
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: stretch;
+  }
+
+  .share-qr-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.8rem 0.7rem 0.85rem;
+    border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--surface-muted) 72%, transparent);
+  }
+
+  .dark .share-qr-card {
+    border-color: color-mix(in srgb, #ffffff 14%, var(--line));
+  }
+
+  .share-qr {
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0.4rem;
+    border-radius: 0.75rem;
+    background: #ffffff;
+    box-shadow: 0 6px 16px -10px rgb(60 32 92 / 0.35);
+  }
+
+  .share-qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .share-qr-copy {
+    text-align: center;
+  }
+
+  .share-qr-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .share-qr-label svg {
+    width: 1rem;
+    height: 1rem;
+    color: #07c160;
+  }
+
+  .share-qr-hint {
+    margin: 0.2rem 0 0;
+    color: var(--muted);
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .share-actions {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .share-native {
+    display: inline-flex;
+    width: 100%;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border: 0;
+    border-radius: 0.8rem;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition:
+      background 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .dark .share-native {
+    color: #21122c;
+  }
+
+  .share-native svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .share-native:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+  }
+
+  .share-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .share-item {
+    display: flex;
+    min-height: 4.15rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32rem;
+    padding: 0.55rem 0.3rem;
+    border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    color: var(--ink-soft);
+    font-family: inherit;
+    font-size: 0.73rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform 0.16s ease,
+      border-color 0.16s ease,
+      background 0.16s ease,
+      color 0.16s ease;
+  }
+
+  .dark .share-item {
+    border-color: color-mix(in srgb, #ffffff 14%, var(--line));
+  }
+
+  .share-item svg {
+    width: 1.32rem;
+    height: 1.32rem;
+    flex: none;
+    color: var(--item-tint, var(--accent));
+  }
+
+  .share-item-weibo {
+    --item-tint: #e6162d;
+  }
+
+  .share-item-tieba {
+    --item-tint: #3385ff;
+  }
+
+  .share-item-facebook {
+    --item-tint: #1877f2;
+  }
+
+  .share-item-qq {
+    --item-tint: #12b7f5;
+  }
+
+  .share-item-qzone {
+    --item-tint: #f6a623;
+  }
+
+  .share-item-telegram {
+    --item-tint: #26a5e4;
+  }
+
+  .share-item-x {
+    --item-tint: var(--ink);
+  }
+
+  .share-item-copy {
+    --item-tint: var(--accent);
+  }
+
+  .share-item:hover,
+  .share-item:focus-visible {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent-soft) 62%, transparent);
+    color: var(--ink);
+    transform: translateY(-1px);
+  }
+
+  .share-item[data-copied="true"] {
+    border-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .share-url {
+    margin: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.7rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 520px) {
+    .share-panel {
+      padding: 1rem;
+    }
+
+    .share-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .share-qr-card {
+      flex-direction: row;
+      align-items: center;
+      text-align: left;
+    }
+
+    .share-qr {
+      width: 7.4rem;
+      flex: none;
+    }
+
+    .share-qr-copy {
+      text-align: left;
+    }
+  }
+</style>

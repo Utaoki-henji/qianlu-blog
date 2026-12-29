@@ -248,6 +248,30 @@ export const ui = {
       sitemap: '站点地图',
       builtWith: '基于 Astro 构建'
     },
+    share: {
+      label: '分享',
+      openAria: '分享当前页面',
+      title: '分享此页',
+      close: '关闭',
+      native: '系统分享',
+      copy: '复制链接',
+      copied: '已复制',
+      copyFailed: '复制失败，请手动复制地址栏链接',
+      wechat: '微信',
+      wechatHint: '打开微信扫一扫，分享给好友或朋友圈',
+      articleShare: '分享这篇文章',
+      articleShareHint: '分享到其他平台',
+      qrAria: '{title} 的二维码',
+      platforms: {
+        weibo: '微博',
+        tieba: '贴吧',
+        qq: 'QQ 好友',
+        qzone: 'QQ 空间',
+        facebook: 'Facebook',
+        telegram: 'Telegram',
+        x: 'X'
+      }
+    },
     notFound: {
       title: '页面不存在',
       description: '你访问的页面可能已被移动或删除。',
@@ -490,6 +514,30 @@ export const ui = {
       rss: 'RSS Feed',
       sitemap: 'Sitemap',
       builtWith: 'Built with Astro'
+    },
+    share: {
+      label: 'Share',
+      openAria: 'Share this page',
+      title: 'Share this page',
+      close: 'Close',
+      native: 'System share',
+      copy: 'Copy link',
+      copied: 'Copied',
+      copyFailed: 'Copy failed — please copy the address manually',
+      wechat: 'WeChat',
+      wechatHint: 'Scan with WeChat to share with friends or Moments',
+      articleShare: 'Share this article',
+      articleShareHint: 'Share to other platforms',
+      qrAria: 'QR code for {title}',
+      platforms: {
+        weibo: 'Weibo',
+        tieba: 'Tieba',
+        qq: 'QQ',
+        qzone: 'Qzone',
+        facebook: 'Facebook',
+        telegram: 'Telegram',
+        x: 'X'
+      }
     },
     notFound: {
       title: 'Page not found',

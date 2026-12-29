@@ -10,6 +10,7 @@ import HeroTaglines from '../components/HeroTaglines.astro';
 import SocialIcon from '../components/SocialIcon.astro';
 import NotFoundContent from '../components/NotFoundContent.astro';
 import GalleryGrid from '../components/GalleryGrid.tsx';
+import ShareInline from '../components/ShareInline.astro';
 import { HTML_LANG, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { formatDate, formatMonth, readingMinutes } from '../lib/format';
@@ -899,7 +900,7 @@ const featuredPosts = allPosts.slice(0, 3);
           />
           <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div class="min-w-0 space-y-6">
-              <article class="card min-w-0 p-5 sm:p-9">
+              <article class="card min-w-0 p-5 sm:p-9" data-no-tilt>
                 {postOutdated && postLastUpdated && (
                   <div class="article-outdated" role="note" data-post-outdated>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -924,6 +925,13 @@ const featuredPosts = allPosts.slice(0, 3);
                       </a>
                     ))}
                   </div>
+                  <ShareInline
+                    lang={lang}
+                    url={postCanonicalUrl}
+                    title={pageTitle}
+                    description={pageDescription}
+                    image={ogImage ? new URL(ogImage, site).href : undefined}
+                  />
                   <a href={postsHref} class="mt-5 inline-flex text-sm font-medium text-accent hover:underline">
                     ← {t.posts.backToList}
                   </a>
