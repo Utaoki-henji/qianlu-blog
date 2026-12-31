@@ -1,11 +1,12 @@
 ---
+import '@fontsource-variable/inter/opsz.css';
+import '@fontsource-variable/noto-sans-sc/wght.css';
 import '../styles/global.css';
-import '../styles/glass-fx.css';
-import '../styles/click-fx.css';
+import '../styles/navigation-motion.css';
+import navigationMotion from '../lib/navigation-motion.js?raw';
+import { motionStyles } from '../components/portfolio/lib/motion';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import ClickEffect from '../components/ClickEffect.astro';
-import ShareDialog from '../components/ShareDialog.astro';
 import { DEFAULT_LANG, HTML_LANG, LANGS, OG_LOCALE, ui, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
@@ -31,9 +32,9 @@ interface Props {
   jsonLd?: Record<string, unknown>[];
   noindex?: boolean;
   hasAlternates?: boolean;
-  /** 首页全屏 Hero：头部透明叠在首屏大图上，主内容区不套默认宽度容器 */
+  /** 首页与带封面文章共用通栏布局，导航叠在首屏上 */
   heroOverlay?: boolean;
-  /** 头部透明叠加时的底色主题：light（日间 Hero 亮底）或 dark（文章/关于深色横幅） */
+  /** 首屏导航跟随主题，带封面文章的深色遮罩始终配浅色文字 */
   overlayTheme?: 'light' | 'dark';
   /** 主内容区不套默认宽度容器（页面自行处理通栏横幅与内部容器） */
   wide?: boolean;
@@ -88,7 +89,7 @@ const websiteLd = {
   name: SITE.brand,
   alternateName: SITE.brandEn,
   url: site.href,
-  description: ui.zh.siteDescription,
+  description: ui[lang].siteDescription,
   inLanguage: LANGS.map((item) => HTML_LANG[item]),
   author: { '@id': new URL('/#person', site).href }
 };
@@ -99,13 +100,6 @@ const structuredData = [
   ...jsonLd.map((item) => ({ '@context': 'https://schema.org', ...item }))
 ];
 
-const siteBgStars = Array.from({ length: 18 }, (_, i) => ({
-  x: ((i * 43 + 9) % 96) + 2,
-  y: ((i * 61 + 17) % 92) + 3,
-  s: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
-  d: ((i * 11) % 40) / 10,
-  t: (3 + ((i * 7) % 5)).toFixed(1)
-}));
 ---
 
 <!doctype html>
@@ -116,10 +110,10 @@ const siteBgStars = Array.from({ length: 18 }, (_, i) => ({
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
 
+    <style is:inline set:html={motionStyles} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={SITE.author} />
-    <meta name="baidu-site-verification" content="codeva-XcmNypliH1" />
     {!noindex && <link rel="canonical" href={canonical} />}
 
     {
@@ -155,376 +149,91 @@ const siteBgStars = Array.from({ length: 18 }, (_, i) => ({
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
-    <meta name="theme-color" content="#f6f1e9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#181411" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 
     <!-- 首帧前应用主题，避免暗色模式闪白 -->
     <script is:inline>
       (function () {
-        try {
-          var stored = localStorage.getItem('qianlu.theme');
-          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-          document.documentElement.classList.toggle('dark', dark);
-        } catch (e) {}
+        var stored;
+        try { stored = localStorage.getItem('qianlu.theme'); } catch {}
+        var dark = stored ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+
+        var media = matchMedia('(prefers-reduced-motion: reduce)');
+        var navigationEntry = performance.getEntriesByType?.('navigation')[0];
+        if (!location.hash && navigationEntry?.type === 'navigate') {
+          document.documentElement.dataset.fresh = '';
+        }
+        if (!location.hash && !media.matches && navigationEntry?.type !== 'back_forward') {
+          document.documentElement.dataset.intro = '';
+          var clearIntro = function () { delete document.documentElement.dataset.intro; };
+          media.addEventListener?.('change', clearIntro, { once: true });
+          window.addEventListener('pagehide', clearIntro, { once: true });
+          window.addEventListener('focusin', clearIntro, { once: true });
+        }
       })();
     </script>
 
+    <script is:inline set:html={navigationMotion} />
+
     {structuredData.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
   </head>
-  <body class="min-h-screen bg-bg text-ink antialiased">
-    <div class="site-bg" aria-hidden="true">
-      <div class="site-bg-photo" aria-hidden="true"></div>
-      <div class="site-bg-photo-mask" aria-hidden="true"></div>
-      <div class="site-bg-grid" data-bg-depth="2"></div>
-      <div class="site-bg-hills" data-bg-depth="3"></div>
-      <div class="site-bg-aurora-curtain site-bg-aurora-curtain-a" data-bg-depth="3"></div>
-      <div class="site-bg-aurora-curtain site-bg-aurora-curtain-b" data-bg-depth="4"></div>
-      <div class="site-bg-aurora" data-bg-depth="4"></div>
-      <div class="site-bg-ribbon site-bg-ribbon-a" data-bg-depth="5">
-        <svg viewBox="0 0 1440 600" preserveAspectRatio="none" fill="none">
-          <defs>
-            <linearGradient id="site-ribbon-a" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" style="stop-color: var(--site-ribbon-1)" stop-opacity="0.55"></stop>
-              <stop offset="48%" style="stop-color: var(--site-ribbon-2)" stop-opacity="0.42"></stop>
-              <stop offset="100%" style="stop-color: var(--site-ribbon-3)" stop-opacity="0.5"></stop>
-            </linearGradient>
-            <linearGradient id="site-ribbon-a-edge" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0"></stop>
-              <stop offset="38%" stop-color="#ffffff" stop-opacity="0.85"></stop>
-              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.12"></stop>
-            </linearGradient>
-          </defs>
-          <path
-            d="M-80 260 C 220 90 420 430 720 260 C 1020 90 1220 390 1520 190 L 1520 500 C 1220 680 1020 400 720 540 C 420 680 220 380 -80 540 Z"
-            fill="url(#site-ribbon-a)"
-          ></path>
-          <path
-            d="M-80 260 C 220 90 420 430 720 260 C 1020 90 1220 390 1520 190"
-            stroke="url(#site-ribbon-a-edge)"
-            stroke-width="3"
-          ></path>
-          <path
-            d="M-80 540 C 220 380 420 680 720 540 C 1020 400 1220 680 1520 500"
-            stroke="#ffffff"
-            stroke-opacity="0.4"
-            stroke-width="1.6"
-          ></path>
-        </svg>
-      </div>
-      <div class="site-bg-ribbon site-bg-ribbon-b" data-bg-depth="6">
-        <svg viewBox="0 0 1440 600" preserveAspectRatio="none" fill="none">
-          <defs>
-            <linearGradient id="site-ribbon-b" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" style="stop-color: var(--site-ribbon-3)" stop-opacity="0.5"></stop>
-              <stop offset="50%" style="stop-color: var(--site-ribbon-1)" stop-opacity="0.42"></stop>
-              <stop offset="100%" style="stop-color: var(--site-ribbon-2)" stop-opacity="0.5"></stop>
-            </linearGradient>
-          </defs>
-          <path
-            d="M-80 360 C 220 520 420 200 720 360 C 1020 520 1220 240 1520 420 L 1520 650 L -80 650 Z"
-            fill="url(#site-ribbon-b)"
-          ></path>
-          <path
-            d="M-80 360 C 220 520 420 200 720 360 C 1020 520 1220 240 1520 420"
-            stroke="#ffffff"
-            stroke-opacity="0.55"
-            stroke-width="2.4"
-          ></path>
-        </svg>
-      </div>
-      <div class="site-bg-filament site-bg-filament-a" data-bg-depth="4">
-        <svg viewBox="0 0 1440 500" preserveAspectRatio="none" fill="none">
-          <defs>
-            <linearGradient id="site-filament-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" style="stop-color: var(--site-ribbon-1)" stop-opacity="0.15"></stop>
-              <stop offset="42%" stop-color="#ffffff" stop-opacity="0.8"></stop>
-              <stop offset="70%" style="stop-color: var(--site-ribbon-2)" stop-opacity="0.65"></stop>
-              <stop offset="100%" style="stop-color: var(--site-ribbon-3)" stop-opacity="0.2"></stop>
-            </linearGradient>
-          </defs>
-          <path
-            d="M-60 420 C 280 300 520 140 760 250 C 1000 360 1220 120 1500 60"
-            stroke="url(#site-filament-grad)"
-            stroke-width="4"
-            stroke-linecap="round"
-          ></path>
-          <path
-            d="M-60 428 C 280 308 520 148 760 258 C 1000 368 1220 128 1500 68"
-            stroke="#ffffff"
-            stroke-opacity="0.55"
-            stroke-width="1.5"
-            stroke-linecap="round"
-          ></path>
-        </svg>
-      </div>
-      <div class="site-bg-rings site-bg-rings-a" data-bg-depth="3">
-        <svg viewBox="0 0 640 640" fill="none">
-          <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1" stroke-dasharray="2 12"></circle>
-          <circle cx="320" cy="320" r="262" stroke="currentColor" stroke-width="0.8" stroke-dasharray="60 26"></circle>
-          <circle cx="320" cy="320" r="210" stroke="currentColor" stroke-width="0.7" stroke-dasharray="1 16"></circle>
-        </svg>
-      </div>
-      <div class="site-bg-rings site-bg-rings-b" data-bg-depth="3">
-        <svg viewBox="0 0 640 640" fill="none">
-          <circle cx="320" cy="320" r="298" stroke="currentColor" stroke-width="0.9" stroke-dasharray="26 22"></circle>
-          <circle cx="320" cy="320" r="228" stroke="currentColor" stroke-width="0.7" stroke-dasharray="4 14"></circle>
-          <circle cx="320" cy="16" r="4" fill="currentColor"></circle>
-        </svg>
-      </div>
-      <div class="site-bg-stars" data-bg-depth="4">
-        {siteBgStars.map((star) => (
-          <span
-            class="site-bg-star"
-            style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-delay:${star.d}s;animation-duration:${star.t}s`}
-          />
-        ))}
-      </div>
-      <div class="site-bg-sheen" data-bg-depth="4"></div>
-      <div class="site-bg-vignette"></div>
-      <div class="site-bg-noise"></div>
-    </div>
-    <ClickEffect />
-    <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} overlayTheme={overlayTheme} showShare={!noindex} />
-    {
-      !noindex && (
-        <ShareDialog lang={lang} url={canonical} title={title} description={description} image={ogImageUrl} />
-      )
-    }
+  <body class="flex min-h-screen flex-col bg-cream text-ink antialiased">
+    <Header lang={lang} activeNav={activeNav} switchBasePath={switchBasePath ?? basePath} overlay={heroOverlay} overlayTheme={overlayTheme} />
     <main
       class:list={[
-        'relative z-10 flex-1',
-        heroOverlay || wide ? 'w-full' : 'mx-auto w-full max-w-6xl px-4 pb-8 pt-28 sm:px-6 sm:pb-10 md:pt-24'
+        'min-w-0 flex-1',
+        activeNav === 'gallery' && 'gallery-page',
+        heroOverlay || wide ? 'w-full' : 'container mx-auto w-full px-4 pt-24 pb-20 sm:px-6 lg:px-8'
       ]}
     >
-      <slot />
+      {heroOverlay || wide ? <slot /> : <div class="mx-auto max-w-6xl"><slot /></div>}
     </main>
     <Footer lang={lang} />
 
-    <!-- 卡片与 Hero 交互：单一全局指针坐标驱动所有 .card 光斑/翘动与 Hero 分层视差 -->
-    <script is:inline>
-      (function () {
-        if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-        var hero = document.querySelector('[data-hero]');
-        var heroLayers =
-          hero && !reduce ? Array.prototype.slice.call(hero.querySelectorAll('[data-hero-layer]')) : [];
-        var siteBg = document.querySelector('.site-bg');
-        var bgLayers =
-          siteBg && !reduce ? Array.prototype.slice.call(siteBg.querySelectorAll('[data-bg-depth]')) : [];
-        if (cards.length === 0 && heroLayers.length === 0 && bgLayers.length === 0) return;
+    <script>
+      import { bindPressFeedback } from '../components/portfolio/lib/press';
+      import { observeEntrances } from '../lib/scrollEntrance';
+      import { observePlaceholder } from '../lib/placeholder';
+      import { bindDisclosures } from '../lib/disclosures';
 
-        var MAX_TILT = 14;
-        var GLOW_REACH = 28;
-        var pointerX = 0;
-        var pointerY = 0;
-        var insideWindow = false;
-        var frame = 0;
-        var heroTargetX = 0;
-        var heroTargetY = 0;
-        var heroX = 0;
-        var heroY = 0;
-        var bgTargetX = 0;
-        var bgTargetY = 0;
-        var bgX = 0;
-        var bgY = 0;
+      observeEntrances();
+      const syncVisibility = () => document.documentElement.toggleAttribute('data-backgrounded', document.hidden);
+      document.addEventListener('visibilitychange', syncVisibility);
+      syncVisibility();
 
-        // 预计算每张卡片的嵌套深度：嵌套卡片（如时间线卡、关于页链接/社交/项目卡）只让最内层翘动
-        var depths = cards.map(function (card) {
-          var depth = 0;
-          for (var parent = card.parentElement; parent; parent = parent.parentElement) {
-            if (parent.classList && parent.classList.contains('card')) depth++;
+      bindPressFeedback();
+      bindDisclosures();
+
+      document.querySelectorAll<HTMLImageElement>('[data-image-frame] img').forEach((image) => {
+        const frame = image.closest('[data-image-frame]')!;
+        const placeholder = frame.querySelector<HTMLElement>('[data-slot="skeleton"]');
+        const stopPlaceholder = !image.complete ? observePlaceholder(placeholder) : undefined;
+        const finish = async () => {
+          // 缓存命中的图片保持原样，只有正在等待的图片需要在解码后撤掉占位。
+          if (image.naturalWidth && frame.classList.contains('is-loading')) {
+            try { await image.decode(); } catch { /* 切换来源时可能已经成功显示 */ }
           }
-          return depth;
-        });
-
-        function clamp(value, min, max) {
-          return Math.max(min, Math.min(max, value));
-        }
-
-        function resetTilt(card) {
-          card.removeAttribute('data-tilting');
-          card.style.setProperty('--rx', '0deg');
-          card.style.setProperty('--ry', '0deg');
-          card.style.setProperty('--lift', '0px');
-          card.style.setProperty('--zoom', '1');
-        }
-
-        function resetCard(card) {
-          card.removeAttribute('data-glare');
-          card.style.setProperty('--mx', '50%');
-          card.style.setProperty('--my', '50%');
-          resetTilt(card);
-        }
-
-        function resetHero() {
-          heroTargetX = 0;
-          heroTargetY = 0;
-          heroX = 0;
-          heroY = 0;
-          for (var i = 0; i < heroLayers.length; i++) {
-            heroLayers[i].style.setProperty('--hero-tx', '0px');
-            heroLayers[i].style.setProperty('--hero-ty', '0px');
+          if (!image.isConnected || !image.complete) return;
+          frame.classList.remove('is-loading');
+          if (!image.naturalWidth) frame.setAttribute('data-image-error', '');
+          stopPlaceholder?.();
+          placeholder?.remove();
+          const preview = frame.closest('[data-home-photo]');
+          if (preview && !image.naturalWidth) {
+            const gallery = preview.closest('#gallery');
+            preview.remove();
+            if (gallery && !gallery.querySelector('[data-home-photo]')) gallery.remove();
           }
+        };
+        if (image.complete) finish();
+        else {
+          frame.classList.add('is-loading');
+          image.addEventListener('load', finish, { once: true });
+          image.addEventListener('error', finish, { once: true });
         }
-
-        function clearAll() {
-          insideWindow = false;
-          for (var i = 0; i < cards.length; i++) resetCard(cards[i]);
-          resetHero();
-          bgTargetX = 0;
-          bgTargetY = 0;
-          bgX = 0;
-          bgY = 0;
-          for (var b = 0; b < bgLayers.length; b++) {
-            bgLayers[b].style.setProperty('--bg-tx', '0px');
-            bgLayers[b].style.setProperty('--bg-ty', '0px');
-          }
-        }
-
-        function update() {
-          frame = 0;
-          if (!insideWindow) return;
-
-          var geometry = [];
-          var tiltTarget = -1;
-          var tiltDepth = -1;
-          var tiltArea = Infinity;
-          for (var i = 0; i < cards.length; i++) {
-            var card = cards[i];
-            var rect = card.getBoundingClientRect();
-            var width = rect.width;
-            var height = rect.height;
-            var valid = width > 0 && height > 0;
-            var contains =
-              valid &&
-              pointerX >= rect.left &&
-              pointerX <= rect.right &&
-              pointerY >= rect.top &&
-              pointerY <= rect.bottom;
-            var near =
-              valid &&
-              pointerX >= rect.left - GLOW_REACH &&
-              pointerX <= rect.right + GLOW_REACH &&
-              pointerY >= rect.top - GLOW_REACH &&
-              pointerY <= rect.bottom + GLOW_REACH;
-            geometry.push({ rect: rect, width: width, height: height, near: near });
-            if (contains && !card.hasAttribute('data-no-tilt')) {
-              var area = width * height;
-              if (depths[i] > tiltDepth || (depths[i] === tiltDepth && area < tiltArea)) {
-                tiltDepth = depths[i];
-                tiltArea = area;
-                tiltTarget = i;
-              }
-            }
-          }
-
-          for (var j = 0; j < cards.length; j++) {
-            var el = cards[j];
-            var info = geometry[j];
-            if (!info.near) {
-              if (
-                el.hasAttribute('data-glare') ||
-                el.hasAttribute('data-tilting') ||
-                el.style.getPropertyValue('--mx') !== '50%' ||
-                el.style.getPropertyValue('--my') !== '50%'
-              ) {
-                resetCard(el);
-              }
-              continue;
-            }
-            var r = info.rect;
-            var px = clamp((pointerX - r.left) / info.width, -0.35, 1.35);
-            var py = clamp((pointerY - r.top) / info.height, -0.35, 1.35);
-            el.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
-            el.style.setProperty('--my', (py * 100).toFixed(1) + '%');
-            el.setAttribute('data-glare', 'true');
-            if (!reduce && j === tiltTarget && !el.hasAttribute('data-no-tilt')) {
-              var tx = clamp((pointerX - r.left) / info.width, 0, 1);
-              var ty = clamp((pointerY - r.top) / info.height, 0, 1);
-              el.style.setProperty('--ry', ((tx - 0.5) * MAX_TILT).toFixed(2) + 'deg');
-              el.style.setProperty('--rx', ((0.5 - ty) * MAX_TILT).toFixed(2) + 'deg');
-              el.style.setProperty('--lift', '-8px');
-              el.style.setProperty('--zoom', '1.03');
-              el.setAttribute('data-tilting', 'true');
-            } else if (el.hasAttribute('data-tilting')) {
-              resetTilt(el);
-            }
-          }
-
-          if (heroLayers.length && hero) {
-            var hrect = hero.getBoundingClientRect();
-            if (hrect.width > 0 && hrect.height > 0) {
-              heroTargetX = clamp(((pointerX - hrect.left) / hrect.width - 0.5) * 2, -1, 1);
-              heroTargetY = clamp(((pointerY - hrect.top) / hrect.height - 0.5) * 2, -1, 1);
-            }
-            heroX += (heroTargetX - heroX) * 0.14;
-            heroY += (heroTargetY - heroY) * 0.14;
-            var settled = Math.abs(heroTargetX - heroX) < 0.001 && Math.abs(heroTargetY - heroY) < 0.001;
-            if (settled) {
-              heroX = heroTargetX;
-              heroY = heroTargetY;
-            }
-            for (var k = 0; k < heroLayers.length; k++) {
-              var layer = heroLayers[k];
-              var depth = parseFloat(layer.getAttribute('data-depth')) || 0;
-              layer.style.setProperty('--hero-tx', (heroX * depth).toFixed(2) + 'px');
-              layer.style.setProperty('--hero-ty', (heroY * depth).toFixed(2) + 'px');
-            }
-            if (!settled) schedule();
-          }
-
-          if (bgLayers.length && window.innerWidth > 0 && window.innerHeight > 0) {
-            bgTargetX = clamp((pointerX / window.innerWidth - 0.5) * 2, -1, 1);
-            bgTargetY = clamp((pointerY / window.innerHeight - 0.5) * 2, -1, 1);
-            bgX += (bgTargetX - bgX) * 0.08;
-            bgY += (bgTargetY - bgY) * 0.08;
-            var bgSettled = Math.abs(bgTargetX - bgX) < 0.001 && Math.abs(bgTargetY - bgY) < 0.001;
-            if (bgSettled) {
-              bgX = bgTargetX;
-              bgY = bgTargetY;
-            }
-            for (var b = 0; b < bgLayers.length; b++) {
-              var bgLayer = bgLayers[b];
-              var bgDepth = parseFloat(bgLayer.getAttribute('data-bg-depth')) || 0;
-              bgLayer.style.setProperty('--bg-tx', (bgX * bgDepth).toFixed(2) + 'px');
-              bgLayer.style.setProperty('--bg-ty', (bgY * bgDepth).toFixed(2) + 'px');
-            }
-            if (!bgSettled) schedule();
-          }
-        }
-
-        function schedule() {
-          if (!frame) frame = window.requestAnimationFrame(update);
-        }
-
-        function onPointerMove(e) {
-          if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-          pointerX = e.clientX;
-          pointerY = e.clientY;
-          insideWindow = true;
-          schedule();
-        }
-
-        function onPointerOut(e) {
-          if (e.relatedTarget) return;
-          clearAll();
-        }
-
-        window.addEventListener('pointermove', onPointerMove, { passive: true });
-        window.addEventListener('pointerdown', onPointerMove, { passive: true });
-        window.addEventListener('pointerout', onPointerOut, { passive: true });
-        window.addEventListener('blur', clearAll);
-        window.addEventListener('scroll', function () {
-          if (insideWindow) schedule();
-        }, { passive: true });
-        window.addEventListener('resize', function () {
-          if (insideWindow) schedule();
-        }, { passive: true });
-        document.addEventListener('visibilitychange', function () {
-          if (document.hidden) clearAll();
-        });
-      })();
+      });
     </script>
 
     <!--

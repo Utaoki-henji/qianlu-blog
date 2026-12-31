@@ -1,4 +1,10 @@
 ---
+import { ArrowRight, ArrowUpRight, History } from 'lucide-react';
+import { displayVersion } from '../data/toolChanges';
+import { cn } from './portfolio/lib/utils';
+import { badgeVariants } from './portfolio/ui/badge';
+import { buttonVariants } from './portfolio/ui/button';
+import { Skeleton } from './portfolio/ui/skeleton';
 import type { Tool } from '../data/tools';
 import type { Lang } from '../i18n/ui';
 import { ui } from '../i18n/ui';
@@ -7,41 +13,65 @@ import { localizePath } from '../i18n/utils';
 interface Props {
   tool: Tool;
   lang: Lang;
+  heading?: 'h2' | 'h3';
 }
 
-const { tool, lang } = Astro.props;
+const { tool, lang, heading: Heading = 'h2' } = Astro.props;
 const t = ui[lang];
 const content = tool.content[lang];
+const version = displayVersion(tool.changes);
+const name = lang === 'zh' ? tool.name : tool.englishName;
 const href = localizePath(`/tools/${tool.slug}/`, lang);
 ---
 
-<article class="card card-hover group overflow-hidden">
-  <a href={href} class="block">
-    <div class="relative aspect-[16/9] overflow-hidden border-b border-line bg-surface-muted">
-      <img
-        src={tool.cover}
-        alt={t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName)}
-        loading="lazy"
-        decoding="async"
-        class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-      />
-      <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-medium text-ink-soft ring-1 ring-line backdrop-blur">
-        v{tool.version}
-      </span>
-    </div>
-    <div class="p-5">
-      <div class="flex items-baseline gap-2">
-        <h2 class="text-lg font-bold text-ink transition-colors group-hover:text-accent">{tool.name}</h2>
-        <span class="text-sm text-muted">{tool.englishName}</span>
-      </div>
-      <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">{content.summary}</p>
-      <div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span class="tag-chip">{tool.language}</span>
-        <span class="tag-chip">{tool.license}</span>
-        <span class="ml-auto inline-flex items-center gap-1 font-medium text-accent">
-          {t.tools.viewDetail} <span aria-hidden="true">→</span>
-        </span>
+<article class="@container card card-lift relative isolate overflow-hidden" data-slot="card" data-preview-path={href}>
+  <div class="grid gap-0 lg:@min-[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div class="bg-cream flex items-center justify-center p-8">
+      <div class="bg-ink/5 rounded-card relative block w-full overflow-hidden" data-image-frame data-preview-cover>
+        <Skeleton className="absolute inset-0 rounded-none" />
+        <img
+          src={tool.cover}
+          alt={tool.coverAlt?.[lang] ?? (tool.slug === 'nikki-doctor' ? t.tools.sampleCover : t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName))}
+          loading="lazy"
+          decoding="async"
+          class="relative aspect-video w-full object-cover transition-opacity"
+        />
       </div>
     </div>
-  </a>
+    <div class="flex min-w-0 flex-col justify-center">
+      <div class="flex flex-col space-y-1.5 p-6">
+        <div class="mb-2 flex flex-wrap items-baseline gap-2">
+          <Heading class="text-2xl leading-tight font-semibold tracking-tight transition-colors">
+            <span class="inline-block" lang="zh-CN" data-preview-title={lang === 'zh' || undefined}>{tool.name}</span>{' '}
+            <span class="inline-block" lang="en" data-preview-title={lang === 'en' || undefined}>{tool.englishName}</span>
+          </Heading>
+          <span class={cn(badgeVariants({ variant: 'secondary' }), 'gap-1.5')}>
+            v{version.version} · {t.tools.status[version.status]}
+          </span>
+        </div>
+        <p class="text-ink/75 line-clamp-3 text-base leading-relaxed">{content.summary}</p>
+      </div>
+      <div class="p-6 pt-0">
+        <p class="text-ink/65 text-sm">{tool.language} · {tool.license}</p>
+        <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <a href={href} class="primary-link rounded-full after:absolute after:inset-0" aria-label={`${t.tools.viewDetail} · ${name}`}>
+            <span data-slot="button" class={buttonVariants({ size: 'lg' })}>
+              {t.tools.viewDetail}
+              <ArrowRight aria-hidden="true" />
+            </span>
+          </a>
+          <a href={`${href}#changelog`} aria-label={`${t.tools.changelog} · ${name}`}
+            class="relative z-10 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-clay motion-link">
+            <History className="size-4" aria-hidden="true" /> {t.tools.changelog}
+          </a>
+          {tool.website && (
+            <a href={tool.website} target="_blank" rel="noopener noreferrer"
+              class="relative z-10 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-clay motion-link">
+              {t.about.projects[tool.slug].name} <ArrowUpRight className="size-4" aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
 </article>

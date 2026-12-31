@@ -1,0 +1,208 @@
+---
+import { X, ZoomIn, ZoomOut } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+---
+<dialog id="ms-viewer" class="site-dialog" aria-labelledby="ms-image-name">
+  <div class="ms-window">
+    <header>
+      <span id="ms-image-name"></span>
+      <button type="button" class="press-glow" data-zoom aria-pressed="false" aria-label={zh ? '原始尺寸' : 'Original size'}>
+        <ZoomIn size={21} aria-hidden="true" /><ZoomOut size={21} aria-hidden="true" />
+      </button>
+      <button type="button" class="viewer-close" data-close aria-label={zh ? '关闭预览' : 'Close preview'}>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </header>
+    <div class="ms-viewport" data-zoom-frame tabindex="0" role="group" aria-labelledby="ms-image-name">
+      <div class="ms-image"></div>
+      <p role="status" hidden>{zh ? '截图加载失败，请稍后重试。' : 'Could not load this image. Try again later.'}</p>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { keepPreview, movePhoto, stopPhotoMotion } from '../portfolio/lib/photo-motion';
+  import { duration } from '../portfolio/lib/motion';
+  import { playFrames, stopPanel } from '../../lib/panel';
+
+  const dialog = document.querySelector<HTMLDialogElement>('#ms-viewer');
+  if (dialog?.showModal) {
+    const panel = dialog.querySelector<HTMLElement>('.ms-window')!;
+    const title = dialog.querySelector<HTMLElement>('#ms-image-name')!;
+    const zoom = dialog.querySelector<HTMLButtonElement>('[data-zoom]')!;
+    const viewport = dialog.querySelector<HTMLElement>('.ms-viewport')!;
+    const layer = dialog.querySelector<HTMLElement>('.ms-image')!;
+    const message = viewport.querySelector('p')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
+    let opener: HTMLAnchorElement | null = null;
+
+    // 原图尺寸使用可滚动的真实布局。变换只负责衔接两帧，缩放后仍能原生滚动和复制。
+    const setSize = (full: boolean, point?: MouseEvent) => {
+      if (zoom.disabled || dialog.hasAttribute('data-closing')) return;
+      const before = layer.getBoundingClientRect();
+      const box = viewport.getBoundingClientRect();
+      if (!box.width || !before.width || !before.height) return;
+      stopPanel(layer);
+      zoom.setAttribute('aria-pressed', String(full));
+      viewport.classList.toggle('full', full);
+      if (full) {
+        // 连点反向缩放时，先按当前可见像素求取落点，再扣掉外层开场动画的缩放。
+        const x = point ? point.clientX : box.left + box.width / 2;
+        const y = point ? point.clientY : box.top + box.height / 2;
+        viewport.scrollLeft = (x - before.left) / before.width * layer.offsetWidth - (x - box.left) / box.width * viewport.offsetWidth;
+        viewport.scrollTop = (y - before.top) / before.height * layer.offsetHeight - (y - box.top) / box.height * viewport.offsetHeight;
+      } else {
+        viewport.scrollTo(0, 0);
+      }
+      const after = layer.getBoundingClientRect();
+      if (!after.width || !before.width) return;
+      const dx = (before.left - after.left) * viewport.offsetWidth / box.width;
+      const dy = (before.top - after.top) * viewport.offsetHeight / box.height;
+      playFrames(layer, [
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + before.width / after.width + ')' },
+        { transform: 'none' }
+      ], duration.base, 'enter');
+    };
+    const syncZoom = () => {
+      const image = layer.querySelector('img');
+      if (!dialog.open || !image || image.hidden) return;
+      const fits = viewport.offsetWidth >= image.naturalWidth;
+      if (fits) {
+        stopPanel(layer);
+        viewport.classList.remove('full');
+        zoom.setAttribute('aria-pressed', 'false');
+        if (document.activeElement === zoom) close.focus({ preventScroll: true });
+      }
+      zoom.disabled = fits;
+    };
+    const sizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncZoom) : null;
+    const reset = () => {
+      sizeObserver?.disconnect();
+      stopPhotoMotion(panel);
+      stopPanel(layer);
+      const img = layer.querySelector('img');
+      if (img) {
+        img.onclick = img.onload = img.onerror = null;
+        stopPanel(img);
+      }
+      layer.replaceChildren();
+      viewport.classList.remove('full');
+      viewport.removeAttribute('aria-busy');
+      dialog.removeAttribute('data-closing');
+      panel.inert = false;
+      zoom.setAttribute('aria-pressed', 'false');
+    };
+    const finish = () => {
+      const target = opener;
+      opener = null;
+      dialog.close();
+      reset();
+      target?.focus({ preventScroll: true });
+    };
+    const dismiss = () => {
+      if (!dialog.open || dialog.hasAttribute('data-closing')) return;
+      if (viewport.classList.contains('full')) setSize(false);
+      movePhoto(panel, opener, false, finish);
+      if (dialog.open) {
+        dialog.setAttribute('data-closing', '');
+        panel.inert = true;
+      }
+    };
+    zoom.onclick = () => setSize(!viewport.classList.contains('full'));
+    close.onclick = dismiss;
+    dialog.onclick = event => { if (event.target === dialog) dismiss(); };
+    dialog.oncancel = event => { event.preventDefault(); dismiss(); };
+    dialog.onclose = () => { if (!dialog.open && opener) { opener = null; reset(); } };
+    window.addEventListener('pagehide', () => { if (dialog.open) finish(); });
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-screenshot]')) {
+      link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button || dialog.open) return;
+        const source = link.querySelector('img')!;
+        const width = Number(source.getAttribute('width')), height = Number(source.getAttribute('height'));
+        if (!width || !height) return;
+        event.preventDefault();
+        opener = link;
+        panel.style.setProperty('--image-width', width + 'px');
+        panel.style.setProperty('--image-ratio', String(width / height));
+        const preview = keepPreview(layer, link) ?? link.querySelector('canvas');
+        // 切换标签后立刻放大时，目标图可能尚未加载，沿用用户刚才看到的画面。
+        if (preview && preview.parentElement !== layer) {
+          const copy = document.createElement('canvas');
+          copy.className = 'viewer-layer';
+          copy.width = preview.width;
+          copy.height = preview.height;
+          copy.setAttribute('aria-hidden', 'true');
+          copy.getContext('2d')?.drawImage(preview, 0, 0);
+          layer.append(copy);
+        }
+        const img = new Image();
+        title.textContent = img.alt = source.alt;
+        message.hidden = true;
+        viewport.setAttribute('aria-busy', 'true');
+        img.hidden = zoom.disabled = true;
+        img.decoding = 'async';
+        img.onerror = () => {
+          if (!img.isConnected) return;
+          viewport.setAttribute('aria-busy', 'false');
+          message.hidden = false;
+          img.remove();
+        };
+        img.onload = async () => {
+          try { await img.decode(); } catch { /* 已成功加载的图片仍可用 */ }
+          if (!img.isConnected || dialog.hasAttribute('data-closing')) return;
+          img.hidden = false;
+          syncZoom();
+          sizeObserver?.observe(viewport);
+          viewport.setAttribute('aria-busy', 'false');
+          playFrames(img, [{ opacity: 0 }, { opacity: 1 }], duration.base, 'ui', () => layer.querySelector('canvas')?.remove());
+        };
+        img.onclick = e => setSize(!viewport.classList.contains('full'), e);
+        layer.append(img);
+        img.src = link.href;
+        dialog.showModal();
+        close.focus({ preventScroll: true });
+        movePhoto(panel, link, true);
+      });
+    }
+  }
+</script>
+
+<style>
+  #ms-viewer[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; --dim: .78; }
+  #ms-viewer[data-closing]::backdrop { transition-duration: var(--duration-base); }
+  #ms-viewer[data-closing] .ms-window { pointer-events: none; }
+  #ms-viewer[data-closing] header { opacity: 0; }
+  .ms-window {
+    min-width: 0;
+    width: min(calc(100% - 1.5rem), 96vw, var(--image-width), calc((95dvh - 3.25rem) * var(--image-ratio)));
+    color: var(--ink);
+  }
+  header {
+    display: flex; align-items: center; padding: .25rem .5rem .25rem 1rem; font-size: .86rem; gap: .5rem;
+    background: var(--surface); border-radius: 1rem 1rem 0 0;
+  }
+  header span { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; }
+  @media (hover: hover) and (pointer: fine) { button:enabled:hover { background: var(--surface-muted); } }
+  button:disabled { opacity: .45; }
+  [data-zoom] :global(svg) { grid-area: 1 / 1; }
+  [aria-pressed="true"] :global(svg:first-child), [aria-pressed="false"] :global(svg:last-child) { opacity: 0; scale: .8; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-zoom] :global(svg) { transition: scale var(--duration-base) var(--motion-enter), opacity var(--duration-fast); }
+  }
+  .ms-viewport {
+    position: relative; aspect-ratio: var(--image-ratio); overflow: clip; overscroll-behavior: contain;
+    border-radius: 0 0 1rem 1rem; background: var(--surface-muted);
+  }
+  .ms-viewport:focus-visible { outline-offset: -3px; }
+  .ms-viewport.full { overflow: auto; }
+  .ms-image { position: relative; width: 100%; aspect-ratio: var(--image-ratio); transform-origin: 0 0; }
+  .full .ms-image { width: var(--image-width); }
+  .ms-image :global(img:not([hidden])) { position: relative; display: block; width: 100%; height: 100%; }
+  .ms-window:has([data-zoom]:enabled) .ms-image :global(img) { cursor: zoom-in; }
+  .ms-window:has([data-zoom]:enabled) .full :global(img) { cursor: zoom-out; }
+  p { position: absolute; inset: auto .75rem .75rem; background: var(--surface); padding: .75rem; border-radius: .75rem; }
+</style>

@@ -1,0 +1,92 @@
+---
+import { Archive, Camera, QrCode, Terminal } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import Choice from './Choice.astro';
+
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const cases = [
+  {
+    id: 'photo', icon: Camera, label: zh ? '游戏原片' : 'Photos',
+    stable: zh ? '读取拍摄地点、游戏时间、镜头和 EXIF。' : 'Read the location, game time, lens settings and EXIF.',
+    source: zh ? '区分普通、打卡、拼图和 DIY 照片。拼图可读出模板、布局和最多 128 张子图的参数。'
+      : 'Identify regular, check-in, collage and DIY shots. Read a collage template, layout and settings for up to 128 photos.',
+    method: 'decode-many', input: '{ ids, includeDetails: true }'
+  },
+  {
+    id: 'share', icon: QrCode, label: zh ? '分享码' : 'Codes',
+    stable: zh ? '解析搭配码和家园码。查看服饰、图案和配饰需要对应的本地原文。'
+      : 'Read outfit and home codes. Clothing, patterns and accessories require the matching local data.',
+    source: zh ? '从图片二维码提取分享码，读取分享历史。相机码能直接还原镜头参数。'
+      : 'Extract codes from QR images and read share history. Camera codes contain lens settings you can read offline.',
+    method: 'share-qr-parse', input: '{ id }'
+  },
+  {
+    id: 'archive', icon: Archive, label: zh ? '参数备份' : 'Backups',
+    stable: zh ? 'v1 默认省略照片 UID 和账号字节。搭配原文可能随文件一起导出。'
+      : 'Version 1 omits photo UIDs and account bytes by default. Raw outfit data may remain.',
+    source: zh ? '选择 v2 可保存相机参数，默认递归移除账号、角色 ID、路径和原文。另可转换 ParamBox 清单。'
+      : 'Choose v2 for camera data. It removes accounts, character IDs, paths and raw payloads by default, even in nested fields. You can also convert ParamBox manifests.',
+    method: 'params-export', input: '{ items, formatVersion: 2 }'
+  }
+];
+---
+<figure data-decoder aria-label={zh ? '对照两个版本的离线解码器' : 'Compare offline decoder versions'}>
+  <div class="ms-picker" role="group" style="--choices:3" aria-label={zh ? '选择输入类型' : 'Choose an input'}>
+    {cases.map(item => (
+      <Choice name="ms-decoder" value={item.id} label={item.label} icon={item.icon} selected={item.id === 'photo'}>
+        <div data-decoder-case={item.id}>
+          <dl>
+            <div>
+              <dt>1.1.0 <span>{zh ? '3.0.0 正式版' : 'Stable 3.0.0'}</span></dt>
+              <dd>{item.stable}</dd>
+            </div>
+            <div>
+              <dt>1.2.0 <span>{zh ? '主分支源码' : 'Main branch'}</span></dt>
+              <dd>{item.source}</dd>
+            </div>
+          </dl>
+          <div class="call">
+            <b><Terminal size={16} aria-hidden="true" />{zh ? '1.2.0 调用示例' : 'Example call in 1.2.0'}</b>
+            <code>await ctx.handlers.callOther(<wbr />'nikki.decoder', <em>'{item.method}'</em>, {item.input})</code>
+          </div>
+        </div>
+      </Choice>
+    ))}
+  </div>
+</figure>
+<style>
+  figure {
+    margin-block: 1.4rem; padding: clamp(.6rem, 2vw, 1.3rem);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem;
+    font-size: .96rem; line-height: 1.6; container-type: inline-size;
+  }
+  dl > div { display: grid; grid-template-columns: 8.75rem 1fr; gap: 1rem; padding: .6rem .5rem .8rem; }
+  dt { position: relative; padding-left: 1.35rem; font: 650 1.12rem/1.25 var(--font-mono); color: var(--ink); }
+  dt::before {
+    position: absolute; content: ''; top: .3rem; left: 0; width: .7rem; height: .7rem;
+    border: 2px solid var(--accent); border-radius: 50%;
+  }
+  dl > div:first-child dt::before { background: var(--accent); }
+  dl > div:first-child dt::after {
+    position: absolute; content: ''; top: 1rem; bottom: -1.7rem; left: .35rem;
+    border-inline-start: 1px dashed var(--accent);
+  }
+  dt span { display: block; margin-top: .25rem; font: 530 .85rem/1.4 var(--font-sans, sans-serif); color: var(--muted); }
+  .call { margin-top: .6rem; padding: .8rem 1rem; border-radius: .75rem; background: var(--surface-muted); }
+  b { display: flex; gap: .5rem; align-items: center; color: var(--ink); font-size: .83rem; }
+  .call code {
+    display: block; padding: 0; margin-top: .3rem; background: none; border: 0;
+    color: var(--ink-soft); overflow-wrap: anywhere; font-size: .85rem;
+  }
+  .call em { color: var(--accent); font-weight: 650; font-style: normal; }
+  @container (max-width: 460px) {
+    dl > div { display: block; position: relative; padding-inline: .25rem; }
+    dt { position: static; display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .7rem; }
+    dt span { margin: 0; }
+    dt::before { top: .95rem; left: .25rem; }
+    dl > div:first-child dt::after { top: 1.65rem; bottom: -.95rem; left: .6rem; }
+    dd { padding: .3rem 0 0 1.35rem; }
+    .call { padding: .7rem; }
+  }
+</style>

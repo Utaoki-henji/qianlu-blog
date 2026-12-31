@@ -67,3 +67,9 @@ export function postLabel(lang: Lang, key: keyof typeof ui.zh.posts, vars?: Reco
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 }
+
+export function postCountLabel(lang: Lang, count: number, key: 'articlesIn' | 'timelineCount' = 'articlesIn'): string {
+  const labels = ui[lang].posts;
+  if (count === 1 && 'singlePost' in labels) return labels.singlePost;
+  return postLabel(lang, key, { count });
+}

@@ -1,0 +1,89 @@
+---
+import { ArrowUpRight, ChevronDown, Film, MapPin, ScanLine, Settings2, Share2 } from 'lucide-react';
+import { market } from '../../data/meow';
+import { editorSource, pluginGroups } from '../../data/meowPlugins';
+import type { Lang } from '../../i18n/ui';
+import Choice from './Choice.astro';
+import PluginEditor from './PluginEditor.astro';
+import PluginPreview from './PluginPreview.astro';
+import PluginSteps from './PluginSteps.astro';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const icons = { pick: ScanLine, create: Film, recap: MapPin, share: Share2, system: Settings2 };
+---
+<div class="ms-plugins-head">
+  <p>{zh ? '默认界面和离线解码器已内置。展开 14 款选装工具，试试示例照片和数据。演示不会读写本机文件或连接设备。' : 'The interface and offline decoder are built in. Explore 14 optional tools with sample photos and data. The demos never access your files or connect to devices.'}</p>
+  <a class="motion-link" href={market} target="_blank" rel="noopener noreferrer">
+    {zh ? '打开插件市场' : 'Visit Plugin Market'}<ArrowUpRight size={16} aria-hidden="true" />
+  </a>
+</div>
+<div class="ms-picker plugin-groups" style="--choices:5" role="group" aria-label={zh ? '插件用途' : 'Plugin categories'}>
+  {pluginGroups.map(group => (
+    <Choice name="ms-plugins" value={group.id} label={group.title[lang]} icon={icons[group.id]} selected={group.id === 'pick'}>
+      <div class="catalog">
+        {group.plugins.map((plugin, index) => (
+          <details data-plugin={plugin.id} name={'ms-catalog-' + group.id} open={index === 0}>
+            <summary>
+              <span><strong>{plugin.name[lang]}</strong><span>{plugin.use[lang]}</span></span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <div class="disclosure-content"><div class="shelf">
+              <div data-plugin-demo={plugin.id}>
+                {plugin.id === 'editor' ? <PluginEditor lang={lang} />
+                  : group.id === 'share' || group.id === 'system' ? <PluginSteps lang={lang} plugin={plugin} />
+                  : <PluginPreview lang={lang} id={plugin.id} />}
+              </div>
+              <div class="copy">
+                <div class="sources">
+                  {plugin.market && <span>{zh ? '市场版' : 'Market'} {plugin.market}</span>}
+                  {plugin.signed && <span>{zh ? '独立签名包' : 'Signed ZIP'} {plugin.signed}</span>}
+                  {'reference' in plugin && <a class="motion-link" href={plugin.reference} target="_blank" rel="noopener noreferrer">
+                    {zh ? '查看参考插件源码' : 'View example source'}<ArrowUpRight size={16} aria-hidden="true" />
+                  </a>}
+                </div>
+                <p>{plugin.detail[lang]}</p>
+                {plugin.id === 'editor' && <a class="motion-link" href={editorSource} target="_blank" rel="noopener noreferrer">
+                  {zh ? '12 月 29 日纳入 dev 分支的源码' : 'Source added to dev on December 29'}<ArrowUpRight size={16} aria-hidden="true" />
+                </a>}
+              </div>
+            </div></div>
+          </details>
+        ))}
+      </div>
+    </Choice>
+  ))}
+</div>
+<p class="foot">{zh
+  ? '插件与客户端分别更新。市场版核对至 2026 年 12 月 30 日，独立签名包依据 12 月 28 日的资料。安装前请核对版本和权限。'
+  : 'Plugin versions are independent of the client. Market listings were checked on December 30, 2026. Signed ZIPs follow the December 28 guide. Review compatibility and permissions before installing.'}</p>
+
+<style>
+  .ms-plugins-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem 1.5rem; margin: -.5rem 0 1.3rem; }
+  .ms-plugins-head p { flex: 1 1 22rem; }
+  p, summary span span { color: var(--ink-soft); line-height: 1.7; text-wrap: pretty; }
+  a { display: inline-flex; align-items: center; min-height: 44px; gap: .35rem; font-weight: 560; color: var(--accent); }
+  .catalog { border-bottom: 1px solid var(--line); }
+  details { border-top: 1px solid var(--line); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding-block: 1rem; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary strong { font-size: 1.13rem; font-weight: 640; letter-spacing: -.015em; margin-inline-end: .9rem; }
+  summary span span { font-size: .95rem; }
+  summary :global(svg), a :global(svg) { flex: none; }
+  details[open] summary :global(svg) { rotate: 180deg; }
+  summary:hover, details[open] summary strong { color: var(--accent); }
+  .shelf { display: grid; grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); gap: clamp(1.2rem, 3vw, 2.5rem); align-items: start; padding: .3rem 0 1.5rem; }
+  .sources { display: flex; margin-bottom: .85rem; align-items: center; flex-wrap: wrap; gap: .45rem; font-size: .85rem; }
+  .sources span { background: var(--surface-muted); padding: .35rem .65rem; border-radius: .5rem; }
+  .copy > a { margin-top: .5rem; font-size: .92rem; }
+  .foot { margin-top: 1.25rem; color: var(--muted); font-size: .85rem; }
+  @media (max-width: 767px) {
+    .shelf { grid-template-columns: minmax(0,1fr); gap: 1rem; }
+    summary span span { display: block; margin-top: .25rem; }
+    [data-plugin-demo] { width: min(100%, 460px); justify-self: center; }
+  }
+  @media (max-width: 639px) {
+    .plugin-groups :global(.ms-choice) { font-size: clamp(.72rem, 3.2vw, .88rem); }
+  }
+</style>

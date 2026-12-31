@@ -3,18 +3,22 @@ import type { Lang } from '../i18n/ui';
 import { ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import { TOOLS } from '../data/tools';
+import { displayVersion } from '../data/toolChanges';
 import { SITE } from '../data/site';
 import { runningDays } from '../lib/siteInfo';
 import type { FriendLink, SitePost, SiteStats } from '../lib/content';
+import { ChevronDown } from 'lucide-react';
 
 interface Props {
   lang: Lang;
   posts: SitePost[];
   friends?: FriendLink[];
   stats?: SiteStats | null;
+  collapsible?: boolean;
+  showTools?: boolean;
 }
 
-const { lang, posts, friends = [], stats = null } = Astro.props;
+const { lang, posts, friends = [], stats = null, collapsible = false, showTools = true } = Astro.props;
 const t = ui[lang];
 const activeDays = runningDays(SITE.startedAt);
 
@@ -28,188 +32,271 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeC
 const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---
 
-<aside class="space-y-5">
-  <section class="card p-5 text-center" data-sidebar-profile>
-    <div class="relative mx-auto h-20 w-20" data-sidebar-avatar>
-      <span
-        aria-hidden="true"
-        class="absolute inset-0 grid place-items-center rounded-full bg-accent-soft text-2xl font-bold text-accent ring-1 ring-line"
-      >
-        {SITE.brand.slice(0, 1)}
-      </span>
-      <img
-        src={SITE.avatar}
-        alt={SITE.brand}
-        loading="lazy"
-        decoding="async"
-        referrerpolicy="no-referrer"
-        class="relative h-20 w-20 rounded-full border border-line object-cover shadow-sm"
-        onerror="this.remove()"
-      />
-    </div>
-    <h2 class="sr-only">{t.sidebar.aboutTitle}</h2>
-    <p class="mt-3 text-base font-bold text-ink">{SITE.brand}</p>
-    <p class="mt-1 text-xs text-muted">{t.sidebar.tagline}</p>
-    <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4" data-sidebar-stats>
-      <div class="flex flex-col items-center">
-        <dt class="text-xs text-muted">{t.sidebar.statsPosts}</dt>
-        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-sidebar-stat="posts">{posts.length}</dd>
+<aside class="min-w-0 space-y-6">
+  <div id={collapsible ? 'home-sidebar-main' : undefined} class="space-y-6">
+    <section class="card p-6 text-center" data-sidebar-profile>
+      <div class="relative mx-auto h-20 w-20" data-sidebar-avatar>
+        <span
+          aria-hidden="true"
+          class="absolute inset-0 grid place-items-center rounded-full bg-accent-soft text-2xl font-bold text-accent ring-1 ring-line"
+        >
+          {SITE.brand.slice(0, 1)}
+        </span>
+        <img
+          src={SITE.avatar}
+          width="80" height="80"
+          alt={SITE.brand}
+          loading="lazy"
+          decoding="async"
+          referrerpolicy="no-referrer"
+          class="relative h-20 w-20 rounded-full border border-line object-cover shadow-sm"
+          onerror="this.remove()"
+        />
       </div>
-      <div class="flex flex-col items-center">
-        <dt class="text-xs text-muted">{t.sidebar.statsTags}</dt>
-        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-sidebar-stat="tags">{tags.length}</dd>
-      </div>
-      <div class="flex flex-col items-center">
-        <dt class="text-xs text-muted">{t.sidebar.statsCategories}</dt>
-        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-sidebar-stat="categories">{
-            categories.length
-          }</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="card p-5">
-    <h2 class="widget-title">{t.sidebar.toolsTitle}</h2>
-    <ul class="space-y-3">
-      {
-        TOOLS.map((tool) => (
-          <li>
-            <a href={localizePath(`/tools/${tool.slug}/`, lang)} class="group flex items-center gap-3">
-              <img src={tool.cover} alt="" class="h-11 w-16 shrink-0 rounded-md border border-line object-cover" loading="lazy" />
-              <span class="min-w-0">
-                <span class="block text-sm font-semibold text-ink transition group-hover:text-accent">{tool.name}</span>
-                <span class="block truncate text-xs text-muted">{tool.englishName} · v{tool.version}</span>
-              </span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
-
-  {
-    categories.length > 0 && (
-      <section class="card p-5">
-        <h2 class="widget-title">{t.sidebar.categoriesTitle}</h2>
-        <ul class="space-y-1.5">
-          {categories.map(([category, count]) => (
-            <li>
-              <a
-                href={localizePath(`/categories/${category}/`, lang)}
-                class="flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-ink-soft transition hover:bg-surface-muted hover:text-accent"
-              >
-                <span>{category}</span>
-                <span class="rounded-full bg-surface-muted px-2 text-xs text-muted">{count}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
-
-  {
-    tags.length > 0 && (
-      <section class="card p-5">
-        <h2 class="widget-title">{t.sidebar.tagsTitle}</h2>
-        <div class="flex flex-wrap gap-2">
-          {tags.map(([tag, count]) => (
-            <a href={localizePath(`/tags/${tag}/`, lang)} class="tag-chip">
-              #{tag}
-              <span class="text-muted">{count}</span>
-            </a>
-          ))}
+      <h2 class="sr-only">{t.sidebar.aboutTitle}</h2>
+      <p class="mt-4 text-lg font-semibold text-ink">{SITE.brand}</p>
+      <p class="mt-1 text-sm leading-relaxed text-muted">{t.sidebar.tagline}</p>
+      <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4" data-sidebar-stats>
+        <div class="flex flex-col items-center">
+          <dt class="text-xs text-muted">{t.sidebar.statsPosts}</dt>
+          <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-sidebar-stat="posts">{posts.length}</dd>
         </div>
-      </section>
-    )
-  }
+        <div class="flex flex-col items-center">
+          <dt class="text-xs text-muted">{t.sidebar.statsTags}</dt>
+          <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-sidebar-stat="tags">{tags.length}</dd>
+        </div>
+        <div class="flex flex-col items-center">
+          <dt class="text-xs text-muted">{t.sidebar.statsCategories}</dt>
+          <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-sidebar-stat="categories">{
+              categories.length
+            }</dd>
+        </div>
+      </dl>
+    </section>
 
-  <section class="card p-5">
-    <h2 class="widget-title">{t.sidebar.linksTitle}</h2>
-    {
-      friends.length > 0 ? (
+    {showTools && (
+      <section class="card p-6">
+        <h2 class="widget-title">{t.sidebar.toolsTitle}</h2>
         <ul class="space-y-3">
-          {friends.map((friend) => (
-            <li>
-              <a
-                href={friend.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex items-center gap-2.5"
-              >
-                {friend.avatar ? (
-                  <img
-                    src={friend.avatar}
-                    alt=""
-                    loading="lazy"
-                    class="h-8 w-8 shrink-0 rounded-full border border-line object-cover"
-                  />
-                ) : (
-                  <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent ring-1 ring-line">
-                    {friend.name.slice(0, 1)}
-                  </span>
-                )}
-                <span class="min-w-0">
-                  <span class="block truncate text-sm font-semibold text-ink transition group-hover:text-accent">
-                    {friend.name}
-                  </span>
-                  {friend.description && (
-                    <span class="block truncate text-xs text-muted">{friend.description}</span>
-                  )}
-                </span>
-              </a>
-            </li>
-          ))}
+          {
+            TOOLS.map((tool) => {
+              const version = displayVersion(tool.changes);
+              return (
+                <li>
+                  <a href={localizePath(`/tools/${tool.slug}/`, lang)} data-preview-link class="sidebar-link group flex items-center gap-3">
+                    <img data-preview-cover src={tool.cover} alt="" width="64" height="44" class="h-11 w-16 shrink-0 rounded-btn border border-line object-cover" loading="lazy" />
+                    <span class="min-w-0">
+                      <span data-preview-title class="block text-sm font-semibold text-ink transition-colors group-hover:text-accent">
+                        {lang === 'zh' ? tool.name : tool.englishName}
+                      </span>
+                      <span class="block text-xs text-muted">v{version.version} · {t.tools.status[version.status]}</span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })
+          }
         </ul>
-      ) : (
-        <p class="text-sm leading-relaxed text-muted">{t.links.existingEmpty}</p>
+      </section>
+    )}
+
+    {
+      categories.length > 0 && (
+        <section class="card p-6">
+          <h2 class="widget-title">{t.sidebar.categoriesTitle}</h2>
+          <ul class="space-y-1.5">
+            {categories.map(([category, count]) => (
+              <li>
+                <a
+                  href={localizePath(`/categories/${category}/`, lang)}
+                  class="sidebar-link flex items-center justify-between rounded-btn px-2 py-1.5 text-sm text-ink-soft hover:bg-surface-muted hover:text-accent"
+                >
+                  <span>{category}</span>
+                  <span class="rounded-full bg-surface-muted px-2 text-xs text-muted">{count}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       )
     }
-    <a
-      href={localizePath('/links/', lang)}
-      class="mt-4 inline-flex text-sm font-medium text-accent hover:underline"
-    >
-      {t.sidebar.linksApply} →
-    </a>
-  </section>
+  </div>
 
-  <section class="card p-5" data-site-info>
-    <h2 class="widget-title">{t.sidebar.siteInfoTitle}</h2>
-    <dl class="grid grid-cols-2 gap-3">
-      <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
-        <dt class="text-xs text-muted">{t.sidebar.siteInfo.runningDays}</dt>
-        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="running-days">
-          {activeDays}
-          <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.daysUnit}</span>
-        </dd>
-      </div>
+  {collapsible && (
+    <button type="button" hidden aria-expanded="false" aria-controls="home-sidebar-info"
+      class="sidebar-toggle card group flex min-h-12 w-full items-center justify-between gap-2 px-5 py-3 text-sm font-medium text-ink-soft hover:text-accent">
+      <span class="lg:hidden">{t.sidebar.collapsed}</span>
+      <span class="hidden lg:inline">{t.sidebar.more}</span>
+      <ChevronDown className="size-4 transition-transform group-aria-expanded:rotate-180" aria-hidden="true" />
+    </button>
+  )}
+
+  <div id={collapsible ? 'home-sidebar-info' : undefined} class="space-y-6">
+    {
+      tags.length > 0 && (
+        <section class="card p-6">
+          <h2 class="widget-title">{t.sidebar.tagsTitle}</h2>
+          <div class="flex flex-wrap gap-2">
+            {tags.map(([tag, count]) => (
+              <a href={localizePath(`/tags/${tag}/`, lang)} class="tag-chip">
+                #{tag}
+                <span class="text-muted">{count}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    <section class="card p-6">
+      <h2 class="widget-title">{t.sidebar.linksTitle}</h2>
       {
-        stats && (
-          <>
-            <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
-              <dt class="text-xs text-muted">{t.sidebar.siteInfo.totalViews}</dt>
-              <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="total-views">
-                {stats.totalViews}
-                <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
-              </dd>
-            </div>
-            <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
-              <dt class="text-xs text-muted">{t.sidebar.siteInfo.todayViews}</dt>
-              <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="today-views">
-                {stats.todayViews}
-                <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
-              </dd>
-            </div>
-          </>
+        friends.length > 0 ? (
+          <ul class="space-y-3">
+            {friends.map((friend) => (
+              <li>
+                <a
+                  href={friend.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="sidebar-link group flex items-center gap-2.5"
+                >
+                  {friend.avatar ? (
+                    <img
+                      src={friend.avatar}
+                      width="32" height="32"
+                      alt=""
+                      loading="lazy"
+                      class="h-8 w-8 shrink-0 rounded-full border border-line object-cover"
+                    />
+                  ) : (
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent ring-1 ring-line">
+                      {friend.name.slice(0, 1)}
+                    </span>
+                  )}
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm font-semibold text-ink transition group-hover:text-accent">
+                      {friend.name}
+                    </span>
+                    {friend.description && (
+                      <span class="block truncate text-xs text-muted">{friend.description}</span>
+                    )}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="text-sm leading-relaxed text-muted">{t.links.existingEmpty}</p>
         )
       }
-      <div class="rounded-lg border border-line bg-surface-muted/50 px-3 py-2.5">
-        <dt class="text-xs text-muted">{t.sidebar.siteInfo.posts}</dt>
-        <dd class="mt-1 text-lg font-bold leading-none text-ink" data-site-info="posts">
-          {posts.length}
-          <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.postsUnit}</span>
-        </dd>
-      </div>
-    </dl>
-  </section>
+      <a
+        href={localizePath('/links/', lang)}
+        class="mt-4 inline-flex text-sm font-medium text-accent motion-link"
+      >
+        {t.sidebar.linksApply} →
+      </a>
+    </section>
+
+    <section class="card p-6" data-site-info>
+      <h2 class="widget-title">{t.sidebar.siteInfoTitle}</h2>
+      <dl class="grid grid-cols-2 gap-3">
+        <div class="rounded-btn border border-hairline bg-pine/5 px-3 py-2.5">
+          <dt class="text-xs text-muted">{t.sidebar.siteInfo.runningDays}</dt>
+          <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-site-info="running-days">
+            {activeDays}
+            <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.daysUnit}</span>
+          </dd>
+        </div>
+        {
+          stats && (
+            <>
+              <div class="rounded-btn border border-hairline bg-pine/5 px-3 py-2.5">
+                <dt class="text-xs text-muted">{t.sidebar.siteInfo.totalViews}</dt>
+                <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-site-info="total-views">
+                  {stats.totalViews}
+                  <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
+                </dd>
+              </div>
+              <div class="rounded-btn border border-hairline bg-pine/5 px-3 py-2.5">
+                <dt class="text-xs text-muted">{t.sidebar.siteInfo.todayViews}</dt>
+                <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-site-info="today-views">
+                  {stats.todayViews}
+                  <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.viewsUnit}</span>
+                </dd>
+              </div>
+            </>
+          )
+        }
+        <div class="rounded-btn border border-hairline bg-pine/5 px-3 py-2.5">
+          <dt class="text-xs text-muted">{t.sidebar.siteInfo.posts}</dt>
+          <dd class="mt-1 text-lg font-semibold leading-none text-ink" data-site-info="posts">
+            {posts.length}
+            <span class="ml-0.5 text-xs font-medium text-muted">{t.sidebar.siteInfo.postsUnit}</span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </div>
 </aside>
+
+{collapsible && (
+  <script is:inline>
+    // pagereveal 可能早于模块执行。先排好卡片和折叠按钮，避免图库快照落在视口外。
+    // 禁用脚本时内容默认展开，模块延迟或失败时按钮仍可切换。
+    (() => {
+      const toggle = document.querySelector('.sidebar-toggle');
+      const main = document.getElementById('home-sidebar-main');
+      const info = document.getElementById('home-sidebar-info');
+      const desktop = matchMedia('(min-width: 64rem)');
+      function layout() {
+        const open = toggle.getAttribute('aria-expanded') === 'true';
+        const anchor = desktop.matches ? info : main;
+        const focused = document.activeElement === toggle;
+        if (toggle.nextElementSibling !== anchor) anchor.before(toggle);
+        if (focused || (!open && !desktop.matches && main.contains(document.activeElement))) {
+          toggle.focus({ preventScroll: true });
+        }
+        main.inert = main.hidden = !open && !desktop.matches;
+        info.inert = info.hidden = !open;
+        toggle.setAttribute('aria-controls', desktop.matches ? info.id : main.id + ' ' + info.id);
+      }
+      layout();
+      desktop.addEventListener('change', layout);
+      toggle.hidden = false;
+      toggle.onclick = () => {
+        toggle.setAttribute('aria-expanded', String(info.hidden));
+        layout();
+      };
+    })();
+  </script>
+)}
+
+<script>
+  import { movePanel, stopPanel } from '../lib/panel';
+
+  const toggle = document.querySelector<HTMLButtonElement>('.sidebar-toggle');
+  if (toggle) {
+    const main = document.getElementById('home-sidebar-main')!;
+    const info = document.getElementById('home-sidebar-info')!;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    // 断点切换时内联脚本已同步布局，清掉尚未完成的高度补间。
+    desktop.addEventListener('change', () => {
+      stopPanel(main);
+      stopPanel(info);
+    });
+    toggle.onclick = () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(open));
+      for (const panel of desktop.matches ? [info] : [main, info]) {
+        if (!open && panel.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+        panel.hidden = false;
+        panel.inert = !open;
+        movePanel(panel, open, {
+          fold: true, from: 'translateY(calc(-4px * var(--motion-distance)))',
+          done: () => { panel.hidden = !open; },
+        });
+      }
+    };
+  }
+</script>

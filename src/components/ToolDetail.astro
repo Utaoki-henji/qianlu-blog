@@ -1,0 +1,267 @@
+---
+import { ArrowLeft, ArrowRight, ArrowUpRight, Blocks, ChevronDown, Code2, Download, KeyRound, Monitor, Terminal } from 'lucide-react';
+import type { Tool } from '../data/tools';
+import { displayVersion } from '../data/toolChanges';
+import type { SitePost } from '../lib/content';
+import { localizePath } from '../i18n/utils';
+import ToolChangelog from './ToolChangelog.astro';
+import ToolSteps from './ToolSteps.astro';
+import SelectionPreview from './SelectionPreview.astro';
+import NetworkReport from './NetworkReport.astro';
+import MeowHero from './meow/Hero.astro';
+import MeowTour from './meow/Tour.astro';
+import MeowAppearance from './meow/Appearance.astro';
+import MeowPlugins from './meow/Plugins.astro';
+import MeowSetup from './meow/Setup.astro';
+import PackageLimits from './meow/PackageLimits.astro';
+import { editorSource } from '../data/meowPlugins';
+import SectionTracker from './SectionTracker.astro';
+import { ui, type Lang } from '../i18n/ui';
+import Breadcrumbs from './Breadcrumbs.astro';
+import SocialIcon from './SocialIcon.astro';
+import { badgeVariants } from './portfolio/ui/badge';
+import { buttonVariants } from './portfolio/ui/button';
+import { Skeleton } from './portfolio/ui/skeleton';
+
+interface Props {
+  tool: Tool;
+  lang: Lang;
+  homeHref: string;
+  toolsHref: string;
+  posts: SitePost[];
+}
+
+const { tool, lang, homeHref, toolsHref, posts } = Astro.props;
+const version = displayVersion(tool.changes);
+const guides = (tool.guideSlugs ?? [])
+  .map(slug => posts.find(post => post.slug === slug))
+  .filter((post): post is SitePost => post !== undefined);
+const t = ui[lang];
+const content = tool.content[lang];
+const meow = tool.slug === 'meowstarmap';
+const flash = tool.slug === 'flashgaze';
+const commands = content.quickStart.filter(step => step.standalone);
+const zh = lang === 'zh';
+const guideTitle = meow ? (zh ? '3.0 技术专题' : 'Inside 3.0')
+  : flash ? (zh ? '独立 CLI 教程' : 'Standalone CLI guide') : t.tools.guides;
+const sections = [
+  { id: 'overview', title: meow ? (zh ? '照片入库与整理' : 'Photo workflow') : t.tools.overview },
+  { id: 'features', title: meow ? (zh ? '外观与交互动效' : 'Appearance and motion') : t.tools.features },
+  ...(meow ? [{ id: 'plugins', title: zh ? '选装插件' : 'Optional plugins' }] : []),
+  { id: 'quickstart', title: meow ? (zh ? '安装、迁移与维护' : 'Setup and migration') : t.tools.quickStart },
+  ...(guides.length ? [{ id: 'guides', title: guideTitle }] : []),
+  { id: 'changelog', title: t.tools.changelog },
+  { id: 'links', title: t.tools.links }
+];
+---
+
+<Breadcrumbs items={[
+  { label: t.nav.home, href: homeHref },
+  { label: t.nav.tools, href: toolsHref },
+  { label: meow ? (zh ? tool.name : tool.englishName) : `${tool.name} ${tool.englishName}` }
+]} />
+
+<article data-tool-detail data-meow={meow || undefined}>
+  {meow ? <MeowHero lang={lang} /> : (
+  <div data-detail class="mt-12 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1fr]">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2 max-[360px]:gap-x-1">
+        <span class={badgeVariants({ variant: 'secondary' })} title={t.tools.version}>
+          v{version.version} · {t.tools.status[version.status]}
+        </span>
+        <span class="text-sm text-muted">{tool.language} · {tool.license}</span>
+      </div>
+      <h1 class="text-ink mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl font-bold tracking-tight sm:text-4xl">
+        <span data-preview-title>{zh ? tool.name : tool.englishName}</span>
+        <span lang={zh ? 'en' : 'zh-CN'} class="text-muted text-lg font-semibold">{zh ? tool.englishName : tool.name}</span>
+      </h1>
+      <p class="text-ink-soft mt-3 text-lg leading-relaxed">
+        {content.tagline}
+        <span class="mt-2 flex flex-wrap items-center gap-x-3 text-sm leading-relaxed text-muted">
+          <span class="inline-flex items-center gap-1.5" title={t.tools.platforms}>
+            <Monitor className="size-3.5 shrink-0" aria-hidden="true" />
+            <span class="sr-only">{t.tools.platforms}</span>{tool.platforms}
+          </span>
+          {tool.alias && <span>{tool.alias}</span>}
+        </span>
+      </p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        {version.status === 'stable' ? (
+          <a data-slot="button" class={buttonVariants({ size: 'lg' })} href={version.url} target="_blank" rel="noopener noreferrer">
+            <Download aria-hidden="true" /> {t.tools.download} v{version.version}
+          </a>
+        ) : (
+          <a data-slot="button" class={buttonVariants({ size: 'lg' })} href="#quickstart">
+            <Terminal aria-hidden="true" /> {t.tools.quickStart}
+          </a>
+        )}
+        <a data-slot="button" class={buttonVariants({ variant: 'outline', size: 'lg' })} href={tool.repoUrl} target="_blank" rel="noopener noreferrer">
+          <SocialIcon id="github" class="size-4" /> {t.tools.repo}
+        </a>
+      </div>
+    </div>
+    <div class="card overflow-hidden" data-slot="card" data-image-frame data-preview-cover>
+        <Skeleton className="absolute inset-0 rounded-none" />
+        <img
+          src={tool.cover}
+          alt={tool.coverAlt?.[lang] ?? (tool.slug === 'nikki-doctor' ? t.tools.sampleCover : t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName))}
+          class="relative aspect-video w-full object-cover transition-opacity"
+          loading="eager"
+          decoding="async"
+        />
+    </div>
+  </div>
+
+  )}
+  <nav aria-label={t.posts.toc} data-tool-nav data-tool-pills
+    class="border-hairline mt-10 flex flex-wrap gap-2 border-b pb-3 lg:hidden">
+    {sections.map((section, index) => (
+      <a href={`#${section.id}`} aria-current={index === 0 ? 'location' : undefined}
+        class="border-hairline text-ink/70 hover:text-clay aria-[current]:bg-clay aria-[current]:text-on-accent inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm whitespace-nowrap transition-colors aria-[current]:border-transparent aria-[current]:font-medium">
+        {section.title}
+      </a>
+    ))}
+  </nav>
+
+  <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_200px]">
+    <div class="min-w-0">
+      {sections.map((section, index) => (
+        <section id={section.id} aria-label={section.title} class="scroll-mt-24 pb-10">
+          <h2 class="text-ink mb-5 flex items-center gap-3 text-2xl font-bold">
+            <span aria-hidden="true" class="bg-clay/10 text-clay flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold">
+              {index + 1}
+            </span>
+            {section.title}
+          </h2>
+          {meow && section.id === 'overview' && <MeowTour lang={lang} />}
+          {meow && section.id === 'features' && <MeowAppearance lang={lang} />}
+          {meow && section.id === 'plugins' && <MeowPlugins lang={lang} />}
+          {meow && section.id === 'quickstart' && <MeowSetup lang={lang} />}
+          {!meow && section.id === 'overview' && (
+            <div class="space-y-5">
+              {content.overview.map((paragraph) => <p class="text-ink/70 leading-relaxed">{paragraph}</p>)}
+              {flash && <SelectionPreview lang={lang} />}
+              {tool.slug === 'nikki-doctor' && <NetworkReport lang={lang} />}
+            </div>
+          )}
+          {!meow && section.id === 'features' && (
+            <div class="grid gap-4 sm:grid-cols-2">
+              {content.features.map((feature) => (
+                <div class="border-hairline bg-pine/5 rounded-card border p-4">
+                  <h3 class="text-ink text-sm font-semibold">{feature.title}</h3>
+                  <p class="text-ink/75 mt-2.5 text-sm leading-relaxed">{feature.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {!meow && section.id === 'quickstart' && (
+            <>
+              <ToolSteps steps={content.quickStart.filter(step => !step.standalone)} />
+              {commands.length > 0 && (
+                <details class="mt-5 border-y border-line">
+                  <summary class="flex min-h-14 list-none items-center gap-3 text-accent font-semibold [&::-webkit-details-marker]:hidden">
+                    <Terminal size={18} aria-hidden="true" />
+                    {flash ? (zh ? '独立安装 CLI，在本机评分' : 'Install the standalone CLI for local scoring')
+                           : (zh ? '用 PowerShell 运行只读检查' : 'Run a read-only check in PowerShell')}
+                    <ChevronDown className="ms-auto size-4 shrink-0" aria-hidden="true" />
+                  </summary>
+                  <div class="disclosure-content"><ToolSteps steps={commands} /></div>
+                </details>
+              )}
+            </>
+          )}
+          {section.id === 'guides' && (
+            <ul class="divide-hairline divide-y">
+              {guides.map((post) => (
+                <li>
+                  <a href={localizePath(`/posts/${post.slug}/`, lang)} data-preview-link
+                    class="flex min-h-11 items-center justify-between gap-3 py-3 font-medium text-clay motion-link">
+                    <span>
+                      <span data-preview-title class="inline-block text-balance">{post.title}</span>
+                      {meow && <span class="guide-topics">
+                        <span><Code2 size={17} aria-hidden="true" />{zh ? '解码器对照' : 'Compare decoders'}</span>
+                        <span><Blocks size={17} aria-hidden="true" />{zh ? '7 种插件插槽' : '7 plugin slots'}</span>
+                        <span><KeyRound size={17} aria-hidden="true" />{zh ? '13 项权限' : '13 permissions'}</span>
+                      </span>}
+                    </span>
+                    <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {section.id === 'changelog' && (
+            <ToolChangelog changes={tool.changes} lang={lang}>
+              <Fragment slot="comparison">{meow && <PackageLimits lang={lang} />}</Fragment>
+              <Fragment slot="pluginProgress">{meow && (
+                <div class="border-hairline mt-4 mb-3 border-t pt-5" data-plugin-progress>
+                  <h3 class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                    {zh ? '影像编辑器 1.4.0 · 开发分支' : 'Image & Video Editor 1.4.0 · dev'}
+                    <time class="text-ink/65 text-sm font-normal" datetime="2026-12-29">{zh ? '2026 年 12 月 29 日' : 'December 29, 2026'}</time>
+                  </h3>
+                  <p class="max-w-prose text-ink/80 leading-relaxed">{zh
+                    ? '开发分支收录了影像编辑器的源码，包含人像修饰、多轨剪辑、字幕和工坊暂存。独立插件包需要支持 200 MB 安装包的客户端，3.0.0 正式版无法安装。'
+                    : 'The dev branch now includes source for retouching, multitrack video, subtitles and draft recovery. The separate plugin needs a host with a 200 MB package limit. Stable 3.0.0 cannot install it.'}</p>
+                  <a class="motion-link inline-flex min-h-11 items-center gap-1 text-sm font-medium text-clay" href={editorSource} target="_blank" rel="noopener noreferrer">
+                    {zh ? '查看编辑器源码' : 'View editor source'}<ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                </div>
+              )}</Fragment>
+            </ToolChangelog>
+          )}
+          {section.id === 'links' && (
+            <ul class="grid gap-3 sm:grid-cols-2">
+              {content.links.map((link) => (
+                <li>
+                  <a href={link.href} target="_blank" rel="noopener noreferrer"
+                    class="card-lift border-hairline hover:bg-ink/5 group rounded-card flex h-full items-center gap-3 border p-4">
+                    <span class="text-clay text-sm font-medium">{link.label}</span>
+                    <ArrowUpRight className="text-ink/55 group-hover:text-clay ms-auto size-4 shrink-0 transition-colors" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+    <aside class="hidden lg:block">
+      <nav aria-label={t.posts.toc} data-tool-nav class="glass-tier2 glass-float rounded-card sticky top-24 p-4">
+        <p class="text-ink/60 mb-2 text-xs font-semibold tracking-wide">{t.posts.toc}</p>
+        <ul class="space-y-1">
+          {sections.map((section, index) => (
+            <li>
+              <a href={`#${section.id}`} aria-current={index === 0 ? 'location' : undefined}
+                class="text-ink/65 hover:text-ink aria-[current]:text-clay block py-1 text-sm transition-colors aria-[current]:font-medium">
+                {section.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+  </div>
+  <div class="border-hairline mt-6 border-t pt-8">
+    <a href={toolsHref} data-slot="button" class={buttonVariants({ variant: 'outline' })}>
+      <ArrowLeft aria-hidden="true" /> {t.tools.backToList}
+    </a>
+  </div>
+</article>
+
+<SectionTracker />
+
+<style>
+  details[open] summary:not([aria-expanded="false"]) :global(.lucide-chevron-down) { rotate: 180deg; }
+  [data-meow] section { padding-bottom: clamp(3rem, 6vw, 5.5rem); }
+  [data-meow] section:last-child { padding-bottom: 1rem; }
+  [data-meow] section h2 { font-size: clamp(1.45rem, 2vw, 1.9rem); line-height: 1.25; letter-spacing: -.025em; }
+  [data-meow] aside nav { padding-block: 1.25rem; }
+  [data-meow] aside a { padding-block: .5rem; }
+  [data-meow] #guides a {
+    padding: clamp(1rem, 2.5vw, 1.7rem); background: var(--surface-muted);
+    border-radius: 1.1rem; font-size: 1.14rem; font-weight: 630;
+  }
+  .guide-topics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .8rem; font-size: .92rem; color: var(--ink-soft); font-weight: 470; }
+  .guide-topics span { display: inline-flex; gap: .4rem; align-items: center; }
+  .guide-topics :global(svg) { color: var(--accent); }
+</style>

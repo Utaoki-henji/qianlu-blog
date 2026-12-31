@@ -1,0 +1,137 @@
+---
+import { Heart, Music, Captions, Layers, Film, SlidersHorizontal } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import PluginControls from './PluginControls.astro';
+import PluginPhoto from './PluginPhoto.astro';
+
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const tracks = [
+  [Film, zh ? '主画面' : 'Main'],
+  [Layers, zh ? '叠加 1' : 'Layer 1'],
+  [Layers, zh ? '叠加 2' : 'Layer 2'],
+  [Captions, zh ? '字幕' : 'Captions'],
+  [Music, zh ? '配乐' : 'Music']
+] as const;
+const scenes = [
+  ['1', '04', zh ? '月夜合影' : 'Moonlit portrait'],
+  ['4', '06', zh ? '花海之约' : 'Field of flowers'],
+  ['7', '02', zh ? '飞向星光' : 'Into the stars']
+];
+---
+<div class="editor">
+  <PluginControls name="editor" panels initial="studio" label={zh ? '影像编辑器工作区' : 'Editor workspace'} options={[
+    ['organize', zh ? '整理' : 'Sort'], ['edit', zh ? '编辑' : 'Edit'], ['studio', zh ? '工坊' : 'Studio'],
+    ['insights', zh ? '洞察' : 'Insights'], ['revisit', zh ? '回顾' : 'Revisit']
+  ]} />
+  <div data-workspace="organize" id="ms-editor-organize">
+    <div class="prints">
+      {['01','02','06'].map((n, i) => (
+        <div><PluginPhoto sample={n} /><span>{[zh ? '未修图' : 'Original', zh ? '有草稿' : 'Draft', zh ? '已导出' : 'Exported'][i]}</span></div>
+      ))}
+    </div>
+    <p>{zh ? '按全景、动图、草稿或导出进度筛选。检查暗光、模糊、过曝和重复项，识别人脸位置。滑卡决定保留、收藏、移动或回收，支持整组撤销和套装标注。' : 'Filter by panoramas, animations, drafts or export progress. Check for blur, dark shots, overexposure, duplicates and face locations. Swipe to keep, favorite, move or trash. Undo a group or tag outfits.'}</p>
+  </div>
+  <div data-workspace="edit" id="ms-editor-edit">
+    <div class="frame">
+      <PluginPhoto sample="04" />
+      <span><SlidersHorizontal size={16} aria-hidden="true" />{zh ? '原片与暖色示意' : 'Original and warm preview'}</span>
+    </div>
+    <p>{zh ? '逐张自动调色，可整批撤销。试试曲线、仿色、裁切、局部与人像修饰、离线抠图和涂抹消除。可选 16 款游戏摄影滤镜和 11 种特效，信息卡还能读出游戏滤镜和灯光。' : 'Auto-adjust each shot and undo a batch. Try curves, color matching, cropping, local and portrait edits, offline cutouts and object removal. Choose from 16 game photography filters and 11 effects. Info cards read in-game filters and lights.'}</p>
+  </div>
+  <div data-workspace="studio" id="ms-editor-studio">
+    <div data-editor-timeline>
+      <div class="frame" aria-live="polite">
+        {scenes.map(([time, sample, line]) => <div data-time={time} id={'ms-editor-time-' + time}><PluginPhoto sample={sample} /><span>{line}</span></div>)}
+      </div>
+      <div class="track-list">
+        {tracks.map(([Icon, label], i) => <div class="track">
+          <span><Icon size={14} aria-hidden="true" />{label}</span>
+          <div class="lane"><i>{i === 1 && <><b></b><b></b></>}</i></div>
+        </div>)}
+      </div>
+    </div>
+    <PluginControls name="editor-time" panels label={zh ? '选择时间点预览字幕' : 'Preview captions at a time'} options={[['1','00:01'], ['4','00:04'], ['7','00:07']]} />
+    <p>{zh ? '切换时间点看字幕。主轨和两条叠加轨可加关键帧、变速 0.25–4 倍、设转场。配乐可淡入淡出，字幕可手写或导入 SRT，导出 MP4 或独立 SRT。' : 'Select a time to preview subtitles. Use keyframes, 0.25–4× speed and transitions. Fade music in or out. Write captions or import SRT and export an MP4 or separate SRT.'}</p>
+    <p>{zh ? '拼图、海报、动图和视频共用模板中心，支持收藏与 JSON 交换。恢复暂存后要手动保存项目。' : 'Collages, posters, animations and videos share a template center with favorites and JSON exchange. Save projects manually after restoring a draft.'}</p>
+  </div>
+  <div data-workspace="insights">
+    <div class="insights">
+      <div><PluginPhoto sample="06" /></div>
+      <div><b>{zh ? '拍摄足迹' : 'Footprints'}</b><strong>{zh ? '花愿镇' : 'Florawish'}</strong>
+        <span>{zh ? '12 月 · 月报' : 'December report'}</span>
+        <span>1080 px · PNG</span></div>
+    </div>
+    <p>{zh ? '更新洞察后查看滤镜与灯光统计、按世界绘制的拍摄足迹和年月报告。更换封面、署名、版式和栏目，导出 1080 或 2160 像素宽的 PNG、JPEG 海报。' : 'Refresh insights for filter and lighting stats, footprints by world, and monthly or annual reports. Choose a cover, byline, layout and sections. Export a PNG or JPEG poster at 1080 or 2160 pixels wide.'}</p>
+  </div>
+  <div data-workspace="revisit">
+    <div class="frame">
+      <PluginPhoto sample="06" />
+      <span><Heart size={16} aria-hidden="true" />{zh ? '那年今日 · 花愿镇' : 'On this day · Florawish'}</span>
+    </div>
+    <p>{zh ? '从收藏、那年今日、随机回放或地点集邮生成回忆短片。超过 36 张时从回顾中等距抽取 36 张，进入工坊后可改主题、片头、署名和时长。' : 'Turn favorites, On this day, random picks or collected places into a short film. Revisit samples up to 36 photos evenly. Edit the theme, title, byline and length in Studio.'}</p>
+  </div>
+</div>
+<style>
+  .editor { display: flow-root; overflow-clip-margin: 5px; }
+  [data-workspace] { margin-top: .75rem; }
+  .editor:not(:has([value="organize"]:checked)) [data-workspace="organize"],
+  .editor:not(:has([value="edit"]:checked)) [data-workspace="edit"],
+  .editor:not(:has([value="studio"]:checked)) [data-workspace="studio"],
+  .editor:not(:has([value="insights"]:checked)) [data-workspace="insights"],
+  .editor:not(:has([value="revisit"]:checked)) [data-workspace="revisit"],
+  .editor:not(:has([value="1"]:checked)) [data-time="1"],
+  .editor:not(:has([value="4"]:checked)) [data-time="4"],
+  .editor:not(:has([value="7"]:checked)) [data-time="7"] { display: none; }
+  p { margin-top: .7rem; line-height: 1.65; color: var(--ink-soft); font-size: .94rem; }
+  .frame, .prints > div { position: relative; overflow: hidden; border-radius: .8rem; }
+  .frame { height: clamp(10rem, 17vw, 14rem); }
+  .frame > span:not(:first-child), [data-time] > span:last-child, .prints span:last-child {
+    display: flex; align-items: center; justify-content: center; gap: .4rem; position: absolute; bottom: 5%; left: 50%; translate: -50%;
+    padding: .28rem .5rem; font-size: .83rem; white-space: nowrap; background: #121c30da; color: #fff; border-radius: .38rem;
+  }
+  .prints { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .35rem; }
+  .prints > div { aspect-ratio: 9 / 16; }
+  [data-workspace="edit"] .frame::before {
+    content: ''; position: absolute; z-index: 1; inset: 0 0 0 50%; border-left: 2px solid white;
+    background: #ffb87136; backdrop-filter: sepia(.38) saturate(1.1);
+  }
+  [data-workspace="edit"] .frame > span:last-child { z-index: 2; }
+  .insights { display: flex; align-items: center; gap: 1.2rem; background: var(--surface-muted); border-radius: .85rem; overflow: hidden; }
+  .insights > div:first-child { width: 38%; aspect-ratio: 3/4; }
+  .insights > div:last-child { display: grid; gap: .3rem; color: var(--ink-soft); font-size: .9rem; }
+  .insights strong { font-size: 1.35rem; color: var(--accent); }
+  [data-editor-timeline] { background: #192332; color: #f4f8ff; overflow: hidden; border-radius: .85rem; margin-bottom: .45rem; }
+  [data-editor-timeline] .frame { height: clamp(8rem, 13vw, 11rem); border-radius: 0; }
+  [data-time] { height: 100%; }
+  .track-list { padding: .65rem .85rem; }
+  .track { display: grid; grid-template-columns: 5.6rem minmax(0,1fr); align-items: center; min-height: 1.35rem; }
+  .track span { display: flex; align-items: center; gap: .3rem; font-size: .8rem; }
+  .lane { position: relative; height: .88rem; border-radius: .15rem; background: #384555; }
+  .lane::after {
+    content: ''; position: absolute; inset: -.28rem 0; translate: var(--time, 11%);
+    background: linear-gradient(to right, #ffd27e 2px, transparent 2px); pointer-events: none;
+  }
+  .editor:has([value="4"]:checked) { --time: 44%; }
+  .editor:has([value="7"]:checked) { --time: 78%; }
+  .lane i { display: flex; align-items: center; justify-content: space-between; height: 100%; border-radius: inherit; background: #90bcea; }
+  .track:first-child .lane i { background: repeating-linear-gradient(to right,#90bcea 0 calc(33.333% - 2px), transparent 0 33.333%); }
+  .track:nth-child(2) i { width: 46%; margin-left: 7%; padding: 0 6%; background: #679cd4; }
+  .lane b { width: .38rem; height: .38rem; background: #ffffff; rotate: 45deg; }
+  .track:nth-child(3) i { width: 32%; margin-left: 56%; background: #679cd4; }
+  .track:nth-child(4) i { background: repeating-linear-gradient(to right,#d8a283 0 calc(33.333% - 2px), transparent 0 33.333%); }
+  .track:nth-child(5) i { background: #7bd1c3; clip-path: polygon(0 99%,10% 0,90% 0,100% 99%); }
+  @media (prefers-reduced-motion: no-preference) {
+    .lane::after { transition: translate var(--duration-base) var(--motion-enter); }
+    [data-time] > span:last-child {
+      transition: opacity var(--duration-fast), transform var(--duration-base) var(--motion-enter);
+    }
+    [data-workspace="edit"] .frame::before {
+      transition: translate var(--duration-travel) var(--motion-enter);
+    }
+    @starting-style {
+      [data-time] > span:last-child { opacity: .45; transform: translateY(calc(4px * var(--motion-distance))); }
+      [data-workspace="edit"] .frame::before { translate: calc(14% * var(--motion-distance)); }
+    }
+  }
+</style>

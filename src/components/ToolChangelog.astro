@@ -1,0 +1,76 @@
+---
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import type { Changelog } from '../data/toolChanges';
+import { ui, type Lang } from '../i18n/ui';
+import { formatDate } from '../lib/format';
+import { badgeVariants } from './portfolio/ui/badge';
+
+interface Props {
+  changes: Changelog;
+  lang: Lang;
+}
+
+const { changes, lang } = Astro.props;
+const t = ui[lang].tools;
+---
+
+<ol class="ms-2 border-s border-hairline ps-5 sm:ps-7" data-changelog>
+  {changes.map((change, index) => (
+    <li class="relative pb-2 last:pb-0">
+      <span aria-hidden="true" class:list={[
+        'absolute top-5 -start-6.5 size-3 rounded-full border-2 border-clay ring-4 ring-cream sm:-start-8.5',
+        change.status === 'stable' ? 'bg-clay' : 'bg-cream'
+      ]}></span>
+      <details class="group/entry border-b border-hairline" open={index === 0}
+        data-version={change.version} data-status={change.status}>
+        <summary class="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-sm py-3 hover:text-clay [&::-webkit-details-marker]:hidden">
+          <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+            <span class="font-semibold tabular-nums">v{change.version}</span>
+            <span class={badgeVariants({ variant: change.status === 'stable' ? 'default' : change.status === 'development' ? 'secondary' : 'outline' })}>
+              {t.status[change.status]}
+            </span>
+            {change.date && (
+              <time datetime={change.date} class="text-ink/65 text-sm tabular-nums sm:ms-auto">
+                {formatDate(new Date(change.date), lang)}
+              </time>
+            )}
+          </span>
+          <ChevronDown className="changelog-chevron size-4 shrink-0" aria-hidden="true" />
+        </summary>
+        <div class="changelog-content">
+          <p class="max-w-prose text-ink/80 leading-relaxed">{change.summary[lang]}</p>
+          <a class="motion-link mb-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-clay"
+            href={change.url} target="_blank" rel="noopener noreferrer">
+            {t.source}<span class="sr-only"> v{change.version}</span>
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </a>
+          {change.status === 'development' && change.progress && (
+            <>
+              <slot name="comparison" />
+              <div class="border-hairline mt-4 mb-3 border-t pt-5" data-source-progress>
+                <h3 class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                  {lang === 'zh' ? '主分支进展' : 'On the main branch'}
+                  <time class="text-ink/65 text-sm font-normal" datetime={change.progress.asOf}>
+                    {formatDate(new Date(change.progress.asOf), lang)}
+                  </time>
+                </h3>
+                <p class="max-w-prose text-ink/80 leading-relaxed">{change.progress.summary[lang]}</p>
+                <a class="motion-link inline-flex min-h-11 items-center gap-1 text-sm font-medium text-clay"
+                  href={change.progress.url} target="_blank" rel="noopener noreferrer">
+                  {lang === 'zh' ? '查看主分支变更' : 'Compare changes on main'}
+                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                </a>
+              </div>
+              <slot name="pluginProgress" />
+            </>
+          )}
+        </div>
+      </details>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .changelog-chevron { transition: rotate var(--duration-base) var(--motion-enter); }
+  details[open] summary:not([aria-expanded="false"]) .changelog-chevron { rotate: 180deg; }
+</style>

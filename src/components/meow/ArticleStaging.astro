@@ -1,0 +1,90 @@
+---
+import { ArrowRight, Check, Copy, FileX2, FolderInput, Files, Undo2 } from 'lucide-react';
+import { assets } from '../../data/meow';
+import type { Lang } from '../../i18n/ui';
+import Choice from './Choice.astro';
+
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const cases = [
+  { id: 'move', icon: FolderInput, label: zh ? '移入' : 'Move', staged: false, inLibrary: true,
+    result: zh ? '默认移走暂存文件，图库里多了一张照片。' : 'The default import moves the staged photo into the library.' },
+  { id: 'copy', icon: Copy, label: zh ? '复制' : 'Copy', staged: true, inLibrary: true,
+    result: zh ? '指定 removeSource: false 后，暂存目录也保留一份。' : 'With removeSource: false, a copy stays in the staging folder.' },
+  { id: 'duplicate', icon: Files, label: zh ? '重复' : 'Duplicate', staged: false, inLibrary: true,
+    result: zh ? '内容相同，返回已有记录。默认清理暂存文件，图库数量不变。'
+      : 'A content match returns the existing record. The default import removes the staged copy. The count stays the same.' },
+  { id: 'failed', icon: Undo2, label: zh ? '回滚' : 'Rollback', staged: true, inLibrary: false,
+    result: zh ? '写库失败时，宿主回滚文件操作，原先的暂存文件可供重试。'
+      : 'If the database write fails, the host rolls back the file operation. The staged photo is available for another attempt.' }
+];
+---
+<figure data-staging aria-label={zh ? '插件暂存文件入库示意' : 'Plugin import example'}>
+  <div class="ms-picker" role="group" aria-label={zh ? '查看不同导入结果' : 'Compare import outcomes'}>
+    {cases.map(item => (
+      <Choice name="ms-staging" value={item.id} label={item.label} icon={item.icon} selected={item.id === 'move'}>
+        <div data-stage-case={item.id}>
+          <div class="transfer">
+            <div class="folder">
+              <b>{zh ? '插件暂存区' : 'Staging folder'}</b>
+              {item.staged ? <img src={assets + 'sample-04-160.webp'} alt="" width="160" height="90" loading="lazy" /> : <FileX2 aria-hidden="true" size={22} />}
+              <span>{item.staged ? (zh ? '已保留' : 'Kept') : (zh ? '已移除' : 'Removed')}</span>
+            </div>
+            <div class="route" aria-hidden="true">
+              {item.id === 'failed' ? <Undo2 /> : item.id === 'duplicate' ? <Check /> : <ArrowRight />}
+            </div>
+            <div class="folder">
+              <b>{zh ? '宿主图库' : 'Library'}</b>
+              {item.inLibrary ? <img src={assets + 'sample-04-160.webp'} alt="" width="160" height="90" loading="lazy" /> : <FileX2 aria-hidden="true" size={22} />}
+              <span>{item.id === 'duplicate' ? (zh ? '已有照片' : 'Existing photo')
+                : item.inLibrary ? (zh ? '新照片' : 'New photo') : (zh ? '未入库' : 'No import')}</span>
+            </div>
+          </div>
+          <div class="result">{item.result}</div>
+        </div>
+      </Choice>
+    ))}
+  </div>
+</figure>
+<style>
+  figure {
+    margin-block: 1.25rem; font-size: .95rem; line-height: 1.55; container-type: inline-size;
+    padding: clamp(.6rem, 2vw, 1.3rem); background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem;
+  }
+  .transfer { display: grid; grid-template-columns: 1fr 12% 1fr; align-items: center; }
+  .folder {
+    display: grid; gap: .4rem; grid-template-rows: auto clamp(3.65rem, 13cqw, 5rem) auto;
+    place-items: center; text-align: center; padding: .8rem .25rem; background: var(--surface-muted); border-radius: .8rem;
+  }
+  .folder img {
+    height: 100%; width: auto; max-width: 90%; object-fit: cover; border: none;
+    margin: 0; box-shadow: none; border-radius: .42rem;
+  }
+  .folder b { font-weight: 600; color: var(--ink); }
+  .folder span { font-size: .87rem; }
+  .folder:has(img) span, .route { color: var(--accent); }
+  .route { display: flex; justify-content: center; }
+  .result { text-align: center; margin-top: .9rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-stage-case="failed"] { --direction: -1; }
+    [data-stage-case="duplicate"] { --direction: 0; }
+    .route :global(svg), .folder img {
+      transition: translate var(--duration-base) var(--motion-enter), opacity var(--duration-fast) var(--motion-ui);
+    }
+    @starting-style {
+      .route :global(svg) {
+        opacity: .5;
+        translate: calc(-9px * var(--direction, 1) * var(--motion-distance)) 0;
+      }
+      [data-stage-case="failed"] .folder:first-child img,
+      :is([data-stage-case="move"], [data-stage-case="copy"]) .folder:last-child img {
+        opacity: .6;
+        translate: calc(-6px * var(--direction, 1) * var(--motion-distance)) 0;
+      }
+    }
+  }
+  @container (max-width: 425px) {
+    .folder, .folder span { font-size: .8rem; }
+    .route :global(svg) { width: 1.2rem; }
+  }
+</style>

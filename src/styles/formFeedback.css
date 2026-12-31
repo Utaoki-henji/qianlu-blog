@@ -1,0 +1,46 @@
+/* 预留重试控件的高度，首条留言与空状态沿用同一条基线。 */
+.comment-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 44px;
+  gap: .25rem 1rem;
+}
+.comment-placeholder > p {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: .65rem;
+}
+[data-comment-list][aria-busy="true"] .comment-placeholder > p::before {
+  content: '';
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+  animation: submitting var(--busy-cycle) linear var(--busy-delay) infinite;
+}
+[data-comment-list][aria-busy="false"] .comment-placeholder > p { color: var(--form-error); }
+[data-comment-list]:focus-visible { outline-offset: 4px; }
+
+label:has(.form-field) > .form-error-hint {
+  display: block;
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: var(--form-error);
+}
+.form-error-hint::before { content: ''; display: block; height: .25rem; }
+.form-field[aria-invalid="true"] { scroll-margin-block-end: 4.5rem; }
+.form-status[data-field-error] { clip-path: inset(50%); }
+.form-status { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .form-status[data-state="ok"]::before { animation: form-check var(--duration-travel) var(--motion-enter); }
+  @keyframes form-check { from { scale: .8; opacity: .35; } }
+}
+@media (scripting: none) {
+  [data-comment-list], [data-comment-form], [data-friend-application-form] { display: none; }
+}

@@ -1,0 +1,207 @@
+---
+import type { Lang } from '../../i18n/ui';
+import { assets } from '../../data/meow';
+import { ArrowDown, ArrowRight, Blocks, Check, Database, FileImage, LockKeyhole, Minus, Monitor, Puzzle } from 'lucide-react';
+import Decoder from './Decoder.astro';
+import ArticleStaging from './ArticleStaging.astro';
+import ArticleLimits from './ArticleLimits.astro';
+import Reference from './Reference.astro';
+import Screenshot from './Screenshot.astro';
+import Viewer from './Viewer.astro';
+
+interface Props { lang: Lang; html: string }
+const { lang, html } = Astro.props;
+const zh = lang === 'zh';
+// Marked retains these comments. Expand only the named figures in this article,
+// leaving the heading IDs, ordinary Markdown and any newer API revision intact.
+const fragments = html.split(/<!-- meow:(architecture|runtime|scan|photo|decoder|trash|install|lifecycle|pair|slots|permissions|staging|limits) -->/);
+const paths = {
+  scan: zh ? [['游戏目录', '增量扫描', '本地索引', '画廊预览']] : [['Game folders', 'Scan changes', 'Local index', 'Gallery']],
+  trash: zh
+    ? [['主动删除', '我删除的', '还原或清空'], ['移除目录', '因移除导入源而隐藏', '重新添加目录']]
+    : [['Delete a photo', 'Deleted items', 'Restore or empty'], ['Unlink a folder', 'Hidden items', 'Link the folder again']],
+  install: zh ? [['选择 ZIP', '检查签名和版本', '确认权限', '登记并重载']] : [['Select ZIP', 'Verify publisher', 'Review access', 'Register and reload']],
+  lifecycle: zh
+    ? [['激活界面', '20 秒内报告就绪', '正常使用'], ['就绪超时', '弹窗 30 秒未确认', '停用扩展或回滚界面']]
+    : [['Activate UI', 'Ready in 20 s', 'Use plugin'], ['Timeout', 'No answer in 30 s', 'Disable or revert UI']],
+  pair: zh ? [['授权监听', '一次性配对', '只读浏览', '撤销授权']] : [['Allow listener', 'Pair once', 'Read media', 'Revoke access']]
+};
+const architecture = [
+  { icon: Monitor, name: zh ? '默认界面' : 'Default UI', sub: zh ? '画廊、详情和设置' : 'Gallery, details and settings' },
+  { icon: Puzzle, name: zh ? '界面扩展' : 'UI extensions', sub: zh ? '页面、视图和媒体动作' : 'Pages, views and tools' },
+  { icon: Database, name: zh ? '本地图库' : 'Local library', sub: zh ? '扫描、索引和文件' : 'Scans, index and files' },
+  { icon: FileImage, name: zh ? '内置解码器' : 'Built-in decoder', sub: zh ? '相机、地点和搭配' : 'Camera, location and outfit' },
+  { icon: Blocks, name: zh ? '后台插件' : 'Background plugins', sub: zh ? '任务、定时器和服务' : 'Jobs, schedules and services' }
+];
+const runtimes = [
+  { id: 'renderer', label: zh ? '自定义画廊' : 'Gallery layout', ui: true, background: false },
+  { id: 'hybrid', label: zh ? '影像编辑器' : 'Image & Video Editor', ui: true, background: true },
+  { id: 'main-process', label: zh ? '离线解码器' : 'Offline decoder', ui: false, background: true }
+];
+---
+<div class="prose">
+  {fragments.map((part, i) => {
+    if (i % 2 === 0) return <Fragment set:html={part} />;
+    if (part === 'slots' || part === 'permissions') return <Reference kind={part} lang={lang} />;
+    if (part === 'decoder') return <Decoder lang={lang} />;
+    if (part === 'staging') return <ArticleStaging lang={lang} />;
+    if (part === 'limits') return <ArticleLimits lang={lang} />;
+    if (part === 'runtime') return (
+      <table data-runtime>
+        <thead><tr>
+          <th scope="col">{zh ? '插件类型与示例' : 'Plugin type and example'}</th>
+          <th scope="col">{zh ? '界面' : 'UI'}</th>
+          <th scope="col">{zh ? '后台' : 'Background'}</th>
+        </tr></thead>
+        <tbody>
+          {runtimes.map(type => (
+            <tr>
+              <th scope="row"><b>{type.id}</b><span>{type.label}</span></th>
+              {[type.ui, type.background].map(active => (
+                <td>
+                  <span class:list={['signal', { active }]}>
+                    {active ? <Check size={18} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}
+                    <span class="sr-only">{active ? (zh ? '有' : 'Yes') : (zh ? '无' : 'No')}</span>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+    if (part === 'photo') return (
+      <figure class="photo">
+        <Screenshot shot="camera" lang={lang} sizes="(min-width: 1024px) 850px, 85vw" />
+        <figcaption>
+          <b>{zh ? '花愿镇' : 'Florawish'} · 16:20 · 50 mm · ƒ/2.8</b>
+          <span>{zh ? '3.0.1 预览版示例图库' : 'Demo library in the 3.0.1 preview'}</span>
+        </figcaption>
+      </figure>
+    );
+    if (part === 'architecture') return (
+      <figure class="architecture" aria-label={zh ? '喵星图 3.0 宿主与插件架构' : 'MeowStarMap 3.0 host and plugin architecture'}>
+        <div class="nodes top">
+          {architecture.slice(0, 2).map(({ icon: Icon, name, sub }) =>
+            <div><Icon size={22} aria-hidden="true" /><b>{name}</b><span>{sub}</span></div>
+          )}
+        </div>
+        <div class="bridge"><LockKeyhole size={15} aria-hidden="true" />{zh ? '预加载桥 · Zod 契约' : 'Preload bridge · Zod contracts'}</div>
+        <div class="kernel">
+          <img src={assets + 'app.webp'} width="44" height="44" alt="" loading="lazy" />
+          <div><b>{zh ? '喵星图微内核' : 'MeowStarMap host'}</b><span>{zh ? '主进程 · 注册、授权与调度' : 'Main process · Registry, permissions and scheduling'}</span></div>
+        </div>
+        <div class="nodes bottom">
+          {architecture.slice(2).map(({ icon: Icon, name, sub }) =>
+            <div><Icon size={22} aria-hidden="true" /><b>{name}</b><span>{sub}</span></div>
+          )}
+        </div>
+      </figure>
+    );
+    const rows = paths[part as keyof typeof paths];
+    return <div class="flow" data-flow={part}>
+      {rows.map(steps => (
+        <div class="path" role="list">
+          {steps.map((step, index) => (
+            <div role="listitem">
+              {index > 0 && <><ArrowRight aria-hidden="true" size={16} /><ArrowDown aria-hidden="true" size={16} /></>}
+              {step}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>;
+  })}
+</div>
+{fragments.includes('photo') && <Viewer lang={lang} />}
+
+<style>
+  .photo { margin: 1.4rem 0; }
+  .photo :global(.ms-shot) { border-radius: 1rem; }
+  .photo :global(.ms-shot img) { border: 0; margin: 0; border-radius: 0; box-shadow: none; }
+  .photo figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem; margin-top: .85rem; font-size: .88rem; line-height: 1.45; color: var(--muted); }
+  .photo b { color: var(--ink-soft); font-weight: 570; }
+  .prose :global(details) { margin-block: .9rem; }
+  .prose :global(summary) { line-height: 1.6; padding-block: .32rem; }
+  .prose :global(details p) { font-size: .96rem; }
+  .prose :global(details table) { overflow-wrap: anywhere; }
+  table[data-runtime] { display: table; width: 100%; table-layout: fixed; line-height: 1.45; }
+  [data-runtime] th:first-child { width: 48%; text-align: left; }
+  [data-runtime] th, [data-runtime] td { padding: .55rem .45rem; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+  [data-runtime] b { font: 600 .9rem/1.5 var(--font-mono); }
+  [data-runtime] th span { display: block; font-weight: 450; font-size: .84rem; }
+  .signal { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; color: var(--muted); }
+  .signal.active { background: var(--accent-soft); color: var(--accent); border-radius: 50%; }
+  @media (max-width: 470px) {
+    [data-runtime] th, [data-runtime] td { padding: .48rem .24rem; }
+    [data-runtime] th:nth-child(2) { width: 17%; }
+    [data-runtime] thead th, [data-runtime] b { font-size: .78rem; }
+  }
+  .architecture, .flow {
+    --branch: color-mix(in srgb, var(--accent) 44%, var(--surface));
+    container-type: inline-size; margin: 1.4rem 0; line-height: 1.45;
+    font-size: .95rem; text-align: center; color: var(--ink);
+  }
+  .architecture { padding: clamp(.75rem, 2.5vw, 1.75rem); background: var(--surface-muted); border-radius: 1.35rem; }
+  .nodes { display: grid; position: relative; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .nodes.bottom { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2rem; }
+  .nodes>div {
+    position: relative; background: var(--surface); padding: 1rem .35rem;
+    border-radius: 1rem; box-shadow: 0 2px 7px -2px #14273c18;
+  }
+  .nodes b, .nodes span, .kernel span { display: block; }
+  .nodes :global(svg) { display: inline-block; margin-bottom: .32rem; color: var(--accent); }
+  .nodes span, .kernel span { font-size: .86rem; margin-top: .25rem; color: var(--muted); }
+  .nodes::before, .nodes>div::before, .bridge::before, .kernel::after {
+    content: ''; position: absolute; background: var(--branch); width: 1px; height: 1.05rem; left: 50%;
+  }
+  .top::before { left: calc(25% - .25rem); width: calc(50% + .5rem); height: 1px; bottom: -1rem; }
+  .top>div::before { top: 100%; }
+  .bottom::before { left: calc(100% / 6 - .333rem); width: calc(200% / 3 + .666rem); height: 1px; top: -1rem; }
+  .bottom>div::before { bottom: 100%; }
+  .bridge, .kernel { display: flex; position: relative; justify-content: center; align-items: center; gap: .5rem; }
+  .bridge { isolation: isolate; margin-top: 1rem; padding-block: .9rem; font: 540 .83rem/1.3 var(--font-sans, sans-serif); color: var(--accent); }
+  .bridge :global(svg) { flex: none; }
+  .bridge::before { top: 0; height: 100%; z-index: -1; }
+  .bridge::after { content: ''; background: var(--surface-muted); position: absolute; inset: .68rem 0; z-index: -1; }
+  .kernel { margin-inline: auto; width: fit-content; text-align: left; gap: .85rem; background: var(--accent); color: var(--on-accent); border-radius: 1rem; padding: .85rem 1.3rem; }
+  .kernel::after { top: 100%; }
+  .kernel span { color: inherit; }
+  .kernel img { margin: 0; border: 0; border-radius: .75rem; width: 44px; height: 44px; box-shadow: none; }
+  .path { display: flex; gap: 1.8rem; margin-block: .65rem; }
+  .path>div { position: relative; display: grid; place-items: center; flex: 1 1 0; overflow-wrap: anywhere; padding: .9rem .5rem; border-radius: .8rem; background: var(--surface-muted); font-weight: 530; }
+  .path>div:last-child { color: var(--accent); background: var(--accent-soft); }
+  .path :global(svg) { position: absolute; left: calc(-.9rem - 8px); color: var(--accent); }
+  .path :global(svg:last-of-type) { display: none; }
+  @container (max-width: 525px) {
+    .nodes { gap: .35rem; font-size: .8rem; }
+    .nodes>div { overflow-wrap: anywhere; padding: .75rem .3rem; }
+    .nodes span { font-size: .76rem; }
+    .kernel { padding: .65rem; font-size: .9rem; }
+    .kernel span { font-size: .76rem; }
+    .path { flex-direction: column; gap: 1.4rem; }
+    .path>div { padding-block: .55rem; flex-basis: auto; }
+    .path :global(svg:first-of-type) { display: none; }
+    .path :global(svg:last-of-type) { display: block; left: calc(50% - 8px); top: calc(-.7rem - 8px); }
+    .flow .path + .path { margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem; }
+  }
+  @container (max-width: 380px) {
+    .nodes.bottom { grid-template-columns: minmax(0, 1fr); gap: .6rem; padding-left: 1.2rem; }
+    .bottom>div {
+      display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: .65rem;
+      text-align: left; align-items: center; padding: .7rem;
+    }
+    .bottom :global(svg) { grid-row: span 2; margin: 0; }
+    .bottom::before {
+      left: .35rem; width: calc(50% - .35rem); top: -1rem; height: 1rem;
+      background: none; border-top: 1px solid var(--branch); border-left: 1px solid var(--branch);
+    }
+    .bottom>div::before {
+      top: -.6rem; bottom: 50%; left: -.85rem; height: auto; width: .85rem;
+      background: none; border-bottom: 1px solid var(--branch); border-left: 1px solid var(--branch);
+    }
+    .bottom>div:not(:last-child)::after {
+      content: ''; position: absolute; inset: 50% auto 0 -.85rem; width: 1px; background: var(--branch);
+    }
+  }
+</style>

@@ -15,8 +15,8 @@ export const ui = {
   zh: {
     siteName: '纤璐不会玩摄影',
     siteDescription:
-      '纤璐不会玩摄影 —— 摄影作品、计算机科普与开源工具。在搭配师的世界里，消解「暖暖玩家」与「不懂计算机」之间的刻板等号。',
-    brandTagline: '摄影 · 科普 · 开源工具',
+      '纤璐不会玩摄影与本兮味的紫诏共同维护的中英双语博客。探索喵星图、瞬选灵眸和暖暖诊所，浏览摄影作品，查阅《无限暖暖》PC 画质与排障指南。',
+    brandTagline: '开源项目 · 摄影 · 计算机科普',
     nav: {
       home: '首页',
       posts: '文章',
@@ -32,11 +32,14 @@ export const ui = {
     menu: '菜单',
     hero: {
       badge: '全网同名',
-      tagline1: '在搭配师的世界里，顺手把计算机调教明白',
-      tagline2: '消解「暖暖玩家」与「不懂计算机」之间的刻板等号',
-      ctaMeowStarMap: '喵星图官网',
-      ctaFlashGaze: '瞬选灵眸仓库',
-      scrollHint: '向下滚动'
+      tagline1: '用镜头收藏温度，用代码整理灵感。',
+      tagline2: '我们做了三款开源工具，\n帮你整理游戏原片、挑选连拍和排查卡顿。',
+      ctaProjects: '看开源项目',
+      ctaGallery: '查看摄影作品',
+      ctaPosts: '读最新文章',
+      scrollHint: '向下滚动',
+      pauseBackground: '暂停背景动画',
+      resumeBackground: '继续背景动画'
     },
     views: {
       label: '{count} 次阅读'
@@ -46,6 +49,7 @@ export const ui = {
       lead: '说点什么吧，提交后经审核才会展示。',
       empty: '还没有留言，来抢个沙发。',
       loading: '留言加载中…',
+      retry: '重新加载留言',
       loadFailed: '留言暂时加载不出来，请稍后再试。',
       nickname: '昵称',
       nicknamePlaceholder: '怎么称呼你',
@@ -77,7 +81,7 @@ export const ui = {
         tagline: '站点描述',
         avatar: '头像地址'
       },
-      siteTagline: '纤璐不会玩摄影 —— 摄影作品、计算机科普与开源工具。',
+      siteTagline: '中英双语博客，分享开源摄影工具、摄影作品和《无限暖暖》PC 实用指南。',
       requirementTitle: '申请要求',
       requirement: '请先在贵站挂上本站友链，再提交申请；提交时会自动检测贵站页面是否已包含本站友链。',
       requirementDetail: '提交时会抓取贵站页面，确认其中已包含指向 {siteUrl} 的链接。',
@@ -104,19 +108,27 @@ export const ui = {
       }
     },
     home: {
-      pageTitleSuffix: '摄影作品、计算机科普与开源工具',
+      pageTitleSuffix: '开源项目、摄影作品与计算机科普',
       latestPosts: '最新文章',
       viewAllPosts: '查看全部文章',
-      toolsTitle: '开源工具',
-      toolsLead: '把「暖暖玩家」和「不懂计算机」之间的等号，一点点擦掉',
+      toolsTitle: '开源项目',
+      allTools: '全部工具',
+      source: '源码',
+      siteSource: '本站源码',
+      moreProjects: '更多 GitHub 项目',
+      journeyTitle: '摄影之路',
+      journeyLead: '从摸清手里的设备，到拍出认得出是自己拍的片子',
       galleryTitle: '作品集',
       galleryMore: '进入作品集',
       galleryLead: '记录光、街区与那些还没想好标题的瞬间',
-      aboutTitle: '关于我',
-      aboutMore: '了解更多'
+      aboutTitle: '关于我们',
+      aboutLead: '我们一起开发喵星图，也在这里用中英文分享摄影和开发手记。',
+      aboutMore: '了解我们'
     },
     posts: {
       title: '文章',
+      guides: '计算机科普',
+      related: '相关阅读',
       description: '纤璐不会玩摄影的博客文章：摄影、计算机科普与开源工具开发记录。',
       empty: '还没有文章，敬请期待。',
       readMore: '阅读全文',
@@ -125,6 +137,7 @@ export const ui = {
       updatedOn: '更新于',
       readingTime: '约 {minutes} 分钟读完',
       wordCount: '{count} 字',
+      characterCount: '{count} 字',
       readingTimeShort: '{minutes} 分钟',
       toc: '本页目录',
       prev: '上一篇',
@@ -156,11 +169,28 @@ export const ui = {
     gallery: {
       title: '作品集',
       description: '纤璐不会玩摄影的摄影作品集：人像、夜景与城市街区的光影记录。',
+      countLead: '张照片，记录光、街区与那些还没想好标题的瞬间',
       lead: '记录光、街区与那些还没想好标题的瞬间',
       empty: '还没有照片，敬请期待。',
+      readPhotography: '读摄影文章',
+      viewJourney: '看看摄影之路',
+      filter: '按作品分类筛选',
+      all: '全部',
+      categories: {
+        portrait: '人像', landscape: '风景', street: '街拍', night: '夜景', game: '游戏摄影', other: '其他'
+      },
+      shootingTitle: '拍摄信息',
+      shooting: {
+        camera: '相机', lens: '镜头', focalLengthMm: '焦距', aperture: '光圈',
+        shutter: '快门', iso: '感光度', takenAt: '拍摄日期'
+      },
+      loadFailed: '这张照片暂时无法加载',
+      unavailable: '照片暂时无法加载，请稍后再试。',
+      results: '当前显示 {count} 张照片',
       cardAria: '查看作品 {title}',
       modalTitle: '作品 {title}',
       modalDesc: '第 {current} 张，共 {total} 张。可使用左右方向键切换。',
+      modalSingle: '仅有一张照片。',
       prev: '上一张',
       next: '下一张',
       close: '关闭',
@@ -168,11 +198,17 @@ export const ui = {
     },
     tools: {
       title: '开源工具',
-      description: '纤璐不会玩摄影的开源工具：喵星图（MeowStarMap）与瞬选灵眸（FlashGaze）。',
-      lead: '把「暖暖玩家」和「不懂计算机」之间的等号，一点点擦掉',
+      description: '纤璐不会玩摄影的开源工具包括喵星图、瞬选灵眸和暖暖诊所。查看使用指南、项目源码和版本更新。',
+      lead: '用喵星图整理游戏原片，用瞬选灵眸挑照片，用暖暖诊所排查闪退和卡顿。',
       viewDetail: '查看详情',
+      openSource: '已开源',
       repo: 'GitHub 仓库',
-      download: '下载',
+      download: '下载正式版',
+      changelog: '更新日志',
+      source: '查看原始记录',
+      status: { stable: '正式版', beta: '测试版', history: '历史记录', development: '开发中' },
+      guides: '玩家指南',
+      sampleCover: '暖暖诊所画质设置报告，使用模拟数据',
       version: '当前版本',
       language: '语言',
       license: '许可证',
@@ -186,23 +222,32 @@ export const ui = {
     },
     about: {
       title: '关于',
-      description: '关于纤璐不会玩摄影与本兮味的紫诏：两位开发者共同维护的个人主页，记录摄影作品、计算机科普与喵星图、瞬选灵眸等开源工具。',
-      lead: '两位开发者，一起记录光、代码与开源工具',
+      description: '纤璐不会玩摄影与本兮味的紫诏两位开发者共同维护这个双语博客。认识喵星图、瞬选灵眸与暖暖诊所背后的开发者，看看他们的摄影作品和技术文章。',
+      lead: '我们都玩《无限暖暖》，一起开发喵星图，也一起维护这个双语博客。',
+      guide: {
+        title: '探索本站',
+        photography: '摄影',
+        story: '读我的摄影手记',
+        stages: '看我的拍摄练习'
+      },
       whoTitle: '我们是谁',
       doingTitle: '在做的事',
       interests: ['人像摄影', '夜景', '无限暖暖', 'PC 画质与帧率优化', '开源工具', '计算机科普'],
       socialTitle: '全网同名：纤璐不会玩摄影',
       socialSub: '在下面这些地方也能找到我',
       projectsTitle: '项目与生态',
-      projectsLead: '我们正在维护的开源项目与站点入口',
       projects: {
         meowstarmap: {
           name: '喵星图官网',
-          desc: '无限暖暖相册管理工具 MeowStarMap 的官方网站'
+          desc: '按套装找回《无限暖暖》原片，查看机位和光圈。'
         },
         flashgaze: {
           name: '瞬选灵眸仓库',
-          desc: '本地图像评分 CLI FlashGaze 的 GitHub 仓库'
+          desc: '从连拍中挑出好照片，预览九宫格再导出。'
+        },
+        'nikki-doctor': {
+          name: '暖暖诊所',
+          desc: '对照日志排查闪退，比较拍照和跑图的画质方案。'
         }
       }
     },
@@ -215,9 +260,11 @@ export const ui = {
     },
     sidebar: {
       aboutTitle: '关于本站',
+      more: '标签、友链与站点信息',
+      collapsed: '博主与站点信息',
       tagline: '用镜头收藏温度，用代码整理灵感',
       aboutText:
-        '这里记录摄影作品、计算机科普与开源工具。用镜头收藏温度，用代码整理灵感。',
+        '我们开发开源工具，分享摄影作品，也写《无限暖暖》PC 画质和排障指南。',
       tagsTitle: '标签',
       categoriesTitle: '分类',
       toolsTitle: '开源工具',
@@ -248,30 +295,6 @@ export const ui = {
       sitemap: '站点地图',
       builtWith: '基于 Astro 构建'
     },
-    share: {
-      label: '分享',
-      openAria: '分享当前页面',
-      title: '分享此页',
-      close: '关闭',
-      native: '系统分享',
-      copy: '复制链接',
-      copied: '已复制',
-      copyFailed: '复制失败，请手动复制地址栏链接',
-      wechat: '微信',
-      wechatHint: '打开微信扫一扫，分享给好友或朋友圈',
-      articleShare: '分享这篇文章',
-      articleShareHint: '分享到其他平台',
-      qrAria: '{title} 的二维码',
-      platforms: {
-        weibo: '微博',
-        tieba: '贴吧',
-        qq: 'QQ 好友',
-        qzone: 'QQ 空间',
-        facebook: 'Facebook',
-        telegram: 'Telegram',
-        x: 'X'
-      }
-    },
     notFound: {
       title: '页面不存在',
       description: '你访问的页面可能已被移动或删除。',
@@ -281,8 +304,8 @@ export const ui = {
   en: {
     siteName: '纤璐不会玩摄影',
     siteDescription:
-      'Photography, computer-science explainers and open-source tools by 纤璐不会玩摄影 — breaking the stereotype that styling-game players can\'t understand computers.',
-    brandTagline: 'Photography · Explainers · Tools',
+      'Explore MeowStarMap, FlashGaze and Nikki Doctor, browse photos and read Infinity Nikki PC guides on this bilingual blog by 纤璐不会玩摄影 and 本兮味的紫诏.',
+    brandTagline: 'Open source · Photography · PC guides',
     nav: {
       home: 'Home',
       posts: 'Posts',
@@ -298,11 +321,14 @@ export const ui = {
     menu: 'Menu',
     hero: {
       badge: 'Same name everywhere',
-      tagline1: "In a stylist's world, getting computers to behave along the way",
-      tagline2: 'Breaking the stereotype that equates Infinity Nikki players with being bad at computers',
-      ctaMeowStarMap: 'MeowStarMap Website',
-      ctaFlashGaze: 'FlashGaze Repository',
-      scrollHint: 'Scroll down'
+      tagline1: 'Warmth through a lens, inspiration through code.',
+      tagline2: 'Our open-source tools help you organize albums, pick your best shots and troubleshoot Infinity Nikki on PC.',
+      ctaProjects: 'Explore open-source projects',
+      ctaGallery: 'View my photography',
+      ctaPosts: 'Read the latest posts',
+      scrollHint: 'Scroll down',
+      pauseBackground: 'Pause background animation',
+      resumeBackground: 'Resume background animation'
     },
     views: {
       label: '{count} views'
@@ -312,6 +338,7 @@ export const ui = {
       lead: 'Say something — comments show up after review.',
       empty: 'No comments yet. Be the first.',
       loading: 'Loading comments…',
+      retry: 'Reload comments',
       loadFailed: 'Comments are unavailable right now. Please try again later.',
       nickname: 'Nickname',
       nicknamePlaceholder: 'What should I call you',
@@ -343,7 +370,7 @@ export const ui = {
         tagline: 'Description',
         avatar: 'Avatar URL'
       },
-      siteTagline: 'Photography, computer-science explainers and open-source tools.',
+      siteTagline: 'A bilingual blog featuring open-source photo tools, photography and practical Infinity Nikki PC guides.',
       requirementTitle: 'Before You Apply',
       requirement: 'Please add a link to this site on your website first. When you submit, your page will be checked automatically for a link back to this site.',
       requirementDetail: 'Your page must contain a link to {siteUrl} to be accepted.',
@@ -370,19 +397,27 @@ export const ui = {
       }
     },
     home: {
-      pageTitleSuffix: 'Photography, explainers & open-source tools',
+      pageTitleSuffix: 'Open-source projects, photography & PC guides',
       latestPosts: 'Latest Posts',
       viewAllPosts: 'View all posts',
-      toolsTitle: 'Open-Source Tools',
-      toolsLead: 'Erasing, bit by bit, the equals sign between “Infinity Nikki players” and “bad at computers”',
+      toolsTitle: 'Open-source projects',
+      allTools: 'All tools',
+      source: 'Source',
+      siteSource: 'Website source',
+      moreProjects: 'More projects on GitHub',
+      journeyTitle: 'The Photography Journey',
+      journeyLead: 'From figuring out the gear in my hands to shots you can tell are mine',
       galleryTitle: 'Gallery',
       galleryMore: 'Enter the gallery',
       galleryLead: 'Light, city blocks, and moments still waiting for a title',
-      aboutTitle: 'About Me',
-      aboutMore: 'Learn more'
+      aboutTitle: 'About us',
+      aboutLead: 'We build MeowStarMap together and share our photography and development notes in Chinese and English.',
+      aboutMore: 'Meet us'
     },
     posts: {
       title: 'Posts',
+      guides: 'Computer Guides',
+      related: 'Related posts',
       description: 'Blog posts by 纤璐不会玩摄影: photography, computer-science explainers and open-source tooling.',
       empty: 'No posts yet. Stay tuned.',
       readMore: 'Read more',
@@ -391,6 +426,7 @@ export const ui = {
       updatedOn: 'Updated',
       readingTime: '{minutes} min read',
       wordCount: '{count} words',
+      characterCount: '{count} characters',
       readingTimeShort: '{minutes} min read',
       toc: 'On this page',
       prev: 'Previous',
@@ -400,6 +436,7 @@ export const ui = {
       allTags: 'All tags',
       allCategories: 'All categories',
       articlesIn: '{count} posts',
+      singlePost: '1 post',
       timelineKicker: 'THE TIMELINE',
       timelineTitle: 'Notes through time',
       timelineCount: '{count} posts',
@@ -423,11 +460,29 @@ export const ui = {
     gallery: {
       title: 'Gallery',
       description: 'Photography by 纤璐不会玩摄影: portraits, night scenes and city light.',
+      countLead: 'photos of light, city blocks, and moments still waiting for a title',
+      singleLead: 'photo in the gallery',
       lead: 'Light, city blocks, and moments still waiting for a title',
       empty: 'No photos yet. Stay tuned.',
+      readPhotography: 'Read about photography',
+      viewJourney: 'Explore my photography journey',
+      filter: 'Filter photos by category',
+      all: 'All',
+      categories: {
+        portrait: 'Portraits', landscape: 'Landscapes', street: 'Street', night: 'Night', game: 'In-game', other: 'Other'
+      },
+      shootingTitle: 'Photo details',
+      shooting: {
+        camera: 'Camera', lens: 'Lens', focalLengthMm: 'Focal length', aperture: 'Aperture',
+        shutter: 'Shutter speed', iso: 'ISO', takenAt: 'Date taken'
+      },
+      loadFailed: 'This photo could not be loaded.',
+      unavailable: 'Photos are temporarily unavailable. Please try again later.',
+      results: 'Photos shown: {count}',
       cardAria: 'View photo {title}',
       modalTitle: 'Photo {title}',
       modalDesc: 'Photo {current} of {total}. Use the left and right arrow keys to navigate.',
+      modalSingle: 'Only one photo.',
       prev: 'Previous photo',
       next: 'Next photo',
       close: 'Close',
@@ -435,11 +490,17 @@ export const ui = {
     },
     tools: {
       title: 'Open-Source Tools',
-      description: 'Open-source tools by 纤璐不会玩摄影: MeowStarMap (喵星图) and FlashGaze (瞬选灵眸).',
-      lead: 'Erasing, bit by bit, the equals sign between “Infinity Nikki players” and “bad at computers”',
+      description: 'Explore MeowStarMap, FlashGaze, and Nikki Doctor. Find setup guides, project repositories, and release notes.',
+      lead: 'Organize game photos with MeowStarMap, pick your best shots with FlashGaze and troubleshoot crashes with Nikki Doctor.',
       viewDetail: 'View details',
+      openSource: 'Open source',
       repo: 'GitHub repository',
-      download: 'Download',
+      download: 'Download stable',
+      changelog: 'Changelog',
+      source: 'View on GitHub',
+      status: { stable: 'Stable', beta: 'Beta', history: 'Version history', development: 'In development' },
+      guides: 'Player guides',
+      sampleCover: 'Nikki Doctor graphics report using simulated data',
       version: 'Version',
       language: 'Language',
       license: 'License',
@@ -453,23 +514,32 @@ export const ui = {
     },
     about: {
       title: 'About',
-      description: 'About 纤璐不会玩摄影 and 本兮味的紫诏: two developers sharing this personal site, photography, computer-science explainers, and open-source tools including MeowStarMap and FlashGaze.',
-      lead: 'Two developers — photography, code, and open-source tools',
+      description: 'Meet 纤璐不会玩摄影 and 本兮味的紫诏, the two developers behind this bilingual blog. Explore photography, PC guides, MeowStarMap, FlashGaze and Nikki Doctor.',
+      lead: 'We both play Infinity Nikki. Together we build MeowStarMap and maintain this bilingual blog.',
+      guide: {
+        title: 'Explore the site',
+        photography: 'Photography',
+        story: 'Read my notes',
+        stages: 'How I learned'
+      },
       whoTitle: 'Who we are',
       doingTitle: "What we're working on",
       interests: ['Portrait photography', 'Night scenes', 'Infinity Nikki', 'PC graphics & frame-rate tuning', 'Open-source tools', 'Computer science explainers'],
       socialTitle: 'Same name everywhere: 纤璐不会玩摄影',
       socialSub: 'You can also find me here',
       projectsTitle: 'Projects & Ecosystem',
-      projectsLead: 'Open-source projects and sites we maintain',
       projects: {
         meowstarmap: {
           name: 'MeowStarMap Website',
-          desc: 'Official website of MeowStarMap, the Infinity Nikki album manager'
+          desc: 'Find an Infinity Nikki photo by outfit and revisit its location and camera settings.'
         },
         flashgaze: {
           name: 'FlashGaze Repository',
-          desc: 'GitHub repository of FlashGaze, a local image-scoring CLI'
+          desc: 'Pick the best photos from a burst and preview a grid before exporting.'
+        },
+        'nikki-doctor': {
+          name: 'Nikki Doctor',
+          desc: 'Trace crashes and stutters in your logs and compare graphics profiles.'
         }
       }
     },
@@ -482,9 +552,11 @@ export const ui = {
     },
     sidebar: {
       aboutTitle: 'About',
+      more: 'Tags, friends and site info',
+      collapsed: 'Author and site info',
       tagline: 'Warmth through a lens, inspiration through code',
       aboutText:
-        'Photography, computer-science explainers and open-source tools. Collecting warmth through a lens, organizing inspiration with code.',
+        'We build open-source tools, share our photography and write Infinity Nikki PC guides.',
       tagsTitle: 'Tags',
       categoriesTitle: 'Categories',
       toolsTitle: 'Tools',
@@ -514,30 +586,6 @@ export const ui = {
       rss: 'RSS Feed',
       sitemap: 'Sitemap',
       builtWith: 'Built with Astro'
-    },
-    share: {
-      label: 'Share',
-      openAria: 'Share this page',
-      title: 'Share this page',
-      close: 'Close',
-      native: 'System share',
-      copy: 'Copy link',
-      copied: 'Copied',
-      copyFailed: 'Copy failed — please copy the address manually',
-      wechat: 'WeChat',
-      wechatHint: 'Scan with WeChat to share with friends or Moments',
-      articleShare: 'Share this article',
-      articleShareHint: 'Share to other platforms',
-      qrAria: 'QR code for {title}',
-      platforms: {
-        weibo: 'Weibo',
-        tieba: 'Tieba',
-        qq: 'QQ',
-        qzone: 'Qzone',
-        facebook: 'Facebook',
-        telegram: 'Telegram',
-        x: 'X'
-      }
     },
     notFound: {
       title: 'Page not found',

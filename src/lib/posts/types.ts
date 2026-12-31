@@ -9,6 +9,8 @@ export interface PostHeading {
 export interface SitePost {
   slug: string;
   lang: Lang;
+  /** 缺少译文时，正文沿用源语言，界面和链接仍按 lang 生成。 */
+  bodyLang: Lang;
   title: string;
   description: string;
   pubDate: Date;
@@ -32,6 +34,8 @@ export interface FriendLink {
 
 export interface RawPost {
   translationKey: string;
+  /** 仅本地中文源使用。后台未提供同一键时，仍随站点发布。 */
+  bundled?: boolean;
   lang: Lang;
   title: string;
   description: string;

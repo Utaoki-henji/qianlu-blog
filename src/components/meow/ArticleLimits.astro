@@ -1,0 +1,75 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const media = [
+  { title: zh ? '单批导入上限' : 'Max per import', count: 50 },
+  { title: zh ? '列表默认每页' : 'Default page size', count: 200 },
+  { title: zh ? '列表每页上限' : 'Max per page', count: 500 }
+];
+const channels = [
+  { title: zh ? '并发 HTTPS 请求' : 'HTTPS requests', count: 4 },
+  { title: zh ? 'WSS 默认连接数' : 'WSS by default', count: 8 },
+  { title: zh ? '入站监听器上限' : 'Max listeners', count: 8 }
+];
+---
+<figure data-limits aria-label={zh ? '媒体数量与网络并发' : 'Media and network limits'}>
+  <div class="plots">
+    <div>
+      <b>{zh ? '媒体条数' : 'Media items'}</b>
+      {media.map(row => (
+        <div class="measure">
+          <span>{row.title}</span><strong>{row.count}</strong>
+          <div aria-hidden="true" class="scale"><i style={{ width: row.count / 5 + '%' }}></i></div>
+        </div>
+      ))}
+    </div>
+    <div>
+      <b>{zh ? '每个插件的网络连接' : 'Connections per plugin'}</b>
+      {channels.map(row => (
+        <div class="measure">
+          <span>{row.title}</span><strong>{row.count}</strong>
+          <div aria-hidden="true" class="segments">
+            {Array.from({ length: 8 }, (_, i) => <i class:list={{ filled: i < row.count }}></i>)}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="upload">
+    <b>{zh ? '直连上传何时需要确认？' : 'When does an upload need confirmation?'}</b>
+    <div>
+      <span>{zh ? '预计当日' : 'Projected today'} <strong>&gt; 10 GB</strong></span>
+      {zh ? '或' : 'or'}
+      <span>{zh ? '预计当月' : 'Projected this month'} <strong>&gt; 600 GB</strong></span>
+    </div>
+  </div>
+</figure>
+<style>
+  figure { margin-block: 1.5rem; container-type: inline-size; font-size: .92rem; line-height: 1.5; }
+  .plots {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; padding: 1.25rem;
+    background: var(--surface-muted); border-radius: 1.1rem 1.1rem 0 0;
+  }
+  b { display: block; font-weight: 630; color: var(--ink); }
+  .measure { display: grid; grid-template-columns: 1fr auto; margin-top: .8rem; gap: .32rem .5rem; }
+  .measure strong, .upload strong { font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+  .scale, .segments { grid-column: 1/-1; height: .5rem; }
+  .segments { display: grid; grid-template-columns: repeat(8, 1fr); gap: .32rem; }
+  .scale, .segments i { background: var(--line); border-radius: 1rem; }
+  .scale i, .segments i.filled { display: block; height: 100%; background: var(--accent); border-radius: 1rem; }
+  .upload { padding: 1rem 1.25rem; background: var(--accent-soft); border-radius: 0 0 1.1rem 1.1rem; }
+  .upload div { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .35rem; }
+  .upload strong { margin-left: .3rem; }
+  @container (max-width: 540px) {
+    .plots { grid-template-columns: 1fr; gap: 1.5rem; padding: 1rem; }
+    .upload { padding: 1rem; }
+    .upload div { display: grid; gap: .15rem; }
+    .upload strong { margin-left: auto; }
+    .upload span { display: flex; flex-wrap: wrap; gap: .5rem; }
+  }
+  @media (forced-colors: active) {
+    .scale, .segments i { outline: 1px solid GrayText; }
+    .scale i, .segments i.filled { border-block: .25rem solid Highlight; }
+  }
+</style>

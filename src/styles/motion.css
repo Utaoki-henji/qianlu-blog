@@ -1,0 +1,404 @@
+/* One interaction layer for native controls, Astro links and React buttons.
+   Individual transforms keep a press independent from layout and image motion. */
+:root {
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--motion-ui);
+}
+@layer base {
+  :where(a, button, summary) {
+    touch-action: manipulation;
+    transition: color var(--duration-fast) var(--motion-ui),
+      background-color var(--duration-fast) var(--motion-ui),
+      border-color var(--duration-fast) var(--motion-ui);
+  }
+}
+.press-glow, .sidebar-toggle, .card-lift, .about-link-btn,
+.about-social-link, .about-banner-person, a.tag-chip, a.post-pill, .post-meta-category,
+.site-footer a, .mobile-menu summary, .code-copy-btn, .copyright-copy-btn, .viewer-close,
+.sidebar-link, [data-changelog] summary, [data-preview-link] {
+  transition-property: color, background-color, border-color, translate, scale, filter, opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--motion-ui);
+}
+.card-lift {
+  transition-property: translate, scale, background-color, border-color, box-shadow;
+  transition-duration: var(--duration-base), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-base);
+  transition-timing-function: var(--motion-enter), var(--motion-ui);
+}
+/* 让可见按钮在整卡链接的透明命中层上方，指针才能区分按钮和卡片留白。 */
+.primary-link > .press-glow { z-index: 1; }
+.card-lift:has(.primary-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+@supports selector(:has(*)) {
+  .post-title a:focus-visible { outline: none; }
+}
+.card-lift:is(:focus-visible, :has(.primary-link:focus-visible)) {
+  border-color: var(--accent);
+  box-shadow: var(--elev-2);
+}
+/* 只有主链接控制整卡。仓库、类别等次要入口保留独立的悬停和焦点。 */
+.card-lift:is([data-slot="card"], [data-project]) :is(h2,h3) {
+  transition: color var(--duration-fast) var(--motion-ui);
+}
+.card-lift:has(.primary-link:is(:focus-visible, :active)) :is(h2,h3),
+.card-lift:focus-visible :is([data-preview-title], .timeline-arrow) { color: var(--accent); }
+
+@media (hover: hover) and (pointer: fine) {
+  .card-lift:has(.primary-link:hover) :is(h2,h3) { color: var(--accent); }
+  .card-lift:hover:not(:has(a:not(.primary-link):hover)) {
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+    box-shadow: var(--elev-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button) :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-arrow-up-right, .timeline-arrow),
+  .back-to-top svg, [data-page-turn] > :first-child {
+    transition: translate var(--duration-fast) var(--motion-ui), color var(--duration-fast) var(--motion-ui);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.press-glow, .about-social-link, .about-banner-person, .about-link-btn,
+      a.tag-chip, a.post-pill, .post-meta-category, .site-footer a, .viewer-close,
+      .sidebar-toggle, .code-copy-btn, .copyright-copy-btn):not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover {
+      translate: 0 -1px;
+    }
+    .card-lift:hover:not(:has(a:not(.primary-link):hover)) { translate: 0 -2px; }
+    :is(a, button):hover :is(.lucide-arrow-right, .timeline-arrow) { translate: 3px 0; }
+    :is(a, button):hover .lucide-arrow-left { translate: -3px 0; }
+    :is(a, button):hover .lucide-arrow-up-right { translate: 2px -2px; }
+    .back-to-top:hover svg { translate: 0 -2px; }
+    [data-page-turn]:hover > :first-child { translate: var(--turn) 0; }
+    .card-lift:hover:not(:has(a:not(.primary-link):hover)) :is(.post-cover, [data-image-frame], [data-slot="photo-frame"]) img { scale: 1.025; }
+    .sidebar-link:hover img { scale: 1.025; }
+    :is(.about-social-link, .about-banner-person, .site-footer a, [data-hero-social-link]):hover > :is(svg, img),
+    .hero-btn-primary:hover > svg { scale: 1.08; }
+    [data-slot="dialog-content"] button:hover .lucide-chevron-left { translate: -2px 0; }
+    [data-slot="dialog-content"] button:hover .lucide-chevron-right { translate: 2px 0; }
+  }
+  :is(.about-social-link, .about-banner-person, .site-footer a, [data-hero-social-link], .hero-btn-primary) > :is(svg, img),
+  [data-slot="dialog-content"] :is(.lucide-chevron-left, .lucide-chevron-right) {
+    transition: scale var(--duration-base) var(--motion-enter), translate var(--duration-fast) var(--motion-ui);
+  }
+  [data-page-turn="prev"] { --turn: -3px; }
+  [data-page-turn="next"] { --turn: 3px; }
+  [data-page-turn]:focus-visible > :first-child { translate: var(--turn) 0; color: var(--accent); }
+  :is(a, button):focus-visible :is(.lucide-arrow-right, .timeline-arrow) { translate: calc(3px * var(--motion-distance)) 0; }
+  [data-related-posts] a:is(:active, [data-kb-press]) { scale: .994; transition-duration: var(--duration-press); }
+  :is(.press-glow, .sidebar-toggle, a.tag-chip, a.post-pill, .post-meta-category, .about-banner-person,
+    .about-social-link, .about-link-btn, .code-copy-btn, .copyright-copy-btn, .site-footer a,
+    .sidebar-link, button.motion-link, .card-lift a.motion-link:not(.primary-link), .viewer-close, [data-changelog] summary, [aria-label="Breadcrumb"] a,
+    .site-header-bar > a, nav[data-tool-nav] a):is(:active, [data-kb-press="true"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]),
+  .primary-link[data-kb-press] > .press-glow {
+    scale: .982;
+    translate: 0 calc(1px * var(--motion-distance));
+    transition-duration: var(--duration-press);
+  }
+  .card-lift:is(
+    :active, [data-kb-press="true"], :has(.primary-link[data-kb-press])
+  ):not(:has(
+    a:active:not(.primary-link), .primary-link > .press-glow:active, .primary-link[data-kb-press] > .press-glow
+  )) {
+    scale: .994;
+    translate: 0 0;
+    transition-duration: var(--duration-press);
+  }
+}
+.card-lift :is(.post-cover, [data-image-frame], [data-slot="photo-frame"]) img,
+.sidebar-link img {
+  transition: scale var(--duration-image) var(--motion-enter), opacity var(--duration-base) var(--motion-ui);
+}
+
+:is(.motion-link, .site-footer a:not([aria-label]), [aria-label="Breadcrumb"] a, h2[data-reveal] > a) {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-size: 0 1px;
+  background-position: 100% calc(50% + .75em);
+  transition: background-size var(--duration-base) var(--motion-enter), color var(--duration-fast) var(--motion-ui),
+    translate var(--duration-fast) var(--motion-ui), scale var(--duration-fast) var(--motion-ui);
+}
+:is(.motion-link, .site-footer a:not([aria-label]), [aria-label="Breadcrumb"] a, h2[data-reveal] > a):is(:focus-visible, :active, [data-kb-press]) {
+  text-decoration: none;
+  background-position-x: 0;
+  background-size: 100% 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.motion-link, .site-footer a:not([aria-label]), [aria-label="Breadcrumb"] a, h2[data-reveal] > a):hover {
+    text-decoration: none;
+    background-position-x: 0;
+    background-size: 100% 1px;
+  }
+}
+
+:where(a, button, summary):focus-visible { scroll-margin-block: 5.5rem 1rem; }
+.disclosure-content { display: flow-root; }
+/* 退场只折叠外框，内层的状态切换不能在关闭后的 details 中继续运行。 */
+.disclosure-content[inert] * { transition: none !important; }
+.ms-selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--choice-fill);
+}
+:is(.ms-picker, .ms-appearance) label:has(input:checked):has(.ms-selection) { background: transparent; }
+.ms-shot .viewer-layer { pointer-events: none; }
+.ms-shot > span { z-index: 1; }
+.ms-reference .scopes, [data-export-example] [aria-live] { overflow-clip-margin: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ms-choice, .ms-appearance label, .ms-reference label) {
+    transition-property: color, border-color, background-color, scale;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--motion-ui);
+  }
+  :is(.ms-choice, .ms-appearance label, .ms-reference label):has(input:active) {
+    scale: .984;
+    transition-duration: var(--duration-press);
+  }
+}
+main details > summary > .lucide-chevron-down { transition: rotate var(--duration-base) var(--motion-enter); }
+main details[open] > summary[aria-expanded="false"] > .lucide-chevron-down { rotate: 0deg; }
+main details > summary:is(:focus-visible, :active, [data-kb-press]) { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  main details > summary > :first-child { transition: translate var(--duration-fast) var(--motion-ui); }
+  main details > summary:is(:active, [data-kb-press]) > span:first-child { translate: 0 1px; }
+}
+:is(a, button, summary)[data-kb-press]:not(:disabled) { filter: brightness(.94); }
+:where(.motion-link, [data-preview-link], .sidebar-link, .site-footer a):active { color: var(--accent); }
+
+aside [data-tool-nav] a {
+  position: relative;
+  padding-inline-start: .875rem;
+  transition: color var(--duration-fast), background-color var(--duration-fast);
+}
+aside [data-tool-nav] ul { position: relative; }
+@media screen {
+  .toc-list, aside [data-tool-nav] ul {
+    max-block-size: max(5rem, calc(100dvh - 12.5rem - var(--rail-clearance, 0px)));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scroll-padding-block: .5rem;
+    padding-block: 3px;
+  }
+  :is(.toc-list, aside [data-tool-nav] ul) a:focus-visible {
+    outline-offset: -2px;
+    scroll-margin-block: .25rem;
+  }
+}
+@media (max-width: 1399px) {
+  .toc-list { --rail-clearance: 4.5rem; }
+}
+:is(.toc-list, aside [data-tool-nav] ul)[data-tracked]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  height: 1.1rem;
+  border-radius: 3px;
+  background: var(--accent);
+  pointer-events: none;
+  translate: 0 calc(var(--section-center) - 50%);
+  transition: translate var(--duration-base) var(--motion-enter);
+}
+:is(.toc-list, aside [data-tool-nav] ul)[data-jump]::before { transition: none; }
+
+/* 列表标题、插画和 404 共用一次短入场。详情页的标题留给跨页转场。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-intro] main :is(h1.text-title, #about-title) {
+    animation: title-arrive var(--duration-travel) var(--motion-enter);
+  }
+  :root[data-intro] main :is(h1.text-title, #about-title) + p {
+    animation: title-arrive var(--duration-travel) var(--motion-enter) var(--duration-step) backwards;
+  }
+  :root[data-intro] .not-found-code {
+    animation: title-arrive var(--duration-image) var(--motion-enter);
+  }
+  :root[data-intro] .empty-sun {
+    animation: title-arrive var(--duration-image) var(--motion-enter) var(--duration-press) backwards;
+  }
+  :root[data-intro] .empty-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: star-arrive var(--duration-travel) var(--motion-enter) var(--duration-base) backwards;
+  }
+  @keyframes title-arrive { from { opacity: .7; translate: 0 calc(6px * var(--motion-distance)); } }
+  @keyframes star-arrive { from { opacity: .3; scale: .65; rotate: -18deg; } }
+}
+
+/* Same-origin document navigations keep native history, anchors and BFCache. */
+/* 缩放比例由快照宽度决定，单行标题只取字面宽度，多行仍受容器约束。 */
+[data-preview-title] {
+  width: fit-content;
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  /* 常驻的转场名称会隔断移动菜单采样的背景。只在捕获跨页快照时命名。 */
+  :root:active-view-transition:not([data-theme-changing]) .site-header { view-transition-name: site-header; }
+  :root:active-view-transition:not([data-theme-changing]) .nav-marker { view-transition-name: nav-marker; }
+  [data-paired] [data-preview-title] { view-transition-name: item-title; }
+  [data-paired-cover] [data-preview-cover] { view-transition-name: item-cover; }
+  [data-paired-photo] { view-transition-name: selected-photo; }
+
+  ::view-transition-group(*) {
+    animation-duration: var(--duration-base);
+    animation-timing-function: var(--motion-swap);
+  }
+  ::view-transition-group(item-title), ::view-transition-group(item-cover) {
+    animation-duration: var(--duration-travel);
+    animation-timing-function: var(--motion-enter);
+  }
+  ::view-transition-group(site-header) { z-index: 2; }
+  ::view-transition-group(nav-marker) { z-index: 3; }
+  ::view-transition-group(selected-photo) {
+    z-index: 4;
+    animation-duration: var(--duration-travel);
+    animation-timing-function: var(--motion-enter);
+  }
+  ::view-transition-image-pair(selected-photo) { overflow: clip; border-radius: var(--radius-card); }
+  ::view-transition-old(selected-photo), ::view-transition-new(selected-photo) {
+    height: 100%;
+    object-fit: contain;
+  }
+  ::view-transition-image-pair(item-cover) { overflow: clip; }
+  ::view-transition-old(item-cover), ::view-transition-new(item-cover) {
+    height: 100%;
+    object-fit: cover;
+  }
+  /* 列表和正文行高不同，以中线对齐，同步交接两层文字。 */
+  ::view-transition-old(item-title), ::view-transition-new(item-title) {
+    top: 50%;
+    translate: 0 -50%;
+    animation-duration: var(--duration-base);
+    animation-timing-function: var(--motion-swap);
+  }
+  /* 换色由一张旧画面的淡出完成，避免每个链接、描边和阴影再各自插值。 */
+  :root[data-theme-changing] *, :root[data-theme-changing] *::before, :root[data-theme-changing] *::after {
+    transition-property: transform, translate, rotate, scale, opacity !important;
+  }
+  :root[data-theme-changing]::view-transition-old(root) {
+    z-index: 1;
+    mix-blend-mode: normal;
+    animation: theme-out var(--duration-base) var(--motion-ui) both;
+  }
+  :root[data-theme-changing]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+  @keyframes theme-out { to { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Validation is an immediate color change. Only the status message enters. */
+:root { --form-error: #b42336; }
+.dark { --form-error: #ffa1ac; }
+.form-field { scroll-margin-block: 7.5rem 6rem; }
+label:has(.form-field) > span { transition: color var(--duration-fast) var(--motion-ui); }
+label:has(.form-field:focus) > span { color: var(--accent); }
+label:has(.form-field[aria-invalid="true"]) > span { color: var(--form-error); }
+[data-comment-list] { overflow-clip-margin: .3rem; border-radius: .75rem; }
+[data-comment-list] [aria-disabled="true"] { opacity: .6; cursor: progress; }
+.form-field:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.form-field[aria-invalid="true"] {
+  border-color: var(--form-error);
+  box-shadow: 0 0 0 3px rgb(207 45 75 / .12);
+}
+.submit-label { display: grid; }
+.submit-label > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  transition: opacity var(--duration-fast) var(--motion-ui), visibility var(--duration-fast);
+}
+button:not(:disabled) .submit-label > :last-child, button:disabled .submit-label > :first-child {
+  visibility: hidden;
+  opacity: 0;
+}
+.submit-label > :last-child::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  border: 2px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+button:disabled .submit-label > :last-child::before {
+  animation: submitting var(--busy-cycle) linear var(--busy-delay) infinite;
+}
+/* 先显示等待文字。保留图标占位，超过阈值才点亮，不改变按钮宽度。 */
+.submit-label > :last-child::before { opacity: 0; }
+@keyframes submitting {
+  from { opacity: 1; rotate: 0deg; }
+  to { opacity: 1; rotate: 360deg; }
+}
+.form-status { flex: 1 1 12rem; min-height: 1.25rem; }
+.form-status[data-state="ok"] { color: var(--accent); }
+.form-status[data-state="error"] { color: var(--form-error); }
+.form-status:not(:empty) { display: flex; align-items: baseline; gap: .55em; }
+.form-status:not(:empty)::before {
+  content: '';
+  flex: none;
+  align-self: flex-start;
+  margin-top: .18em;
+  width: 1.1em;
+  height: 1.1em;
+  background: currentColor;
+  mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M8 12l3 3 5-6'/%3E%3C/svg%3E");
+}
+.form-status[data-state="error"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 7v6m0 4h.01'/%3E%3C/svg%3E");
+}
+[data-comment-list][aria-busy="false"] > :first-child {
+  animation: show-status var(--duration-base) var(--motion-enter);
+}
+@keyframes show-status { from { opacity: .4; translate: 0 calc(3px * var(--motion-distance)); } }
+@media (max-width: 640px) { .form-status { min-height: 2.5rem; flex-basis: 100%; } }
+
+/* Native top layer keeps both search and photos above the fixed header.
+   The dialog stays open until its last exit finishes, so focus and scroll stay put. */
+html { scrollbar-gutter: stable; }
+html:has(.site-dialog[open]) { overflow: hidden; }
+.site-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.site-dialog::backdrop {
+  background: rgb(4 9 18 / var(--dim, 0.55));
+  transition: opacity var(--duration-base) var(--motion-ui);
+}
+.site-dialog[data-closing]::backdrop {
+  opacity: 0;
+  transition-duration: var(--duration-exit);
+}
+@starting-style {
+  .site-dialog[open]::backdrop { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  *, *::before, *::after {
+    animation: none !important;
+    /* 仅归零时长会让 WebKit 中已经开始的按压过渡继续运行。 */
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .site-dialog::backdrop { transition: none; }
+}

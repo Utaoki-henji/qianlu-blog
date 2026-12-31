@@ -1,0 +1,145 @@
+---
+import { Aperture, CheckCheck, ChevronDown, FolderPlus, Images, Puzzle, ArrowRight } from 'lucide-react';
+import { tour, type Screen } from '../../data/meow';
+import type { Lang } from '../../i18n/ui';
+import Screenshot from './Screenshot.astro';
+import Choice from './Choice.astro';
+import GallerySample from './GallerySample.astro';
+import PhotoSettings from './PhotoSettings.astro';
+import ExportExample from './ExportExample.astro';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const steps = {
+  import: {
+    icon: FolderPlus, label: zh ? '导入' : 'Import', more: zh ? '怎样重新扫描？' : 'How do I rescan?',
+    items: [
+      ['scan', zh ? '在画廊勾选推荐路径或指定目录，查看进度，随时中止。增量扫描只处理变化，全量重扫会重新比对文件，保留分类和主动删除记录。' : 'Choose folders in the gallery, check progress and stop at any time. Incremental scans pick up changes. A full scan checks every file and keeps categories and deletion records.'],
+      [null, zh ? '自选目录可单独启停。隐藏默认路径只影响列表。扫描器分批识别账号、来源和尺寸，按需缓存三档缩略图，录屏取首帧。连续两次检查都找不到文件，才会标为缺失。' : 'Turn individual folders on or off. Hiding a default path only affects the list. The scanner indexes accounts, sources and sizes in batches. It caches three thumbnail sizes and uses the first frame of clips. Two failed checks mark a file missing.']
+    ]
+  },
+  gallery: {
+    icon: Images, label: zh ? '浏览' : 'Browse', more: zh ? '收藏轮播、大图与录屏快捷键' : 'Favorites, slideshows and playback',
+    items: [
+      ['home', zh ? '打开「首页」，优先轮播已加载的收藏。完整动效下每 8 秒换图，录屏静音循环。可以暂停、手动切换，或下滑回画廊。侧栏可收为图标或悬浮球，双击窗口顶部拖动区切换最大化。' : 'Home cycles through loaded favorites first. Full motion advances every eight seconds and loops clips silently. Pause, browse manually or scroll down to return. Collapse the sidebar to icons or a floating button. Double-click the title bar to maximize.'],
+      ['video', zh ? '大图可旋转 90°，按左右键翻页，空格放映，Esc 退出。录屏可横向或纵向适配，拖动进度、循环或全屏观看，用空格播放或暂停。' : 'Rotate a photo by 90°, browse with the arrow keys, start a slideshow with Space or exit with Esc. Fit clips horizontally or vertically, seek, loop or watch full screen. Press Space to play or pause.']
+    ]
+  },
+  selection: {
+    icon: CheckCheck, label: zh ? '多选' : 'Select', more: zh ? '游戏档案、分类与搜索' : 'Profiles, categories and search',
+    items: [
+      ['profiles', zh ? '给不同 UID 设置昵称。按文件名、路径、标签或备注检索，按创建或修改时间、名称、大小或评分排序。选「全部来源」可纳入启动器缓存。' : 'Name each UID. Search by file name, path, tag or note. Sort by creation or modification date, file name, size or stars. All sources includes the launcher cache.'],
+      ['catalog', zh ? '可以新建嵌套分类、改名、换色、移动或排序。删除分类只清除分类标记，不能撤销。滚动画廊时，悬浮栏仍能筛选、扫描、刷新和切换视图。' : 'Nest, rename, recolor, move or reorder categories. Deleting a category permanently clears its labels but keeps the files. The floating toolbar lets you filter, scan, refresh and switch views while scrolling.']
+    ]
+  },
+  camera: {
+    icon: Aperture, label: zh ? '参数' : 'Details', more: zh ? '读不到原片参数怎么办？' : 'Missing camera data?',
+    items: [
+      [null, zh ? '截图和低清副本常常缺少拍摄数据。详情会保留已读字段并提示原因，可重新检测原片。文件信息还包括尺寸、格式、路径和遮盖部分数字的 UID。可以收藏、打星或清除评分，编辑分类、标签和备注。' : 'Screenshots and smaller copies often lack camera data. Details keeps the fields it can read and explains gaps. Retry with the original. You can check dimensions, format, path and a masked UID, add favorites, set or clear ratings and edit categories, tags and notes.'],
+      [null, zh ? '正式版内置解码器 1.1.0，还能读取坐标、天气、角色动作和 EXIF。插件可离线解析搭配码、家园码与配饰，导入或导出 v1 参数归档。' : 'The 1.1.0 decoder in the stable release also reads coordinates, weather, poses and EXIF. Plugins can read outfit codes, home codes and accessories offline and exchange v1 parameter archives.']
+    ]
+  },
+  plugins: {
+    icon: Puzzle, label: zh ? '扩展' : 'Plugins', more: zh ? '启停与更新' : 'Updating and removing plugins',
+    items: [
+      [null, zh ? '默认界面和离线解码器始终启用。第三方插件可以停用。覆盖升级保留设置和私有文件，部分网络授权要重新确认。卸载前请先备份插件数据。' : 'The default UI and offline decoder stay active. You can disable third-party plugins. Updates keep settings and private files but may require fresh network permissions. Back up plugin data before uninstalling.']
+    ]
+  }
+} satisfies Record<typeof tour[number]['shot'], { icon: typeof Puzzle; label: string; more: string; items: [Screen | null, string][] }>;
+---
+<p class="ms-note">{zh ? '选一步查看操作，点开截图可放大。这里使用示例图库，不会读取你的文件。' : 'Choose a step and enlarge any screenshot. The examples use a demo library and never read your files.'}</p>
+<div class="ms-picker ms-steps" role="group" aria-label={zh ? '照片操作流程' : 'Photo workflow'}>
+  {tour.map(step => {
+    const { shot } = step;
+    const { label, icon, more, items } = steps[shot];
+    return <Choice name="ms-tour" value={shot} label={label} icon={icon} selected={shot === 'camera'}>
+      <div class="ms-split">
+        <Screenshot lang={lang} shot={shot} />
+        <div>
+          <h3>{step[lang].title}</h3>
+          <p>{step[lang].description}</p>
+          {shot === 'camera' && <PhotoSettings lang={lang} />}
+          {shot === 'plugins' && <a class="motion-link" href="#plugins">{zh ? '按用途挑选插件' : 'Find a plugin'} <ArrowRight size={16} aria-hidden="true" /></a>}
+        </div>
+      </div>
+      {shot === 'selection' && <GallerySample lang={lang} />}
+      <details>
+        <summary>{more}<ChevronDown size={16} aria-hidden="true" /></summary>
+        <div class="explain">
+          {items.map(([image, text]) => <div>
+            {image && <Screenshot lang={lang} shot={image} sizes="(min-width: 768px) 390px, 90vw" />}
+            <p>{text}</p>
+          </div>)}
+        </div>
+      </details>
+    </Choice>
+  })}
+</div>
+<div class="ms-file-notes">
+  <details>
+    <summary>{zh ? '导出副本和撤销操作' : 'Exporting copies and undoing changes'}<ChevronDown size={16} aria-hidden="true" /></summary>
+    <p>{zh
+      ? '在详情中点文件名可重命名，在大图工具栏可定位原件或导出副本。「设置 → 操作历史」可撤销重命名和移动。'
+      : 'Select the name in Details to rename a file. Use the viewer toolbar to locate the original or export a copy. Undo renames and moves in Settings → Operation history.'}</p>
+    <div class="explain">
+      <Screenshot lang={lang} shot="history" sizes="(min-width: 768px) 390px, 90vw" />
+      <ExportExample lang={lang} />
+    </div>
+    <p>{zh ? '文件缺失或原路径被占用时，操作历史会提示无法还原。误删的文件请到回收站找。' : 'History warns you if a file is missing or its old path is occupied. Restore deleted files from album trash.'}</p>
+    <p>{zh
+      ? '在「设置 → 通用」指定命名模板。导出目录留空时每次询问，客户端会补齐扩展名，遇到同名文件自动加序号。'
+      : 'Choose a template in Settings → General. Leave the destination blank to pick it each time. The app supplies missing extensions and adds a number to avoid overwriting an existing file.'}</p>
+  </details>
+  <details>
+    <summary>{zh ? '移除文件夹后，照片去了哪里？' : 'What happens when you remove a folder?'}<ChevronDown size={16} aria-hidden="true" /></summary>
+    { (zh ? [['移除目录', '隐藏照片', '重新添加并扫描'], ['主动删除', '图库回收站', '还原选中项']] :
+      [['Remove folder', 'Hidden items', 'Add and rescan'], ['Delete photo', 'Album trash', 'Restore selection']]).map(steps => (
+      <ol>{steps.map((step,i) => <li>{i > 0 && <ArrowRight size={16} aria-hidden="true" />}{step}</li>)}</ol>
+    ))}
+    <div class="explain">
+      <Screenshot lang={lang} shot="hidden" sizes="(min-width: 768px) 390px, 90vw" />
+      <div>
+    <p>{zh
+      ? '两个分区都能预览、批量还原或确认删除。重新添加目录只找回因移除来源而隐藏的照片。清空图库回收站只处理主动删除项，默认送入 Windows 回收站。'
+      : 'Both sections let you preview, restore in bulk or confirm deletion. Adding a folder again restores only items hidden by its removal. Emptying album trash sends only items you explicitly deleted to the Windows Recycle Bin.'}</p>
+    <p>{zh
+      ? '勾选跳过系统回收站会直接删除磁盘文件，配套小图和同名游戏截图也可能一并删除。'
+      : 'Bypassing the Windows Recycle Bin permanently deletes files. Companion thumbnails and game screenshots with the same name may also be removed.'}</p>
+    <p>{zh ? '已单独回收的副本会保留。送入系统回收站失败时，记录仍可重试，连续失败会中止。' : 'Copies already in trash stay there. If Windows fails to recycle a file, you can retry. Repeated failures stop the operation.'}</p>
+      </div>
+    </div>
+  </details>
+</div>
+<style>
+  .ms-note { color: var(--muted); margin: -.45rem 0 1.4rem; font-size: .92rem; }
+  .ms-steps { --choices: 5; row-gap: 1.5rem; column-gap: 1.35rem; }
+  .ms-steps :global(.ms-choice:not(:last-of-type))::after {
+    content: ''; position: absolute; top: 50%; right: -.8rem; width: .38rem; height: .38rem;
+    border-top: 1px solid var(--muted); border-right: 1px solid var(--muted); rotate: 45deg; translate: 0 -50%;
+  }
+  .ms-split { display: grid; align-items: center; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(1.5rem, 2.6vw, 2.4rem); }
+  h3 { font-size: 1.28rem; letter-spacing: -.02em; font-weight: 640; line-height: 1.35; }
+  p { margin-top: .7rem; color: var(--ink-soft); line-height: 1.75; text-wrap: pretty; }
+  .explain { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: 0 1.5rem; align-items: start; padding: .3rem 0 .7rem; }
+  .explain :global(.ms-shot) { margin: 0 0 1rem; }
+  .ms-split a { color: var(--accent); display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; }
+  summary { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: .75rem; font-weight: 560; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(svg) { flex: none; transition: rotate var(--duration-base) var(--motion-enter); }
+  details[open] summary :global(svg) { rotate: 180deg; }
+  summary:hover, .ms-steps summary { color: var(--accent); }
+  .ms-steps details { font-size: .94rem; margin-top: .5rem; }
+  .ms-file-notes { border-bottom: 1px solid var(--line); margin-top: .25rem; }
+  .ms-file-notes details { border-top: 1px solid var(--line); }
+  details p { margin-top: 0; padding-bottom: 1.2rem; }
+  ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .45rem 0 .95rem; background: var(--surface-muted); border-radius: 1rem; }
+  li { position: relative; display: grid; place-items: center; padding: 1rem .6rem; text-align: center; font-size: .9rem; }
+  li :global(svg) { position: absolute; left: -.5rem; color: var(--accent); }
+  @media (max-width: 767px) {
+    .ms-split { grid-template-columns: 1fr; }
+    .ms-steps :global(.ms-choice:not(:last-of-type))::after { display: none; }
+    .ms-steps { row-gap: 1rem; column-gap: .2rem; }
+    li { font-size: .8rem; overflow-wrap: anywhere; }
+  }
+</style>

@@ -8,14 +8,16 @@ import {
   LocalMarkdownTranslationProvider,
   LocalPostStore
 } from './posts/localPostSource';
-import { composeLocalizedPosts } from './posts/postViews';
+import { composeLocalizedPosts, selectBundledPosts, selectPublishedPosts, type LocalizedPost } from './posts/postViews';
 import { runtimeEnv } from './runtimeEnv';
 import type { Photo } from './photoTypes';
+import { PHOTO_DETAILS } from '../data/photoDetails';
+import { preparePhoto } from './photos';
 import type {
   FriendLink,
   PostHeading,
   PostSource,
-  RawPost,
+  PostSourceResult,
   SitePost
 } from './posts/types';
 
@@ -69,7 +71,7 @@ function renderMarkdown(markdown: string): { html: string; headings: PostHeading
   return { html, headings };
 }
 
-// SSR 运行时内存缓存：同 key 并发请求合并，TTL 默认 60s，可用 SITE_DATA_CACHE_TTL_SECONDS 覆盖
+// SSR 进程内缓存，同一键在有效期内复用请求。开发默认 2 秒，生产默认 60 秒，SITE_DATA_CACHE_TTL_SECONDS=0 关闭复用。
 interface CacheEntry {
   expiresAt: number;
   value: Promise<unknown>;
@@ -105,13 +107,14 @@ function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   return value;
 }
 
-function toSitePost(raw: RawPost, source: SitePost['source']): SitePost {
+function toSitePost(raw: LocalizedPost, source: SitePost['source']): SitePost {
   const { html, headings } = renderMarkdown(raw.body ?? '');
   const pubDate = new Date(raw.pubDate);
   const updated = raw.updatedDate ? new Date(raw.updatedDate) : undefined;
   return {
     slug: raw.translationKey,
     lang: raw.lang,
+    bodyLang: raw.bodyLang ?? raw.lang,
     title: raw.title,
     description: raw.description,
     pubDate,
@@ -128,7 +131,8 @@ function toSitePost(raw: RawPost, source: SitePost['source']): SitePost {
 
 /**
  * 全部语言的站点文章视图，按发布日期倒序。
- * 中文是唯一源文章：配置 ADMIN_API_BASE 时取后台（失败回退本地中文 Markdown），否则用本地中文 Markdown；
+ * 后台决定中文文章的发布状态。喵星图专题选较新修订，随站稿补入缺失条目。
+ * 后台失败或未配置时使用本地中文 Markdown。
  * 非中文语言使用本地同 translationKey 的译文 Markdown 覆盖，缺失时回退中文源字段。
  */
 export async function getPosts(): Promise<SitePost[]> {
@@ -144,14 +148,16 @@ export async function getPosts(): Promise<SitePost[]> {
     const translationProvider = new LocalMarkdownTranslationProvider(localStore);
 
     const [sourceResult, overrides] = await Promise.all([source.load(), translationProvider.load()]);
-    const localized = composeLocalizedPosts(sourceResult.posts, {
-      langs: LANGS,
-      defaultLang: DEFAULT_LANG,
-      overrides
-    });
-    return localized
-      .map((raw) => toSitePost(raw, sourceResult.source))
-      .sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
+    const localize = ({ posts, source }: PostSourceResult) =>
+      composeLocalizedPosts(posts, { langs: LANGS, defaultLang: DEFAULT_LANG, overrides })
+        .map(raw => toSitePost(raw, source));
+    const local = sourceResult.source === 'api' ? await localStore.getAll() : [];
+    const result = sourceResult.source === 'api'
+      ? localize({ source: sourceResult.source, posts: selectPublishedPosts(local, sourceResult.posts, DEFAULT_LANG) })
+      : localize(sourceResult);
+    const bundled = selectBundledPosts(local, sourceResult.posts, DEFAULT_LANG);
+    if (bundled.length) result.push(...localize({ posts: bundled, source: 'local' }));
+    return result.sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
   });
   return posts;
 }
@@ -165,8 +171,16 @@ export async function getPhotos(): Promise<Photo[]> {
       return [];
     }
     try {
-      const data = await adminApiGet<{ items?: Photo[] }>('/api/site/photos', { apiBase });
-      return Array.isArray(data.items) ? data.items : [];
+      const data = await adminApiGet<{ items?: (Photo | null)[] }>('/api/site/photos', { apiBase });
+      if (!Array.isArray(data.items)) return [];
+      // 只保留每个 ID 的首条有效记录，顺序与后台一致，单条坏数据不影响其他作品。
+      const photos = new Map<string, Photo>();
+      for (const item of data.items) {
+        if (typeof item?.id !== 'string' || photos.has(item.id)) continue;
+        const photo = preparePhoto(item, PHOTO_DETAILS[item.id]);
+        if (photo) photos.set(photo.id, photo);
+      }
+      return [...photos.values()];
     } catch (err) {
       console.warn(`[content] 拉取作品集照片失败，回退为空：${(err as Error).message}`);
       return [];

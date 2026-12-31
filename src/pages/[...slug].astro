@@ -1,19 +1,35 @@
 ---
 import BaseLayout, { type NavKey } from '../layouts/BaseLayout.astro';
 import Sidebar from '../components/Sidebar.astro';
+import SectionTracker from '../components/SectionTracker.astro';
 import PostCard from '../components/PostCard.astro';
 import ToolCard from '../components/ToolCard.astro';
+import ProjectShowcase from '../components/ProjectShowcase.astro';
+import ToolDetail from '../components/ToolDetail.astro';
+import MeowArticle from '../components/meow/Article.astro';
+import { badgeVariants } from '../components/portfolio/ui/badge';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Comments from '../components/Comments.astro';
 import FriendLinkApplication from '../components/FriendLinkApplication.astro';
-import HeroTaglines from '../components/HeroTaglines.astro';
+import Hero from '../components/portfolio/Hero';
+import Section from '../components/portfolio/Section.astro';
+import Journey from '../components/portfolio/Journey';
+import PhotoPicture from '../components/portfolio/PhotoPicture';
+import AboutPreview from '../components/portfolio/AboutPreview.astro';
+import SiteGuide from '../components/SiteGuide.astro';
+import AnimatedNumber from '../components/portfolio/animated-number';
+import { ArrowRight, BookOpen, Check, CircleAlert, Copy } from 'lucide-react';
+import { buttonVariants } from '../components/portfolio/ui/button';
+import { JOURNEY_STAGES } from '../data/journey';
 import SocialIcon from '../components/SocialIcon.astro';
 import NotFoundContent from '../components/NotFoundContent.astro';
 import GalleryGrid from '../components/GalleryGrid.tsx';
-import ShareInline from '../components/ShareInline.astro';
-import { HTML_LANG, ui, type Lang } from '../i18n/ui';
+import PhotoDialog from '../components/PhotoDialog.astro';
+import { DEFAULT_LANG, HTML_LANG, ui, type Lang } from '../i18n/ui';
+import { relatedPosts } from '../lib/posts/related';
+import { photoCountLead } from '../lib/photos';
 import { localizePath } from '../i18n/utils';
-import { formatDate, formatMonth, readingMinutes } from '../lib/format';
+import { formatDate, formatMonth, postCountLabel, readingMinutes } from '../lib/format';
 import {
   ARTICLE_LICENSE,
   OUTDATED_THRESHOLD_DAYS,
@@ -23,6 +39,7 @@ import {
 import { getPosts, getFriendLinks, getPhotos, getSiteStats, type SitePost } from '../lib/content';
 import { parseSlug, type ResolvedRoute } from '../lib/routes';
 import { TOOLS, getTool } from '../data/tools';
+import { displayVersion } from '../data/toolChanges';
 import { SOCIAL_LINKS } from '../data/social';
 import { PEOPLE } from '../data/people';
 import { SITE } from '../data/site';
@@ -74,29 +91,6 @@ const postYears = [
       return map;
     }, new Map<number, SitePost[]>())
 ].sort((a, b) => b[0] - a[0]);
-const heroStars = Array.from({ length: 30 }, (_, i) => ({
-  x: (i * 37 + 13) % 100,
-  y: ((i * 53 + 7) % 80) + 2,
-  s: i % 6 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
-  d: ((i * 17) % 64) / 10
-}));
-const ringStars = Array.from({ length: 12 }, (_, i) => {
-  const angle = (Math.PI * 2 * i) / 12 - Math.PI / 2;
-  return {
-    x: (320 + Math.cos(angle) * 300).toFixed(1),
-    y: (320 + Math.sin(angle) * 300).toFixed(1),
-    r: i % 3 === 0 ? 3.4 : 1.8
-  };
-});
-const heroParticles = Array.from({ length: 18 }, (_, i) => ({
-  x: ((i * 37 + 11) % 94) + 2,
-  y: ((i * 53 + 17) % 80) + 8,
-  s: i % 5 === 0 ? 5 : i % 3 === 0 ? 3 : 2,
-  drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 8),
-  delay: ((i * 1.7) % 12).toFixed(1),
-  duration: (9 + ((i * 3) % 9)).toFixed(1)
-}));
-
 const activeNav: NavKey | undefined = notFound
   ? undefined
   : props.kind === 'home'
@@ -193,7 +187,7 @@ if (notFound) {
   pageTitle = `${post.title} | ${SITE.brand}`;
   pageDescription = post.description;
   ogType = 'article';
-  ogImage = post.cover;
+  ogImage = post.cover ?? TOOLS.find(item => item.guideSlugs?.includes(props.slug))?.cover;
   publishedTime = post.pubDate.toISOString();
   modifiedTime = lastUpdated.toISOString();
   const postUrl = postCanonicalUrl;
@@ -207,7 +201,7 @@ if (notFound) {
       inLanguage: HTML_LANG[lang],
       articleSection: post.category,
       keywords: post.tags.join(', '),
-      image: post.cover ? new URL(post.cover, site).href : undefined,
+      image: ogImage ? new URL(ogImage, site).href : undefined,
       url: postUrl,
       mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
       author: { '@type': 'Person', '@id': new URL('/#person', site).href, name: SITE.author, alternateName: SITE.brand },
@@ -256,6 +250,7 @@ if (notFound) {
 } else if (props.kind === 'tool') {
   if (!tool) throw new Error(`Tool not found: ${props.slug}`);
   const content = tool.content[lang];
+  const version = displayVersion(tool.changes);
   pageTitle = `${tool.name} ${tool.englishName} · ${t.tools.title} | ${SITE.brand}`;
   pageDescription = content.description;
   ogImage = tool.cover;
@@ -266,12 +261,15 @@ if (notFound) {
       alternateName: tool.name,
       description: content.description,
       url: new URL(localizePath(basePath, lang), site).href,
-      applicationCategory: tool.slug === 'meowstarmap' ? 'MultimediaApplication' : 'DeveloperApplication',
+      applicationCategory: tool.slug === 'meowstarmap' ? 'MultimediaApplication'
+        : tool.slug === 'nikki-doctor' ? 'UtilitiesApplication' : 'DeveloperApplication',
       operatingSystem: tool.platforms,
-      softwareVersion: tool.version,
+      softwareVersion: version.version,
+      featureList: tool.slug === 'meowstarmap' ? content.features.map(item => item.title) : undefined,
+      releaseNotes: tool.slug === 'meowstarmap' ? new URL(localizePath(basePath, lang) + '#changelog', site).href : undefined,
       license: `https://opensource.org/licenses/${tool.license}`,
       inLanguage: HTML_LANG[lang],
-      downloadUrl: tool.releasesUrl ?? tool.repoUrl,
+      downloadUrl: version.status === 'stable' ? version.url : undefined,
       codeRepository: tool.repoUrl,
       image: new URL(tool.cover, site).href,
       author: { '@type': 'Person', '@id': new URL('/#person', site).href, name: SITE.author, alternateName: SITE.brand },
@@ -408,18 +406,19 @@ if (notFound) {
 const postIndex = post ? allPosts.findIndex((item) => item.slug === post!.slug) : -1;
 const newerPost = postIndex > 0 ? allPosts[postIndex - 1] : undefined;
 const olderPost = post && postIndex >= 0 && postIndex < allPosts.length - 1 ? allPosts[postIndex + 1] : undefined;
-const minutes = post ? readingMinutes(post.body, lang) : 0;
+const minutes = post ? readingMinutes(post.body, post.bodyLang) : 0;
+const fallbackLang = post && post.bodyLang !== lang ? HTML_LANG[post.bodyLang] : undefined;
+const archivePosts = props.kind === 'tag' || props.kind === 'category'
+  ? allPosts.filter(item => props.kind === 'tag' ? item.tags.includes(props.tag) : item.category === props.category)
+  : [];
 
-const galleryLabels = {
-  cardAria: t.gallery.cardAria,
-  modalTitle: t.gallery.modalTitle,
-  modalDesc: t.gallery.modalDesc,
-  prev: t.gallery.prev,
-  next: t.gallery.next,
-  close: t.gallery.close,
-  alt: t.gallery.alt,
-  empty: t.gallery.empty
-};
+const related = post ? relatedPosts(post, posts) : [];
+const hasGuides = posts.some(item => item.lang === DEFAULT_LANG && item.category === ui[DEFAULT_LANG].posts.guides);
+const guidesHref = localizePath(`/categories/${encodeURIComponent(t.posts.guides)}/`, lang);
+const photoPost = posts.find(item => item.lang === DEFAULT_LANG && item.category === '摄影');
+const photoReading = photoPost
+  ? { href: localizePath(`/posts/${photoPost.slug}/`, lang), label: t.gallery.readPhotography }
+  : { href: homeHref + '#journey', label: t.gallery.viewJourney };
 const homePhotos = photos.slice(0, 8);
 const featuredPosts = allPosts.slice(0, 3);
 ---
@@ -438,7 +437,7 @@ const featuredPosts = allPosts.slice(0, 3);
   jsonLd={jsonLd}
   noindex={notFound}
   hasAlternates={notFound ? false : hasAlternates}
-  heroOverlay={!notFound && (props.kind === 'home' || props.kind === 'post' || props.kind === 'about')}
+  heroOverlay={!notFound && (props.kind === 'home' || (props.kind === 'post' && !!post?.cover))}
   overlayTheme={!notFound && props.kind === 'home' ? 'light' : 'dark'}
   wide={!notFound && (props.kind === 'post' || props.kind === 'about')}
 >
@@ -449,273 +448,83 @@ const featuredPosts = allPosts.slice(0, 3);
   {
     props.kind === 'home' && (
       <>
-        <section
-          class="hero relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-28 pt-32 text-center sm:px-6 sm:pb-32"
-          data-hero
-        >
-          <div aria-hidden="true" class="hero-sky absolute inset-0" />
-          <div aria-hidden="true" class="hero-glow absolute inset-0" />
-          <div aria-hidden="true" class="hero-aurora absolute inset-0" data-hero-layer data-depth="4" />
-          <div aria-hidden="true" class="hero-watermark">QIANLU</div>
-          <div
-            aria-hidden="true"
-            class="hero-clouds pointer-events-none absolute inset-x-0 bottom-0 h-[48%] overflow-hidden"
-            data-hero-layer
-            data-depth="10"
-          >
-            <div class="hero-cloud-band hero-cloud-band-a" />
-            <div class="hero-cloud-band hero-cloud-band-b" />
-            <svg class="absolute inset-x-0 bottom-[16%] h-[60%] w-full" viewBox="0 0 1440 420" preserveAspectRatio="none" fill="none">
-              <defs>
-                <filter id="cloud-blur" x="-20%" y="-40%" width="140%" height="180%">
-                  <feGaussianBlur stdDeviation="22"></feGaussianBlur>
-                </filter>
-              </defs>
-              <g filter="url(#cloud-blur)" fill="#ffffff">
-                <ellipse cx="220" cy="340" rx="360" ry="86" opacity="0.32"></ellipse>
-                <ellipse cx="640" cy="368" rx="430" ry="92" opacity="0.28"></ellipse>
-                <ellipse cx="1120" cy="336" rx="390" ry="88" opacity="0.3"></ellipse>
-                <ellipse cx="1420" cy="390" rx="300" ry="66" opacity="0.24"></ellipse>
-              </g>
-              <g filter="url(#cloud-blur)" fill="#ffd9ec">
-                <ellipse cx="420" cy="390" rx="340" ry="66" opacity="0.4"></ellipse>
-                <ellipse cx="980" cy="396" rx="360" ry="68" opacity="0.36"></ellipse>
-              </g>
-            </svg>
-          </div>
-          <div aria-hidden="true" class="hero-sun" data-hero-layer data-depth="12">
-            <span class="hero-sun-halo"></span>
-            <span class="hero-sun-core"></span>
-          </div>
-          <div aria-hidden="true" class="hero-moon" data-hero-layer data-depth="12">
-            <svg viewBox="0 0 64 64" fill="none">
-              <defs>
-                <mask id="moon-cut">
-                  <rect width="64" height="64" fill="#fff" />
-                  <circle cx="43" cy="25" r="19" fill="#000" />
-                </mask>
-              </defs>
-              <circle cx="32" cy="32" r="21" fill="currentColor" mask="url(#moon-cut)" />
-              <circle cx="18" cy="14" r="1.4" fill="currentColor" opacity="0.9" />
-              <circle cx="10" cy="30" r="1" fill="currentColor" opacity="0.75" />
-              <circle cx="26" cy="54" r="1.1" fill="currentColor" opacity="0.7" />
-            </svg>
-          </div>
-          <div aria-hidden="true" class="hero-stars absolute inset-0" data-hero-layer data-depth="6">
-            {heroStars.map((star) => (
-              <span
-                class="hero-star"
-                style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-delay:${star.d}s`}
-              />
-            ))}
-          </div>
-          <div aria-hidden="true" class="hero-particles absolute inset-0" data-hero-layer data-depth="10">
-            {heroParticles.map((p) => (
-              <span
-                class="hero-particle"
-                style={`left:${p.x}%;top:${p.y}%;width:${p.s}px;height:${p.s}px;--drift:${p.drift}px;animation-delay:${p.delay}s;animation-duration:${p.duration}s`}
-              />
-            ))}
-          </div>
-          <div
-            aria-hidden="true"
-            class="hero-waves pointer-events-none absolute inset-x-0 bottom-0 h-[24%] overflow-hidden"
-            data-hero-layer
-            data-depth="14"
-          >
-            <div class="hero-wave hero-wave-back">
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="currentColor"></path>
-              </svg>
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 110 C 240 48 480 48 720 110 C 960 172 1200 172 1440 110 L 1440 220 L 0 220 Z" fill="currentColor"></path>
-              </svg>
-            </div>
-            <div class="hero-wave hero-wave-front">
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="currentColor"></path>
-              </svg>
-              <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
-                <path d="M0 150 C 240 198 480 198 720 150 C 960 102 1200 102 1440 150 L 1440 220 L 0 220 Z" fill="currentColor"></path>
-              </svg>
-            </div>
-          </div>
-          <div aria-hidden="true" class="hero-ring hero-ring-a" data-hero-layer data-depth="5">
-            <svg viewBox="0 0 640 640" fill="none">
-              <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1" stroke-dasharray="2 10" />
-              <circle cx="320" cy="320" r="286" stroke="currentColor" stroke-width="0.8" />
-              <circle cx="320" cy="320" r="236" stroke="currentColor" stroke-width="0.7" opacity="0.7" />
-              <circle cx="320" cy="320" r="210" stroke="currentColor" stroke-width="0.6" stroke-dasharray="6 14" opacity="0.65" />
-              {ringStars.map((s) => (
-                <circle cx={s.x} cy={s.y} r={s.r} fill="currentColor" />
-              ))}
-            </svg>
-          </div>
-          <div aria-hidden="true" class="hero-ring hero-ring-b" data-hero-layer data-depth="7">
-            <svg viewBox="0 0 640 640" fill="none">
-              <circle cx="320" cy="320" r="312" stroke="currentColor" stroke-width="0.7" stroke-dasharray="36 22" />
-              <circle cx="320" cy="320" r="298" stroke="currentColor" stroke-width="0.8" stroke-dasharray="1 14" />
-              <circle cx="320" cy="320" r="258" stroke="currentColor" stroke-width="0.6" stroke-dasharray="26 18" />
-              <circle cx="320" cy="320" r="200" stroke="currentColor" stroke-width="0.5" stroke-dasharray="2 16" opacity="0.8" />
-              <circle cx="320" cy="8" r="4" fill="currentColor" />
-            </svg>
-          </div>
-          <div aria-hidden="true" class="hero-ring hero-ring-c" data-hero-layer data-depth="8">
-            <svg viewBox="0 0 640 640" fill="none">
-              <circle cx="320" cy="320" r="300" stroke="currentColor" stroke-width="1.2" stroke-dasharray="90 60 20 60" />
-              <circle cx="320" cy="320" r="270" stroke="currentColor" stroke-width="0.7" stroke-dasharray="2 12" />
-              <circle cx="320" cy="20" r="5" fill="currentColor" />
-            </svg>
-          </div>
-
-          <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center">
-            <div class="hero-badge flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.32em] sm:text-xs">
-              <span aria-hidden="true" class="hero-badge-line hero-badge-line-left h-px w-6 sm:w-10"></span>
-              <span class="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" class="hero-badge-star">✦</span>
-                {t.hero.badge}
-                <span aria-hidden="true" class="hero-badge-star">✦</span>
-              </span>
-              <span aria-hidden="true" class="hero-badge-line hero-badge-line-right h-px w-6 sm:w-10"></span>
-            </div>
-
-            <h1 class="hero-title mt-6">{SITE.brand}</h1>
-            <p class="hero-subtitle mt-4 text-[11px] uppercase sm:text-xs">{SITE.brandEn}</p>
-
-            <div aria-hidden="true" class="hero-divider mt-6 flex items-center gap-2.5">
-              <span class="hero-divider-line hero-divider-line-left h-px w-12 sm:w-16"></span>
-              <svg width="9" height="9" viewBox="0 0 10 10">
-                <path d="M5 0 10 5 5 10 0 5Z" fill="currentColor"></path>
-              </svg>
-              <span class="hero-divider-line h-px w-12 sm:w-16"></span>
-            </div>
-
-            <HeroTaglines tagline1={t.hero.tagline1} tagline2={t.hero.tagline2} />
-
-            <nav
-              aria-label={t.about.socialTitle}
-              class="mt-7 flex max-w-xl flex-wrap items-center justify-center gap-2.5"
-              data-hero-social
-            >
-              {SOCIAL_LINKS.map((link) => (
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t.social[link.id]}
-                  title={t.social[link.id]}
-                  data-hero-social-link={link.id}
-                  class="hero-social-link"
-                >
-                  <SocialIcon id={link.id} />
-                </a>
-              ))}
-            </nav>
-
-            <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href="https://meow.qianqianlulu.cn"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="hero-btn-primary inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
-              >
-                {t.hero.ctaMeowStarMap}
-                <span aria-hidden="true">→</span>
-              </a>
-              <a
-                href="https://github.com/QianQianLuLu1/FlashGaze"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="hero-btn-ghost inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold transition duration-200"
-              >
-                {t.hero.ctaFlashGaze}
-              </a>
-            </div>
-          </div>
-
-          <a
-            href="#home-content"
-            class="hero-scroll absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2.5 text-[11px] font-medium tracking-[0.32em]"
-          >
-            <span aria-hidden="true" class="hero-scroll-line" />
-            <span>{t.hero.scrollHint}</span>
-          </a>
-        </section>
-
-        <div id="home-content" class="mx-auto w-full max-w-6xl scroll-mt-28 px-4 py-10 sm:px-6 sm:py-14 md:scroll-mt-20">
-          <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div class="min-w-0">
-              <div class="mb-4 flex items-end justify-between">
-                <h2 class="text-xl font-bold text-ink">{t.home.latestPosts}</h2>
-                <a href={postsHref} class="text-sm font-medium text-accent hover:underline">
-                  {t.home.viewAllPosts} →
-                </a>
-              </div>
-              <div class="space-y-5">
-                {featuredPosts.map((item) => (
-                  <PostCard post={item} lang={lang} />
-                ))}
-                {featuredPosts.length === 0 && <p class="card p-6 text-sm text-muted">{t.posts.empty}</p>}
-              </div>
-
-              <div class="mt-10">
-                <div class="mb-4 flex items-end justify-between">
-                  <div>
-                    <h2 class="text-xl font-bold text-ink">{t.home.toolsTitle}</h2>
-                    <p class="mt-1 text-sm text-ink-soft">{t.home.toolsLead}</p>
+        <Hero client:load hero={t.hero} social={t.social} socialTitle={t.about.socialTitle}
+          hasPosts={featuredPosts.length > 0} />
+        <div id="home-content" class="scroll-mt-19">
+          <ProjectShowcase lang={lang} />
+          <section id="latest-posts" class="section-band scroll-mt-19 py-16 sm:py-22" aria-labelledby="latest-title">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+              <div class="mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+                <div class="min-w-0">
+                  <div class="mb-7 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <h2 id="latest-title" data-reveal class="text-title font-semibold text-ink">{t.home.latestPosts}</h2>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {hasGuides && (
+                        <a data-guides href={guidesHref} class={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+                          <BookOpen aria-hidden="true" /> {t.posts.guides}
+                        </a>
+                      )}
+                      <a href={postsHref} class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent motion-link">
+                        {t.home.viewAllPosts} <ArrowRight className="size-4" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
-                  <a href={toolsHref} class="shrink-0 text-sm font-medium text-accent hover:underline">
-                    {t.nav.tools} →
-                  </a>
+                  <div class="space-y-5">
+                    {featuredPosts.map((item) => <PostCard post={item} lang={lang} heading="h3" />)}
+                    {featuredPosts.length === 0 && <p class="card p-6 text-muted">{t.posts.empty}</p>}
+                  </div>
                 </div>
-                <div class="grid gap-5 sm:grid-cols-2">
-                  {TOOLS.map((item) => (
-                    <ToolCard tool={item} lang={lang} />
-                  ))}
-                </div>
+                <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} collapsible showTools={false} />
               </div>
             </div>
+          </section>
 
-            <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
-          </div>
-
-          <section class="mt-12">
-            <div class="mb-4 flex items-end justify-between">
-              <div>
-                <h2 class="text-xl font-bold text-ink">{t.home.galleryTitle}</h2>
-                <p class="mt-1 text-sm text-ink-soft">{t.home.galleryLead}</p>
-              </div>
-              <a href={galleryHref} class="shrink-0 text-sm font-medium text-accent hover:underline">
-                {t.home.galleryMore} →
-              </a>
-            </div>
-            {homePhotos.length === 0 ? (
-              <p class="card p-6 text-sm text-muted">{t.gallery.empty}</p>
-            ) : (
-              <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {homePhotos.length > 0 && (
+            <Section id="gallery" title={t.home.galleryTitle} href={galleryHref}
+              lead={photoCountLead(t.gallery, photos.length)} class="bg-surface-muted">
+              <span slot="count"><AnimatedNumber client:visible value={photos.length} />{' '}</span>
+              <div class="columns-1 gap-6 sm:columns-2 sm:gap-8 lg:columns-3 xl:columns-4">
                 {homePhotos.map((photo) => (
-                  <a
-                    href={galleryHref}
-                    class="group relative overflow-hidden rounded-lg border border-line bg-surface-muted"
+                  <a data-home-photo href={`${galleryHref}#photo=${encodeURIComponent(photo.id)}`}
+                    class="group card-lift rounded-card border-hairline bg-cream mb-6 block w-full break-inside-avoid overflow-hidden border sm:mb-8"
                     aria-label={t.gallery.cardAria.replace('{title}', photo.title)}
                   >
-                    <picture>
-                      {photo.sizes['2k'].sources.map((source) => (
-                        <source type={source.type} srcset={source.url} />
-                      ))}
-                      <img
-                        src={photo.sizes['2k'].src}
-                        alt={t.gallery.alt.replace('{title}', photo.title)}
-                        loading="lazy"
-                        decoding="async"
-                        class="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-[1.05]"
-                      />
-                    </picture>
+                    <span data-image-frame data-slot="photo-frame" class="relative block w-full"
+                      style={{ aspectRatio: photo.width > 0 && photo.height > 0 ? photo.width + ' / ' + photo.height : '4 / 5' }}>
+                      <span data-slot="skeleton" aria-hidden="true" class="bg-ink/10 absolute inset-0 animate-pulse rounded-none"></span>
+                      <span data-slot="photo-fade" class="absolute inset-0 block">
+                        <PhotoPicture
+                          variant={photo.sizes['2k']}
+                          alt={t.gallery.alt.replace('{title}', photo.title)}
+                          loading="lazy" decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </span>
+                    </span>
                   </a>
                 ))}
               </div>
+              <div class="mt-8 text-center">
+                <a class={buttonVariants({ variant: 'outline', size: 'lg' })} href={galleryHref}>{t.home.galleryMore} →</a>
+              </div>
+            </Section>
+          )}
+
+          <Section id="journey" title={t.home.journeyTitle} lead={t.home.journeyLead}>
+            <Journey client:visible={{ rootMargin: '300px' }} lang={lang}
+              photos={photos.filter(photo => JOURNEY_STAGES.some(stage => stage.photoId === photo.id))} />
+            {photoPost && (
+              <div class="mt-10 text-center">
+                <a href={photoReading.href} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
+                  <BookOpen aria-hidden="true" /> {t.gallery.readPhotography}
+                </a>
+              </div>
             )}
-          </section>
+          </Section>
+
+          <Section id="about" title={t.home.aboutTitle} lead={t.home.aboutLead} href={aboutHref} class="section-band">
+            <AboutPreview lang={lang} />
+          </Section>
         </div>
       </>
     )
@@ -727,14 +536,19 @@ const featuredPosts = allPosts.slice(0, 3);
         <Breadcrumbs
           items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.posts }]}
         />
-        <div class="mb-6">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.posts.title}</h1>
-          <p class="mt-2 text-sm text-ink-soft">{t.posts.articlesIn.replace('{count}', String(allPosts.length))}</p>
+        <div class="mt-12 mb-16 text-center sm:mb-20">
+          <h1 class="text-ink text-title mb-4 font-semibold">{t.posts.title}</h1>
+          <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance">{postCountLabel(lang, allPosts.length)}</p>
+          {hasGuides && (
+            <a data-guides href={guidesHref} class={buttonVariants({ variant: 'secondary', size: 'lg', className: 'mt-5' })}>
+              <BookOpen aria-hidden="true" /> {t.posts.guides}
+            </a>
+          )}
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0">
             <section class="card overflow-hidden p-6 sm:p-9">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{t.posts.timelineKicker}</p>
+              <p class={badgeVariants({ variant: 'secondary' })}>{t.posts.timelineKicker}</p>
               <h2 class="mt-2 text-2xl font-bold tracking-tight text-ink">{t.posts.timelineTitle}</h2>
 
               {allPosts.length === 0 && <p class="mt-6 text-sm text-muted">{t.posts.empty}</p>}
@@ -745,9 +559,9 @@ const featuredPosts = allPosts.slice(0, 3);
                     <span class="timeline-year-dot" aria-hidden="true">
                       <span />
                     </span>
-                    <h3 class="text-2xl font-extrabold tracking-tight text-ink">{year}</h3>
-                    <span class="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-ink-soft">
-                      {t.posts.timelineCount.replace('{count}', String(yearPosts.length))}
+                    <h3 class="text-2xl font-semibold tracking-tight text-ink">{year}</h3>
+                    <span class={badgeVariants({ variant: 'secondary' })}>
+                      {postCountLabel(lang, yearPosts.length, 'timelineCount')}
                     </span>
                     <span class="h-px min-w-4 flex-1 bg-line" aria-hidden="true" />
                   </div>
@@ -755,13 +569,13 @@ const featuredPosts = allPosts.slice(0, 3);
                     {yearPosts.map((item) => (
                       <li class="timeline-item">
                         <span class="timeline-node" aria-hidden="true" />
-                        <a href={localizePath(`/posts/${item.slug}/`, lang)} class="card timeline-card group">
+                        <a href={localizePath(`/posts/${item.slug}/`, lang)} data-preview-path={localizePath(`/posts/${item.slug}/`, lang)} class="card timeline-card group card-lift">
                           <span class="timeline-date">
                             <strong>{item.pubDate.getDate()}</strong>
                             <span>{formatMonth(item.pubDate, lang)}</span>
                           </span>
                           <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[15px] font-semibold text-ink transition-colors group-hover:text-accent">
+                            <span data-preview-title class="block text-[15px] font-semibold text-ink transition-colors group-hover:text-accent">
                               {item.title}
                             </span>
                             <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
@@ -776,7 +590,7 @@ const featuredPosts = allPosts.slice(0, 3);
                           </span>
                           <span
                             aria-hidden="true"
-                            class="ml-auto hidden shrink-0 text-xs font-medium text-muted transition-colors group-hover:text-accent sm:inline"
+                            class="timeline-arrow ml-auto hidden shrink-0 text-xs font-medium text-muted group-hover:text-accent sm:inline"
                           >
                             →
                           </span>
@@ -810,34 +624,13 @@ const featuredPosts = allPosts.slice(0, 3);
         <div class="reading-progress" aria-hidden="true" data-reading-progress>
           <span style="transform: scaleX(0)"></span>
         </div>
-        <header class="post-banner relative isolate overflow-hidden">
-          {post.cover ? (
-            <div aria-hidden="true" class="post-banner-cover absolute inset-0">
+        <header data-detail class:list={['post-banner relative isolate overflow-hidden', { 'with-cover': post.cover }]}>
+          {post.cover && (
+            <div data-preview-cover aria-hidden="true" class="post-banner-cover absolute inset-0">
               <img src={post.cover} alt="" loading="eager" decoding="async" />
             </div>
-          ) : (
-            <div aria-hidden="true" class="post-banner-sky absolute inset-0" />
           )}
-          {!post.cover && (
-            <>
-              <div aria-hidden="true" class="post-banner-clouds absolute inset-0">
-                <span class="post-cloud post-cloud-a" />
-                <span class="post-cloud post-cloud-b" />
-                <span class="post-cloud post-cloud-c" />
-                <span class="post-cloud post-cloud-d" />
-              </div>
-              <div aria-hidden="true" class="post-banner-stars absolute inset-0">
-                {heroStars.slice(0, 16).map((star) => (
-                  <span
-                    class="hero-star"
-                    style={`left:${star.x}%;top:${star.y}%;width:${Math.max(1.5, star.s - 0.5)}px;height:${Math.max(1.5, star.s - 0.5)}px;animation-delay:${star.d}s`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-24 pt-36 sm:px-6 md:pb-28 md:pt-32">
+          <div class="relative mx-auto w-full max-w-[76rem] px-4 pt-32 pb-16 sm:px-6 md:pt-36 lg:px-8">
             <div class="flex flex-wrap items-center gap-2">
               <a href={localizePath(`/categories/${post.category}/`, lang)} class="post-pill post-pill-accent">
                 {post.category}
@@ -846,8 +639,8 @@ const featuredPosts = allPosts.slice(0, 3);
                 <a href={localizePath(`/tags/${tag}/`, lang)} class="post-pill">#{tag}</a>
               ))}
             </div>
-            <h1 class="post-banner-title mt-5">{post.title}</h1>
-            {post.description && <p class="post-banner-desc mt-4 max-w-2xl">{post.description}</p>}
+            <h1 data-preview-title tabindex="-1" class="post-banner-title mt-5" lang={fallbackLang}>{post.title}</h1>
+            {post.description && <p class="post-banner-desc mt-4 max-w-2xl" lang={fallbackLang}>{post.description}</p>}
             <div class="post-banner-meta mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
               <span class="inline-flex items-center gap-1.5">
                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -878,19 +671,9 @@ const featuredPosts = allPosts.slice(0, 3);
             </div>
           </div>
 
-          <div aria-hidden="true" class="post-banner-wave">
-            <div class="post-banner-wave-track">
-              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
-                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
-              </svg>
-              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
-                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
-              </svg>
-            </div>
-          </div>
         </header>
 
-        <div class="mx-auto w-full max-w-6xl px-4 pb-10 pt-7 sm:px-6">
+        <div class="mx-auto w-full max-w-[76rem] px-4 pb-20 pt-10 sm:px-6 lg:px-8">
           <Breadcrumbs
             items={[
               { label: t.nav.home, href: homeHref },
@@ -898,9 +681,9 @@ const featuredPosts = allPosts.slice(0, 3);
               { label: post.title }
             ]}
           />
-          <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div class="min-w-0 space-y-6">
-              <article class="card min-w-0 p-5 sm:p-9" data-no-tilt>
+              <article class="card min-w-0 p-5 sm:p-9">
                 {postOutdated && postLastUpdated && (
                   <div class="article-outdated" role="note" data-post-outdated>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -914,7 +697,11 @@ const featuredPosts = allPosts.slice(0, 3);
                     </p>
                   </div>
                 )}
-                <div class="prose" set:html={post.html} />
+                {post.slug === 'meowstarmap-3-0' && post.html.includes('<!-- meow:') ? (
+                  <MeowArticle html={post.html} lang={post.bodyLang} />
+                ) : (
+                  <div class="prose" lang={fallbackLang} set:html={post.html} />
+                )}
 
                 <footer class="mt-10 border-t border-line pt-5">
                   <div class="flex flex-wrap items-center gap-2">
@@ -925,14 +712,7 @@ const featuredPosts = allPosts.slice(0, 3);
                       </a>
                     ))}
                   </div>
-                  <ShareInline
-                    lang={lang}
-                    url={postCanonicalUrl}
-                    title={pageTitle}
-                    description={pageDescription}
-                    image={ogImage ? new URL(ogImage, site).href : undefined}
-                  />
-                  <a href={postsHref} class="mt-5 inline-flex text-sm font-medium text-accent hover:underline">
+                  <a href={postsHref} class="mt-5 inline-flex text-sm font-medium text-accent motion-link">
                     ← {t.posts.backToList}
                   </a>
                 </footer>
@@ -999,13 +779,38 @@ const featuredPosts = allPosts.slice(0, 3);
                 </p>
               </section>
 
+              {related.length > 0 && (
+                <section class="card p-5 sm:p-7" data-related-posts aria-labelledby="related-heading">
+                  <h2 id="related-heading" class="widget-title scroll-mt-28">
+                    <BookOpen className="size-5 text-accent" aria-hidden="true" />
+                    {t.posts.related}
+                  </h2>
+                  <ul class="divide-y divide-line">
+                    {related.map(item => (
+                      <li>
+                        <a href={localizePath(`/posts/${item.slug}/`, lang)}
+                          data-preview-link class="group flex min-h-14 items-center justify-between gap-4 py-3 hover:text-accent">
+                          <span class="min-w-0">
+                            <span data-preview-title class="block text-base leading-snug font-semibold">{item.title}</span>
+                            <span class="mt-1.5 block text-xs text-muted">
+                              {item.category} · <time datetime={item.pubDate.toISOString()}>{formatDate(item.pubDate, lang)}</time>
+                            </span>
+                          </span>
+                          <ArrowRight className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <Comments lang={lang} target={`post:${post.slug}`} />
             </div>
 
             <aside class="hidden lg:block">
               <div class="sticky top-24 space-y-5">
                 {postHeadings.length > 0 && (
-                  <nav class="card toc-card p-5" aria-label={t.posts.toc} data-toc>
+                  <nav class="glass-tier2 glass-float rounded-card toc-card p-5" aria-label={t.posts.toc} data-toc>
                     <h2 class="widget-title">{t.posts.toc}</h2>
                     <ul class="toc-list">
                       {postHeadings.map((heading) => (
@@ -1021,7 +826,7 @@ const featuredPosts = allPosts.slice(0, 3);
                 <div class="card p-5">
                   <h2 class="widget-title">{t.sidebar.aboutTitle}</h2>
                   <p class="text-sm leading-relaxed text-ink-soft">{t.sidebar.aboutText}</p>
-                  <a href={aboutHref} class="mt-3 inline-flex text-sm font-medium text-accent hover:underline">
+                  <a href={aboutHref} class="mt-3 inline-flex text-sm font-medium text-accent motion-link">
                     {t.home.aboutMore} →
                   </a>
                 </div>
@@ -1034,10 +839,12 @@ const featuredPosts = allPosts.slice(0, 3);
               {newerPost ? (
                 <a
                   href={localizePath(`/posts/${newerPost.slug}/`, lang)}
-                  class="card card-hover group flex flex-col gap-1 p-5"
+                  data-page-turn="prev"
+                  data-preview-link
+                  class="card-lift group border-hairline hover:bg-ink/5 rounded-card flex flex-col gap-1 border p-5"
                 >
                   <span class="text-xs text-muted">← {t.posts.prev}</span>
-                  <span class="font-semibold text-ink transition group-hover:text-accent">{newerPost.title}</span>
+                  <span data-preview-title class="font-semibold text-ink transition-colors group-hover:text-accent">{newerPost.title}</span>
                 </a>
               ) : (
                 <span />
@@ -1045,10 +852,12 @@ const featuredPosts = allPosts.slice(0, 3);
               {olderPost && (
                 <a
                   href={localizePath(`/posts/${olderPost.slug}/`, lang)}
-                  class="card card-hover group flex flex-col gap-1 p-5 sm:text-right"
+                  data-page-turn="next"
+                  data-preview-link
+                  class="card-lift group border-hairline hover:bg-ink/5 rounded-card flex flex-col gap-1 border p-5 sm:text-right"
                 >
                   <span class="text-xs text-muted">{t.posts.next} →</span>
-                  <span class="font-semibold text-ink transition group-hover:text-accent">{olderPost.title}</span>
+                  <span data-preview-title class="font-semibold text-ink transition-colors group-hover:text-accent sm:self-end">{olderPost.title}</span>
                 </a>
               )}
             </nav>
@@ -1057,7 +866,7 @@ const featuredPosts = allPosts.slice(0, 3);
 
         <button
           type="button"
-          class="back-to-top"
+          class="back-to-top glass-tier2 glass-float"
           data-back-to-top
           data-visible="false"
           aria-label={t.posts.backToTop}
@@ -1069,153 +878,81 @@ const featuredPosts = allPosts.slice(0, 3);
           </svg>
         </button>
 
-        {/* 文章正文增强：代码块头部 / 复制按钮、目录滚动高亮、阅读进度与回到顶部（渐进增强，无 JS 可读） */}
+        <SectionTracker />
+        <template id="copy-icons">
+          <span aria-hidden="true" class="copy-icons">
+            <Copy /><Check /><CircleAlert />
+          </span>
+        </template>
         <script is:inline>
-    (function () {
-      var prose = document.querySelector('.prose');
-      if (!prose) return;
+          (() => {
+            const isEn = document.documentElement.lang.startsWith('en');
+            const canCopy = !!navigator.clipboard?.writeText;
 
-      var isEn = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
-      var copyLabel = isEn ? 'Copy' : '复制';
-      var copiedLabel = isEn ? 'Copied' : '已复制';
-
-      Array.prototype.forEach.call(prose.querySelectorAll('pre'), function (pre) {
-        if (pre.closest && pre.closest('.code-block')) return;
-        var code = pre.querySelector('code');
-        var langClass = '';
-        if (code) {
-          for (var i = 0; i < code.classList.length; i++) {
-            if (code.classList[i].indexOf('language-') === 0) {
-              langClass = code.classList[i].slice('language-'.length);
-              break;
+            function bindCopy(button, getText, success) {
+              const label = button.textContent.trim();
+              const pending = isEn ? 'Copying' : '复制中';
+              const failed = isEn ? 'Copy failed' : '复制失败';
+              const text = document.createElement('span');
+              text.textContent = label;
+              button.replaceChildren(document.getElementById('copy-icons').content.cloneNode(true), text);
+              button.dataset.reserve = success;
+              button.dataset.failure = failed;
+              let reset;
+              button.hidden = false;
+              button.setAttribute('aria-live', 'polite');
+              button.addEventListener('click', async () => {
+                if (button.hasAttribute('aria-busy')) return;
+                button.setAttribute('aria-busy', 'true');
+                clearTimeout(reset);
+                delete button.dataset.copied;
+                text.textContent = pending;
+                try {
+                  await navigator.clipboard.writeText(getText());
+                  text.textContent = success;
+                  button.dataset.copied = 'true';
+                } catch {
+                  text.textContent = failed;
+                  button.dataset.copied = 'false';
+                } finally {
+                  button.removeAttribute('aria-busy');
+                  reset = setTimeout(() => {
+                    text.textContent = label;
+                    delete button.dataset.copied;
+                  }, 1800);
+                }
+              });
             }
-          }
-        }
-        var wrapper = document.createElement('div');
-        wrapper.className = 'code-block';
-        var head = document.createElement('div');
-        head.className = 'code-block-head';
-        var label = document.createElement('span');
-        label.className = 'code-lang';
-        label.textContent = langClass || 'code';
-        head.appendChild(label);
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'code-copy-btn';
-          btn.textContent = copyLabel;
-          btn.setAttribute('aria-label', copyLabel);
-          var resetTimer = null;
-          var markCopied = function () {
-            btn.textContent = copiedLabel;
-            btn.dataset.copied = 'true';
-            if (resetTimer) window.clearTimeout(resetTimer);
-            resetTimer = window.setTimeout(function () {
-              btn.textContent = copyLabel;
-              delete btn.dataset.copied;
-            }, 1600);
-          };
-          btn.addEventListener('click', function () {
-            var text = code ? code.textContent : pre.textContent;
-            navigator.clipboard.writeText(text || '').then(markCopied, function () {});
-          });
-          head.appendChild(btn);
-        }
-        pre.parentNode.insertBefore(wrapper, pre);
-        wrapper.appendChild(head);
-        wrapper.appendChild(pre);
-      });
 
-      Array.prototype.forEach.call(document.querySelectorAll('[data-copy-link]'), function (copyLinkBtn) {
-        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-        copyLinkBtn.hidden = false;
-        var copyLinkLabel = copyLinkBtn.textContent;
-        var linkCopiedLabel = copyLinkBtn.getAttribute('data-copied-label') || copyLinkLabel;
-        var linkResetTimer = null;
-        copyLinkBtn.addEventListener('click', function () {
-          var url = copyLinkBtn.getAttribute('data-copy-link') || '';
-          navigator.clipboard.writeText(url).then(
-            function () {
-              copyLinkBtn.textContent = linkCopiedLabel;
-              copyLinkBtn.dataset.copied = 'true';
-              if (linkResetTimer) window.clearTimeout(linkResetTimer);
-              linkResetTimer = window.setTimeout(function () {
-                copyLinkBtn.textContent = copyLinkLabel;
-                delete copyLinkBtn.dataset.copied;
-              }, 1600);
-            },
-            function () {}
-          );
-        });
-      });
+            for (const pre of document.querySelectorAll('.prose pre')) {
+              if (pre.closest('.code-block')) continue;
+              const code = pre.querySelector('code') || pre;
+              const wrapper = document.createElement('div');
+              wrapper.className = 'code-block';
+              const head = document.createElement('div');
+              head.className = 'code-block-head';
+              const label = document.createElement('span');
+              label.className = 'code-lang';
+              label.textContent = [...code.classList].find(c => c.startsWith('language-'))?.slice(9) || 'code';
+              head.append(label);
+              if (canCopy) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'code-copy-btn';
+                button.textContent = isEn ? 'Copy' : '复制';
+                bindCopy(button, () => code.textContent, isEn ? 'Copied' : '已复制');
+                head.append(button);
+              }
+              pre.before(wrapper);
+              wrapper.append(head, pre);
+            }
 
-      var tocEntries = [];
-      Array.prototype.forEach.call(document.querySelectorAll('[data-toc] a[href^="#"]'), function (link) {
-        var id = decodeURIComponent(link.getAttribute('href').slice(1));
-        var heading = document.getElementById(id);
-        if (heading) tocEntries.push({ link: link, heading: heading });
-      });
-      var activeId = null;
-      var updateToc = function () {
-        if (!tocEntries.length) return;
-        var current = tocEntries[0].heading.id;
-        for (var i = 0; i < tocEntries.length; i++) {
-          if (tocEntries[i].heading.getBoundingClientRect().top <= 140) current = tocEntries[i].heading.id;
-          else break;
-        }
-        if (current === activeId) return;
-        activeId = current;
-        tocEntries.forEach(function (entry) {
-          var on = entry.heading.id === current;
-          entry.link.classList.toggle('is-active', on);
-          if (on) entry.link.setAttribute('aria-current', 'location');
-          else entry.link.removeAttribute('aria-current');
-        });
-      };
-
-      var progressBar = document.querySelector('[data-reading-progress] > span');
-      var backToTop = document.querySelector('[data-back-to-top]');
-      var BACK_TO_TOP_OFFSET = 420;
-      var updateProgress = function () {
-        if (!progressBar) return;
-        var doc = document.documentElement;
-        var scrollTop = window.scrollY || window.pageYOffset || doc.scrollTop || 0;
-        var max = (doc.scrollHeight || 0) - window.innerHeight;
-        var progress = max > 0 ? scrollTop / max : 0;
-        progress = Math.max(0, Math.min(1, progress));
-        progressBar.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
-      };
-      var updateBackToTop = function () {
-        if (!backToTop) return;
-        var scrollTop = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
-        backToTop.setAttribute('data-visible', scrollTop > BACK_TO_TOP_OFFSET ? 'true' : 'false');
-      };
-      if (backToTop) {
-        backToTop.addEventListener('click', function () {
-          var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-        });
-      }
-
-      var ticking = false;
-      var updateOnScroll = function () {
-        updateToc();
-        updateProgress();
-        updateBackToTop();
-      };
-      var requestUpdate = function () {
-        if (ticking) return;
-        ticking = true;
-        window.requestAnimationFrame(function () {
-          ticking = false;
-          updateOnScroll();
-        });
-      };
-      window.addEventListener('scroll', requestUpdate, { passive: true });
-      window.addEventListener('resize', requestUpdate, { passive: true });
-      requestUpdate();
-    })();
-  </script>
+            if (!canCopy) return;
+            for (const button of document.querySelectorAll('[data-copy-link]')) {
+              bindCopy(button, () => button.dataset.copyLink, button.dataset.copiedLabel);
+            }
+          })();
+        </script>
       </>
     )
   }
@@ -1224,11 +961,11 @@ const featuredPosts = allPosts.slice(0, 3);
     props.kind === 'gallery' && (
       <>
         <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.gallery }]} />
-        <div class="mb-7">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.gallery.title}</h1>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.gallery.lead}</p>
-        </div>
-        <GalleryGrid client:load photos={photos} labels={galleryLabels} />
+        {photos.length > 0
+          ? <PhotoDialog labels={t.gallery}>
+              <GalleryGrid client:load photos={photos} lang={lang} labels={t.gallery} reading={photoReading} />
+            </PhotoDialog>
+          : <GalleryGrid photos={photos} lang={lang} labels={t.gallery} reading={photoReading} />}
       </>
     )
   }
@@ -1237,12 +974,12 @@ const featuredPosts = allPosts.slice(0, 3);
     props.kind === 'tools' && (
       <>
         <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.tools }]} />
-        <div class="mb-7">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.tools.title}</h1>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.tools.lead}</p>
+        <div class="mt-12 mb-16 text-center sm:mb-20">
+          <h1 class="text-ink text-title mb-4 font-semibold">{t.tools.title}</h1>
+          <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance">{t.tools.lead}</p>
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div class="grid min-w-0 content-start gap-5 sm:grid-cols-2">
+          <div class="grid min-w-0 content-start gap-10">
             {TOOLS.map((item) => (
               <ToolCard tool={item} lang={lang} />
             ))}
@@ -1255,139 +992,7 @@ const featuredPosts = allPosts.slice(0, 3);
 
   {
     props.kind === 'tool' && tool && (
-      <>
-        {
-          (() => {
-            const content = tool.content[lang];
-            return (
-              <>
-                <Breadcrumbs
-                  items={[
-                    { label: t.nav.home, href: homeHref },
-                    { label: t.nav.tools, href: toolsHref },
-                    { label: `${tool.name} ${tool.englishName}` }
-                  ]}
-                />
-                <div class="mx-auto max-w-4xl">
-                  <article class="card overflow-hidden">
-                    <div class="relative aspect-[16/6] overflow-hidden border-b border-line bg-surface-muted">
-                      <img
-                        src={tool.cover}
-                        alt={t.tools.coverAlt.replace('{name}', tool.name).replace('{englishName}', tool.englishName)}
-                        class="h-full w-full object-cover"
-                        loading="eager"
-                        decoding="async"
-                      />
-                    </div>
-                    <div class="p-5 sm:p-9">
-                      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{tool.name}</h1>
-                        <span class="text-lg font-semibold text-muted">{tool.englishName}</span>
-                        {tool.alias && <span class="text-sm text-muted">/ {tool.alias}</span>}
-                      </div>
-                      <p class="mt-3 text-base font-medium leading-relaxed text-ink-soft sm:text-lg">{content.tagline}</p>
-
-                      <dl class="mt-5 flex flex-wrap gap-2 text-xs">
-                        <div class="tag-chip">
-                          <dt class="text-muted">{t.tools.version}</dt>
-                          <dd class="font-medium text-ink">v{tool.version}</dd>
-                        </div>
-                        <div class="tag-chip">
-                          <dt class="text-muted">{t.tools.language}</dt>
-                          <dd class="font-medium text-ink">{tool.language}</dd>
-                        </div>
-                        <div class="tag-chip">
-                          <dt class="text-muted">{t.tools.license}</dt>
-                          <dd class="font-medium text-ink">{tool.license}</dd>
-                        </div>
-                        <div class="tag-chip">
-                          <dt class="text-muted">{t.tools.platforms}</dt>
-                          <dd class="font-medium text-ink">{tool.platforms}</dd>
-                        </div>
-                      </dl>
-
-                      <div class="mt-6 flex flex-wrap gap-3">
-                        <a
-                          href={tool.repoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
-                        >
-                          {t.tools.repo} <span aria-hidden="true">↗</span>
-                        </a>
-                        {tool.releasesUrl && (
-                          <a
-                            href={tool.releasesUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-accent/50 hover:text-accent"
-                          >
-                            {t.tools.download} <span aria-hidden="true">↗</span>
-                          </a>
-                        )}
-                      </div>
-
-                      <section class="mt-9">
-                        <h2 class="widget-title">{t.tools.overview}</h2>
-                        <div class="space-y-3 text-base leading-relaxed text-ink-soft">
-                          {content.overview.map((paragraph) => (
-                            <p>{paragraph}</p>
-                          ))}
-                        </div>
-                      </section>
-
-                      <section class="mt-9">
-                        <h2 class="widget-title">{t.tools.features}</h2>
-                        <div class="grid gap-4 sm:grid-cols-2">
-                          {content.features.map((feature) => (
-                            <div class="rounded-xl border border-line bg-surface-muted/60 p-4">
-                              <h3 class="text-sm font-bold text-ink">{feature.title}</h3>
-                              <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{feature.description}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-
-                      <section class="mt-9">
-                        <h2 class="widget-title">{t.tools.quickStart}</h2>
-                        <div class="space-y-4">
-                          {content.quickStart.map((snippet) => (
-                            <div>
-                              <p class="mb-2 text-sm font-medium text-ink-soft">{snippet.label}</p>
-                              <pre class="overflow-x-auto rounded-xl border border-line bg-[#1f1b17] p-4 text-sm leading-relaxed text-[#efe6da]"><code>{snippet.code}</code></pre>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-
-                      <section class="mt-9 border-t border-line pt-6">
-                        <h2 class="widget-title">{t.tools.links}</h2>
-                        <ul class="flex flex-wrap gap-2">
-                          {content.links.map((link) => (
-                            <li>
-                              <a
-                                href={link.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="tag-chip"
-                              >
-                                {link.label} <span aria-hidden="true">↗</span>
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                        <a href={toolsHref} class="mt-5 inline-flex text-sm font-medium text-accent hover:underline">
-                          ← {t.tools.backToList}
-                        </a>
-                      </section>
-                    </div>
-                  </article>
-                </div>
-              </>
-            );
-          })()
-        }
-      </>
+      <ToolDetail tool={tool} lang={lang} homeHref={homeHref} toolsHref={toolsHref} posts={allPosts} />
     )
   }
 
@@ -1395,26 +1000,10 @@ const featuredPosts = allPosts.slice(0, 3);
     props.kind === 'about' && (
       <>
         <header class="post-banner relative isolate overflow-hidden" data-about-hero>
-          <div aria-hidden="true" class="post-banner-sky absolute inset-0" />
-          <div aria-hidden="true" class="post-banner-clouds absolute inset-0">
-            <span class="post-cloud post-cloud-a" />
-            <span class="post-cloud post-cloud-b" />
-            <span class="post-cloud post-cloud-c" />
-            <span class="post-cloud post-cloud-d" />
-          </div>
-          <div aria-hidden="true" class="post-banner-stars absolute inset-0">
-            {heroStars.slice(0, 16).map((star) => (
-              <span
-                class="hero-star"
-                style={`left:${star.x}%;top:${star.y}%;width:${Math.max(1.5, star.s - 0.5)}px;height:${Math.max(1.5, star.s - 0.5)}px;animation-delay:${star.d}s`}
-              />
-            ))}
-          </div>
-
-          <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-24 pt-36 sm:px-6 md:pb-28 md:pt-32">
-            <h1 id="about-title" class="post-banner-title">{t.about.title}</h1>
-            <p class="post-banner-desc mt-4 max-w-2xl">{t.about.lead}</p>
-            <div class="mt-7 flex flex-wrap gap-3">
+          <div class="relative mx-auto w-full max-w-[76rem] px-4 pt-32 pb-16 sm:px-6 md:pt-36 lg:px-8">
+            <h1 id="about-title" class="post-banner-title text-center">{t.about.title}</h1>
+            <p class="post-banner-desc mx-auto mt-4 max-w-2xl text-center">{t.about.lead}</p>
+            <div class="mt-7 flex flex-wrap justify-center gap-3">
               {PEOPLE.map((person) => (
                 <a
                   href={`#person-${person.id}`}
@@ -1424,7 +1013,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   <span class="relative grid h-9 w-9 shrink-0 place-items-center">
                     <span
                       aria-hidden="true"
-                      class="absolute inset-0 grid place-items-center rounded-full bg-white/20 text-xs font-bold text-white ring-1 ring-white/30"
+                      class="absolute inset-0 grid place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent ring-1 ring-line"
                     >
                       {person.name.slice(0, 1)}
                     </span>
@@ -1434,40 +1023,34 @@ const featuredPosts = allPosts.slice(0, 3);
                       loading="lazy"
                       decoding="async"
                       referrerpolicy="no-referrer"
-                      class="relative h-9 w-9 rounded-full border border-white/35 object-cover"
+                      class="relative h-9 w-9 rounded-full border border-line object-cover"
                       onerror="this.remove()"
                     />
                   </span>
                   <span class="min-w-0">
-                    <span class="block text-sm font-semibold leading-snug text-white">{person.name}</span>
-                    <span class="block truncate text-xs leading-snug text-white/75">{person.role[lang]}</span>
+                    <span class="block text-sm font-semibold leading-snug text-ink">{person.name}</span>
+                    <span class="block truncate text-xs leading-snug text-muted">{person.role[lang]}</span>
                   </span>
                 </a>
               ))}
             </div>
           </div>
 
-          <div aria-hidden="true" class="post-banner-wave">
-            <div class="post-banner-wave-track">
-              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
-                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
-              </svg>
-              <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
-                <path d="M0 46 C 240 10 480 10 720 46 C 960 82 1200 82 1440 46 L 1440 90 L 0 90 Z" fill="var(--bg)"></path>
-              </svg>
-            </div>
-          </div>
         </header>
 
-        <div class="mx-auto w-full max-w-6xl px-4 pb-10 pt-7 sm:px-6">
+        <div class="mx-auto w-full max-w-[76rem] px-4 pb-20 pt-10 sm:px-6 lg:px-8">
           <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.about }]} />
-          <div class="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <SiteGuide lang={lang} photo={photos[0]}
+            photoHref={photos.length ? galleryHref : photoReading.href}
+            photoTitle={photos.length ? t.hero.ctaGallery : photoPost ? t.about.guide.story : t.about.guide.stages}
+            post={allPosts.find((entry) => entry.category === t.posts.guides) ?? allPosts[0]} />
+          <div class="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0 space-y-7">
             <section aria-labelledby="about-who-title" data-about-who>
               <div class="flex flex-wrap items-end justify-between gap-2">
                 <h2 id="about-who-title" class="about-section-heading">{t.about.whoTitle}</h2>
               </div>
-              <div class="mt-4 grid gap-5 md:grid-cols-2">
+              <div class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {PEOPLE.map((person) => (
                   <article
                     id={`person-${person.id}`}
@@ -1496,7 +1079,7 @@ const featuredPosts = allPosts.slice(0, 3);
                         />
                       </span>
                       <div class="min-w-0">
-                        <h3 class="text-lg font-extrabold tracking-tight text-ink">{person.name}</h3>
+                        <h3 class="text-xl font-semibold tracking-tight text-ink">{person.name}</h3>
                         <div class="mt-2">
                           <span class="tag-chip about-role-pill">{person.role[lang]}</span>
                         </div>
@@ -1513,7 +1096,7 @@ const featuredPosts = allPosts.slice(0, 3);
                           href={link.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="card about-link-btn"
+                          class="about-link-btn"
                         >
                           {link.label[lang]} <span aria-hidden="true">↗</span>
                         </a>
@@ -1524,29 +1107,29 @@ const featuredPosts = allPosts.slice(0, 3);
               </div>
             </section>
 
-            <div class="grid gap-5 lg:grid-cols-5">
-              <section class="card p-6 lg:col-span-2" aria-labelledby="about-doing-title" data-about-doing>
+            <div class="grid gap-6 xl:grid-cols-5">
+              <section class="card p-6 xl:col-span-2" aria-labelledby="about-doing-title" data-about-doing>
                 <h2 id="about-doing-title" class="about-section-heading">{t.about.doingTitle}</h2>
                 <ul class="mt-4 flex flex-wrap gap-2">
                   {t.about.interests.map((item) => (
                     <li>
-                      <span class="tag-chip">{item}</span>
+                      <span class={badgeVariants({ variant: 'secondary' })}>{item}</span>
                     </li>
                   ))}
                 </ul>
               </section>
 
-              <section class="card p-6 lg:col-span-3" aria-labelledby="about-social-title" data-about-social>
+              <section class="card p-6 xl:col-span-3" aria-labelledby="about-social-title" data-about-social>
                 <h2 id="about-social-title" class="about-section-heading">{t.about.socialTitle}</h2>
                 <p class="mt-1.5 text-sm text-muted">{t.about.socialSub}</p>
-                <ul class="mt-4 grid gap-2.5 sm:grid-cols-2">
+                <ul class="mt-4 grid gap-2">
                   {SOCIAL_LINKS.map((link) => (
                     <li>
                       <a
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="card about-social-link group"
+                        class="about-social-link group"
                       >
                         <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent ring-1 ring-line">
                           <SocialIcon id={link.id} class="h-4 w-4" />
@@ -1566,62 +1149,8 @@ const featuredPosts = allPosts.slice(0, 3);
                 </ul>
               </section>
             </div>
-
-            <section class="card p-6 sm:p-8" aria-labelledby="about-projects-title" data-about-projects>
-              <h2 id="about-projects-title" class="about-section-heading">{t.about.projectsTitle}</h2>
-              <p class="mt-1.5 text-sm text-ink-soft">{t.about.projectsLead}</p>
-              <div class="mt-5 grid gap-4 sm:grid-cols-2">
-                <a
-                  href="https://meow.qianqianlulu.cn"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="card about-project-card group"
-                  data-about-project="meowstarmap"
-                >
-                  <img
-                    src="/projects/nikki-cover.webp"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    class="about-project-cover"
-                  />
-                  <span class="min-w-0">
-                    <span class="block text-sm font-bold text-ink transition group-hover:text-accent sm:text-base">
-                      {t.about.projects.meowstarmap.name} <span aria-hidden="true">↗</span>
-                    </span>
-                    <span class="mt-1 block text-xs leading-relaxed text-muted">
-                      {t.about.projects.meowstarmap.desc}
-                    </span>
-                  </span>
-                </a>
-                <a
-                  href="https://github.com/QianQianLuLu1/FlashGaze"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="card about-project-card group"
-                  data-about-project="flashgaze"
-                >
-                  <img
-                    src="/projects/flashgaze-cover.webp"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    class="about-project-cover"
-                  />
-                  <span class="min-w-0">
-                    <span class="block text-sm font-bold text-ink transition group-hover:text-accent sm:text-base">
-                      {t.about.projects.flashgaze.name} <span aria-hidden="true">↗</span>
-                    </span>
-                    <span class="mt-1 block text-xs leading-relaxed text-muted">
-                      {t.about.projects.flashgaze.desc}
-                    </span>
-                  </span>
-                </a>
-              </div>
-            </section>
           </div>
-
-          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
+          <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} showTools={false} />
           </div>
         </div>
       </>
@@ -1632,9 +1161,9 @@ const featuredPosts = allPosts.slice(0, 3);
     props.kind === 'guestbook' && (
       <>
         <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.nav.guestbook }]} />
-        <div class="mb-6">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.guestbook.title}</h1>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.guestbook.lead}</p>
+        <div class="mt-12 mb-16 text-center sm:mb-20">
+          <h1 class="text-ink text-title mb-4 font-semibold">{t.guestbook.title}</h1>
+          <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance">{t.guestbook.lead}</p>
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0">
@@ -1650,9 +1179,9 @@ const featuredPosts = allPosts.slice(0, 3);
     props.kind === 'links' && (
       <>
         <Breadcrumbs items={[{ label: t.nav.home, href: homeHref }, { label: t.links.title }]} />
-        <div class="mb-6">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">{t.links.title}</h1>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{t.links.lead}</p>
+        <div class="mt-12 mb-16 text-center sm:mb-20">
+          <h1 class="text-ink text-title mb-4 font-semibold">{t.links.title}</h1>
+          <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance">{t.links.lead}</p>
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0 space-y-6">
@@ -1674,7 +1203,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   <div class="grid gap-1 sm:grid-cols-[84px_minmax(0,1fr)] sm:items-baseline">
                     <dt class="text-muted">{t.links.labels.url}</dt>
                     <dd class="break-all">
-                      <a href={siteLink} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">
+                      <a href={siteLink} target="_blank" rel="noopener noreferrer" class="text-accent motion-link">
                         {siteLink}
                       </a>
                     </dd>
@@ -1691,7 +1220,7 @@ const featuredPosts = allPosts.slice(0, 3);
                   </div>
                 </dl>
               </div>
-              <div class="mt-5 rounded-xl border border-line bg-surface-muted/60 p-4">
+              <div class="border-hairline bg-pine/5 rounded-card mt-5 border p-4">
                 <h3 class="text-sm font-bold text-ink">{t.links.requirementTitle}</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{t.links.requirement}</p>
                 <p class="mt-1.5 text-xs leading-relaxed text-muted">
@@ -1710,7 +1239,7 @@ const featuredPosts = allPosts.slice(0, 3);
                         href={friend.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="group flex items-start gap-3 rounded-xl border border-line bg-surface-muted/40 p-3 transition hover:border-accent/50"
+                        class="card-lift border-hairline hover:bg-ink/5 group rounded-card flex items-start gap-3 border p-4"
                       >
                         {friend.avatar ? (
                           <img
@@ -1762,30 +1291,17 @@ const featuredPosts = allPosts.slice(0, 3);
             { label: props.kind === 'tag' ? `#${props.tag}` : props.category }
           ]}
         />
-        <div class="mb-6">
-          <h1 class="text-2xl font-bold text-ink sm:text-3xl">
+        <div class="mt-12 mb-16 text-center sm:mb-20">
+          <h1 class="text-ink text-title mb-4 font-semibold">
             {props.kind === 'tag' ? `#${props.tag}` : props.category}
           </h1>
-          <p class="mt-2 text-sm text-ink-soft">
-            {t.posts.articlesIn.replace(
-              '{count}',
-              String(
-                allPosts.filter((item) =>
-                  props.kind === 'tag' ? item.tags.includes(props.tag) : item.category === props.category
-                ).length
-              )
-            )}
+          <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance">
+            {postCountLabel(lang, archivePosts.length)}
           </p>
         </div>
         <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0 space-y-5">
-            {allPosts
-              .filter((item) =>
-                props.kind === 'tag' ? item.tags.includes(props.tag) : item.category === props.category
-              )
-              .map((item) => (
-                <PostCard post={item} lang={lang} />
-              ))}
+            {archivePosts.map((item) => <PostCard post={item} lang={lang} />)}
           </div>
           <Sidebar lang={lang} posts={allPosts} friends={friends} stats={stats} />
         </div>

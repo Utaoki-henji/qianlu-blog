@@ -15,6 +15,7 @@ async function loadLocalPosts(): Promise<RawPost[]> {
     .filter((entry) => !entry.data.draft)
     .map((entry) => ({
       translationKey: entry.data.translationKey,
+      bundled: entry.data.bundled,
       lang: entry.data.lang,
       title: entry.data.title,
       description: entry.data.description,

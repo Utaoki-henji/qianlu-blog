@@ -1,4 +1,6 @@
 ---
+import { ArrowLeft } from 'lucide-react';
+import { buttonVariants } from './portfolio/ui/button';
 import type { Lang } from '../i18n/ui';
 import { ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
@@ -11,14 +13,14 @@ const { lang } = Astro.props;
 const t = ui[lang].notFound;
 ---
 
-<div class="card mx-auto max-w-xl p-10 text-center">
-  <p class="text-6xl font-extrabold tracking-tight text-accent">404</p>
-  <h1 class="mt-4 text-xl font-bold text-ink">{t.title}</h1>
-  <p class="mt-2 text-sm text-ink-soft">{t.description}</p>
+<div class="mx-auto max-w-xl py-24 text-center">
+  <p class="not-found-code text-display text-gradient pb-[0.06em] font-bold">404</p>
+  <h1 class="text-title text-ink mt-4 font-semibold">{t.title}</h1>
+  <p class="text-lead text-ink/65 mt-4">{t.description}</p>
   <a
     href={localizePath('/', lang)}
-    class="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
+    data-slot="button" class={buttonVariants({ size: 'lg', className: 'mt-8' })}
   >
-    ← {t.backHome}
+    <ArrowLeft aria-hidden="true" /> {t.backHome}
   </a>
 </div>

@@ -66,6 +66,12 @@ const backendStats = {
 
 const xmlParser = new XMLParser({ parseTagValue: false })
 
+function guideLink(html, kind, href) {
+  const link = html.match(new RegExp('<a\\b[^>]*data-guide="' + kind + '"[^>]*>[\\s\\S]*?</a>'))?.[0]
+  assert.ok(link?.includes('href="' + href + '"'), '关于页 ' + kind + ' 导览应指向 ' + href)
+  return link
+}
+
 function feedItems(xml) {
   const parsed = xmlParser.parse(xml)
   const channel = parsed?.rss?.channel
@@ -97,15 +103,19 @@ function backendPhoto(id, title, width, height, sortOrder, formats = ['image/avi
 }
 
 const backendPhotos = [
-  backendPhoto('photo-01', '01', 2996, 3973, 0),
+  { ...backendPhoto('photo-01', '01', 2996, 3973, 0),
+    categories: ['portrait', 'night'], shooting: { camera: 'TEST_CAMERA', gps: 'PRIVATE_LOCATION' } },
   backendPhoto('photo-04', '04', 3100, 4000, 1),
   backendPhoto('photo-09', '09', 3000, 3900, 2),
   backendPhoto('photo-10', '10', 3000, 3900, 3),
   backendPhoto('photo-20', '20', 3000, 3900, 4),
-  backendPhoto('photo-webp-only', '新照片', 3000, 2000, 5, ['image/webp'])
+  backendPhoto('photo-webp-only', '新照片', 3000, 2000, 5, ['image/webp']),
+  backendPhoto('photo-06', '06', 3200, 1800, 6),
+  backendPhoto('photo-07', '07', 1920, 1080, 7),
+  backendPhoto('photo-08', '08', 3300, 2600, 8)
 ]
 
-function startFakeAdminApi({ fail = false, empty = false, friends = null } = {}) {
+function startFakeAdminApi({ fail = false, empty = false, friends = null, posts = null, photos = null } = {}) {
   const requests = []
   let currentFriends = friends ?? (empty ? [] : [friend])
   const server = createServer((req, res) => {
@@ -117,7 +127,7 @@ function startFakeAdminApi({ fail = false, empty = false, friends = null } = {})
       return
     }
     if (req.url === '/api/site/posts') {
-      res.end(JSON.stringify({ items: empty ? [] : [backendZhPost, backendOnlyPost, legacyEnRow] }))
+      res.end(JSON.stringify({ items: posts ?? (empty ? [] : [backendZhPost, backendOnlyPost, legacyEnRow]) }))
       return
     }
     if (req.url === '/api/site/friends') {
@@ -125,7 +135,7 @@ function startFakeAdminApi({ fail = false, empty = false, friends = null } = {})
       return
     }
     if (req.url === '/api/site/photos') {
-      res.end(JSON.stringify({ items: empty ? [] : backendPhotos }))
+      res.end(JSON.stringify({ items: photos ?? (empty ? [] : backendPhotos) }))
       return
     }
     if (req.url === '/api/site/stats') {
@@ -216,12 +226,12 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     assert.equal(homeRes.status, 200, '首页应返回 200')
     const homeHtml = homeRes.text
     assert.ok(homeHtml.includes('验收友链 ACCEPT_FRIEND'), '友链应写入首页')
-    assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '首页应包含默认标语')
+    assert.ok(homeHtml.includes('用镜头收藏温度，用代码整理灵感。'), '首页应包含默认标语')
     assert.ok(
       homeHtml.includes('data-hero') &&
-        homeHtml.includes('hero-sun') &&
-        homeHtml.includes('hero-aurora') &&
-        homeHtml.includes('hero-particles') &&
+        homeHtml.includes('hero-stage') &&
+        homeHtml.includes('aurora-blob-4') &&
+        homeHtml.includes('float-shape-4') &&
         homeHtml.includes('data-overlay-theme="light"'),
       '首页 Hero 应包含日/夜主题与动效层，Header 使用亮底叠加主题'
     )
@@ -233,17 +243,17 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
 
     const enHome = await get('/en/')
     assert.equal(enHome.status, 200, '英文首页应返回 200')
-    assert.ok(enHome.text.includes('In a stylist'), '英文首页应使用英文界面语言包')
+    assert.ok(enHome.text.includes('Warmth through a lens, inspiration through code.'), '英文首页应使用英文界面语言包')
 
     // 侧栏资料卡：GitHub 头像 + 当前语言文章/标签/分类统计
     assert.match(
       homeHtml,
       /<section[^>]*data-sidebar-profile[^>]*>[\s\S]*?src="https:\/\/github\.com\/QianQianLuLu1\.png\?size=240"/
     )
-    assert.match(homeHtml, /data-sidebar-stat="posts"[^>]*>\s*2\s*</, '中文侧栏资料卡文章数应为 2')
-    assert.match(homeHtml, /data-sidebar-stat="tags"[^>]*>\s*2\s*</, '中文侧栏资料卡标签数应为 2')
-    assert.match(homeHtml, /data-sidebar-stat="categories"[^>]*>\s*2\s*</, '中文侧栏资料卡分类数应为 2')
-    assert.match(enHome.text, /data-sidebar-stat="posts"[^>]*>\s*2\s*</, '英文侧栏资料卡文章数应为 2')
+    assert.match(homeHtml, /data-sidebar-stat="posts"[^>]*>\s*5\s*</, '两篇后台文章加三篇随站科普')
+    assert.match(homeHtml, /data-sidebar-stat="tags"[^>]*>\s*7\s*</, '后台与随站稿标签合并去重')
+    assert.match(homeHtml, /data-sidebar-stat="categories"[^>]*>\s*3\s*</, '后台分类加计算机科普')
+    assert.match(enHome.text, /data-sidebar-stat="posts"[^>]*>\s*5\s*</, '英文侧栏统计合并后的文章数')
 
     // 站点信息卡片：运行天数、当前语言文章数与后台 /api/site/stats 的访问量
     assert.ok(homeHtml.includes('data-site-info'), '首页侧栏应包含站点信息卡片')
@@ -265,8 +275,8 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     assert.equal(zhArticle.status, 200, '中文文章页应返回 200')
     assert.ok(zhArticle.text.includes('后台中文源·摄影之路（验收）'), '中文文章页应使用后台中文源标题')
     assert.ok(
-      zhArticle.text.includes('data-overlay-theme="dark"'),
-      '文章页 Header 应保持深色横幅叠加主题'
+      zhArticle.text.includes('class="post-banner') && zhArticle.text.includes('post-banner-title'),
+      '文章页应使用跟随主题的通栏标题'
     )
     assert.ok(zhArticle.text.includes('BACKEND_ZH_BODY'), '中文文章页应使用后台中文源正文')
     assert.ok(!zhArticle.text.includes('The Photography Journey: From Gear to Style'), '中文文章页不应出现英文译文标题')
@@ -332,10 +342,7 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
     }
     assert.ok(
       aboutHtml.includes('post-banner') &&
-        aboutHtml.includes('post-banner-sky') &&
-        aboutHtml.includes('post-banner-clouds') &&
-        aboutHtml.includes('post-banner-stars') &&
-        aboutHtml.includes('post-banner-wave') &&
+        aboutHtml.includes('post-banner-desc') &&
         aboutHtml.includes('post-banner-title'),
       '关于页顶部应复用文章详情页通栏 post-banner 横幅'
     )
@@ -344,13 +351,16 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       '关于页不应残留旧 about-hero 标记'
     )
     assert.ok(!aboutHtml.includes('post-pill-accent'), '关于页横幅不应再出现品牌胶囊标签')
-    for (const cls of ['card about-person-card', 'card about-link-btn', 'card about-social-link group', 'card about-project-card group']) {
-      assert.ok(aboutHtml.includes(cls), `关于页卡片应使用 .card 封装效果：${cls}`)
+    for (const cls of ['card about-person-card', 'about-link-btn', 'about-social-link group']) {
+      assert.ok(aboutHtml.includes(cls), `关于页卡片应使用对应组件样式：${cls}`)
     }
-    assert.ok(
-      !aboutHtml.includes('data-about-journey') && !aboutHtml.includes('摄影之路'),
-      '关于页不应再渲染摄影之路区块'
-    )
+    assert.doesNotMatch(aboutHtml, /data-about-journey|摄影之路/, '关于页不应再渲染摄影之路区块')
+    for (const [prefix, html] of [['', aboutHtml], ['/en', (await get('/en/about/')).text]]) {
+      const photo = guideLink(html, 'photo', prefix + '/gallery/')
+      assert.ok(photo.includes('src="' + backendPhotos[0].sizes['2k'].src + '"'))
+      assert.ok(photo.includes(backendPhotos[0].sizes['2k'].sources[0].url))
+      assert.doesNotMatch(photo, /-4k\.|PRIVATE_LOCATION/)
+    }
     assert.ok(
       aboutHtml.includes('https://meow.qianqianlulu.cn') &&
         aboutHtml.includes('https://github.com/QianQianLuLu1/FlashGaze'),
@@ -396,6 +406,38 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
       assert.ok(html.includes(`${backendUploadBase}/photo-webp-only-2k.webp`), `${label}应包含仅 webp 的新照片`)
     }
     assert.ok(enHome.text.includes(`${backendUploadBase}/photo-01-4k.webp`), '英文首页默认 og:image 应使用首张照片的 4k src')
+
+    for (const [html, prefix] of [[homeHtml, ''],[enHome.text, '/en']]) {
+      const journey = html.match(/<section id="journey"[\s\S]*?<\/section>/)?.[0]
+      const preview = html.match(/<section id="gallery"[\s\S]*?<\/section>/)?.[0]
+      assert.ok(journey && preview)
+      const hero = html.match(/<section id="home"[\s\S]*?<\/section>/)[0]
+      const primary = hero.match(/<a[^>]*hero-btn-primary[^>]*>[\s\S]*?<\/a>/)[0]
+      assert.ok(primary.includes('href="#tools"'))
+      assert.ok(primary.includes(prefix ? 'Explore open-source projects' : '看开源项目'))
+      assert.ok(!hero.includes('meow.qianqianlulu.cn'))
+      assert.match(html, /id="home-content"[\s\S]+id="tools"[\s\S]+id="latest-posts"[\s\S]+id="gallery"[\s\S]+id="journey"[\s\S]+id="about"/)
+      for (const photo of backendPhotos.slice(0, 8)) {
+        assert.ok(preview.includes('href="' + prefix + '/gallery/#photo=' + photo.id + '"'))
+      }
+      assert.doesNotMatch(html, /PRIVATE_LOCATION/)
+      const images = (block) => [...block.matchAll(/<img\b[^>]+src="([^"]+)"/g)].map((m) => m[1])
+      assert.deepEqual(images(journey), ['09', '10', '20', '04'].map((id) =>
+        backendUploadBase + '/photo-' + id + '-2k.webp'
+      ), '摄影之路只匹配后台已有的阶段照片')
+      assert.deepEqual(images(preview), backendPhotos.slice(0, 8).map((photo) =>
+        photo.sizes['2k'].src
+      ), '首页作品预览保留后台顺序，最多八张')
+    }
+    assert.equal(galleryHtml.match(/data-slot="photo-frame"/g)?.length, backendPhotos.length)
+    for (const html of [galleryHtml, enGallery.text]) {
+      assert.match(html, /data-gallery-filters/)
+      assert.match(html, /data-category="portrait"/)
+      assert.match(html, /data-category="night"/)
+      assert.doesNotMatch(html, /data-category="game"|PRIVATE_LOCATION/)
+      assert.match(html, /TEST_CAMERA/)
+    }
+    assert.ok(galleryHtml.includes('sm:columns-2') && galleryHtml.includes('xl:columns-4'))
 
     const firstPicture = [...galleryHtml.matchAll(/<picture>([\s\S]*?)<\/picture>/g)]
       .map((match) => match[1])
@@ -505,6 +547,26 @@ test('配置 ADMIN_API_BASE：后台中文源覆盖本地、英文有译文用�
   })
 })
 
+test('相册中夹有残缺记录时仍能浏览有效作品，只有 2K 的照片仍可作为分享封面', async () => {
+  const partial = backendPhoto('partial', '仅有缩略图', 2000, 1500, 1)
+  partial.sizes = { '2k': { src: partial.sizes['2k'].src, pixelWidth: 2000, gps: 'PRIVATE_LOCATION' } }
+  const photos = [
+    null, { id: 'pending', sizes: {} }, partial, backendPhotos[0], backendPhotos[0],
+    { ...backendPhotos[1], id: '', title: '无效标识' }
+  ]
+  await withStack({ photos }, async (_, ssr) => {
+    const home = await fetchPage(ssr.baseUrl, '/')
+    assert.equal(home.status, 200)
+    assert.ok(home.text.includes('href="/gallery/#photo=partial"'))
+    assert.ok(home.text.includes('property="og:image" content="' + partial.sizes['2k'].src + '"'))
+    const gallery = await fetchPage(ssr.baseUrl, '/gallery/')
+    assert.equal(gallery.status, 200)
+    assert.deepEqual([...gallery.text.matchAll(/data-photo-id="([^"]+)"/g)].map(m => m[1]), ['partial', 'photo-01'])
+    assert.ok(gallery.text.includes('"numberOfItems":2'))
+    assert.ok(!gallery.text.includes('PRIVATE_LOCATION'))
+  })
+})
+
 test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文译文覆盖继续生效', async () => {
   await withStack({ fail: true }, async (api, ssr) => {
     const get = (path) => fetchPage(ssr.baseUrl, path)
@@ -528,7 +590,11 @@ test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文�
 
     // 照片接口失败回退空数组：页面仍可渲染，显示空态/省略配图，OG 回退本地封面
     const homeFailHtml = (await get('/')).text
-    assert.ok(homeFailHtml.includes('还没有照片'), '照片为空时首页应显示空态')
+    assert.doesNotMatch(homeFailHtml, /<section id="gallery"/)
+    assert.match(homeFailHtml, /<section id="journey"/)
+    assert.match(homeFailHtml, /<a\b(?=[^>]*hero-btn-primary)[^>]*href="#tools"/)
+    const index = JSON.parse((await get('/search-index.json')).text)
+    assert.equal(index.filter(item => item.url === '/posts/nikki-graphics-settings/').length, 1, '失败回退不重复补入随站稿')
     // 站点统计接口失败降级：页面仍 200，卡片保留运行天数与文章数，不显示访问量
     assert.equal((await get('/')).status, 200, '统计接口失败时首页仍应返回 200')
     assert.ok(homeFailHtml.includes('data-site-info'), '统计接口失败时仍应渲染站点信息卡片')
@@ -542,7 +608,8 @@ test('假后台返回 503 时 SSR 仍可渲染并回退本地中文源，英文�
     assert.equal(aboutFailRes.status, 200, '照片为空时关于页仍应返回 200')
     const aboutHtml = aboutFailRes.text
     assert.ok(aboutHtml.includes('本兮味的紫诏') && aboutHtml.includes('data-about-hero'), '照片为空时关于页仍应正常渲染双人卡片')
-    assert.ok(!aboutHtml.includes('摄影之路') && !aboutHtml.includes('data-about-journey'), '关于页不应再渲染摄影之路区块')
+    assert.doesNotMatch(aboutHtml, /data-about-journey|摄影之路/, '关于页不应再渲染摄影之路区块')
+    guideLink(aboutHtml, 'photo', '/posts/photography-journey/')
     assert.ok(
       aboutHtml.includes('https://www.qianqianlulu.cn/projects/nikki-cover.webp'),
       '照片为空时默认 og:image 应回退本地封面'
@@ -559,18 +626,43 @@ test('后台可达但文章、友链与照片均为空：页面空态正确且�
   await withStack({ empty: true }, async (api, ssr) => {
     const get = (path) => fetchPage(ssr.baseUrl, path)
 
-    // 后台返回 200 空文章列表时以后台为准，不回退本地 Markdown
+    // 后台正常返回空列表时只显示显式发布的随站稿，普通本地稿继续隐藏。
     assert.equal((await get('/posts/photography-journey/')).status, 404, '空文章列表时本地文章应返回 404')
+    for (const prefix of ['', '/en']) {
+      assert.equal((await get(prefix + '/posts/meowstarmap-3-0/')).status, 404, '本地新版不得恢复下架专题')
+      const tool = await get(prefix + '/tools/meowstarmap/')
+      assert.equal(tool.status, 200)
+      assert.doesNotMatch(tool.text, /\/posts\/meowstarmap-3-0\/|href="#guides"/)
+    }
     assert.equal((await get('/posts/')).status, 200, '空文章列表时文章列表页仍可访问')
     assert.ok((await get('/gallery/')).text.includes('还没有照片'), '空照片列表时作品集应显示空态')
     const emptyHomeHtml = (await get('/')).text
-    assert.ok(emptyHomeHtml.includes('还没有照片'), '空照片列表时首页应显示空态')
-    // 空数据时后台统计返回 0，卡片显示 0 访问量与 0 篇文章
+    assert.doesNotMatch(emptyHomeHtml, /<section id="gallery"/)
+    assert.match(emptyHomeHtml, /<a\b(?=[^>]*hero-btn-primary)[^>]*href="#tools"/)
+    assert.match(emptyHomeHtml, /href="#latest-posts"/)
+    assert.match(emptyHomeHtml, /data-guides/)
+    assert.equal((await get('/posts/meowstarmap-3-0/')).status, 404)
+    const index = JSON.parse((await get('/search-index.json')).text)
+    assert.equal(index.length, 6, '三篇随站稿各有中英文视图')
+    for (const slug of ['nikki-pc-troubleshooting', 'nikki-graphics-settings', 'nikki-shader-cache']) {
+      for (const prefix of ['', '/en']) {
+        const url = prefix + '/posts/' + slug + '/'
+        assert.equal(index.filter(item => item.url === url).length, 1)
+        assert.equal((await get(url)).status, 200)
+      }
+    }
+    assert.match(emptyHomeHtml, /href="https:\/\/meow.qianqianlulu.cn"/)
+    assert.match((await get('/gallery/')).text, /href="\/#journey"/)
+    assert.match((await get('/en/gallery/')).text, /href="\/en\/#journey"/)
+    for (const prefix of ['', '/en']) {
+      guideLink((await get(prefix + '/about/')).text, 'photo', prefix + '/#journey')
+    }
+    // 后台统计为零时，卡片仍应计入随站稿
     assert.ok(emptyHomeHtml.includes('data-site-info'), '空数据时仍应渲染站点信息卡片')
     assert.match(emptyHomeHtml, /data-site-info="running-days"[^>]*>\s*\d+\s*<span/, '空数据时仍应展示运行天数')
     assert.match(emptyHomeHtml, /data-site-info="total-views"[^>]*>\s*0\s*<span/, '空数据时总访问量应为 0')
     assert.match(emptyHomeHtml, /data-site-info="today-views"[^>]*>\s*0\s*<span/, '空数据时今日访问量应为 0')
-    assert.match(emptyHomeHtml, /data-site-info="posts"[^>]*>\s*0\s*<span/, '空文章列表时文章数应为 0')
+    assert.match(emptyHomeHtml, /data-site-info="posts"[^>]*>\s*3\s*<span/, '空后台只计入三篇随站科普')
 
     const zhLinks = await get('/links/')
     assert.equal(zhLinks.status, 200, '中文友链页应返回 200')
@@ -612,6 +704,101 @@ test('后台可达但文章、友链与照片均为空：页面空态正确且�
     assert.ok(api.requests.includes('/api/site/friends'), '运行时应请求友链接口')
     assert.ok(api.requests.includes('/api/site/photos'), '运行时应请求照片接口')
     assert.ok(api.requests.includes('/api/site/stats'), '运行时应请求站点统计接口')
+  })
+})
+
+test('科普入口只依赖中文源分类，英译与中文回退共用分类页、站点地图、搜索与相关阅读', async () => {
+  // 共享标签使两篇较早的后台文章彼此优先于仅同分类的随站稿。
+  const posts = [backendZhPost, backendOnlyPost].map(item => ({...item, category: '计算机科普', tags: [...item.tags, '验收专题']}))
+  await withStack({posts}, async (_, ssr) => {
+    const get = (path) => fetchPage(ssr.baseUrl, path)
+    const sitemap = (await get('/sitemap-0.xml')).text
+    const search = (await get('/search-index.json')).text
+    for (const [prefix, label] of [['', '计算机科普'], ['/en', 'Computer Guides']]) {
+      const category = prefix + '/categories/' + encodeURIComponent(label) + '/'
+      for (const url of [prefix + '/', prefix + '/posts/']) {
+        const html = (await get(url)).text
+        const link = html.match(/<a[^>]*data-guides[^>]*>[\s\S]*?<\/a>/)?.[0]
+        assert.ok(link?.includes('href="' + category + '"') && link.includes(label), url)
+      }
+      const archive = await get(category)
+      assert.equal(archive.status, 200)
+      assert.ok(sitemap.includes(category))
+      assert.ok(search.includes(label))
+      for (const post of posts) assert.ok(archive.text.includes(prefix + '/posts/' + post.translationKey + '/'))
+      const detail = (await get(prefix + '/posts/photography-journey/')).text
+      const related = detail.match(/<section[^>]*data-related-posts[\s\S]*?<\/section>/)?.[0]
+      assert.ok(related?.includes(prefix + '/posts/acceptance-api-only/'))
+    }
+  })
+})
+
+test('喵星图专题使用较新修订，详情、搜索、RSS、英文译文保持同一发布条目', async () => {
+  const slug = 'meowstarmap-3-0'
+  const story = {
+    ...backendZhPost, translationKey: slug, title: '后台专题修订', body: '后台专题正文',
+    description: '后台专题摘要', pubDate: '2026-12-16T02:00:00Z'
+  }
+  for (const [updatedDate, preferLocal] of [['2026-12-26T11:36:45Z', true], ['2027-03-01T00:00:00Z', false]]) {
+    await withStack({ posts: [{ ...story, updatedDate }] }, async (_, ssr) => {
+      const get = async path => (await fetchPage(ssr.baseUrl, path)).text
+      const index = JSON.parse(await get('/search-index.json'))
+      for (const prefix of ['', '/en']) {
+        const path = prefix + '/posts/' + slug + '/'
+        const article = await get(path)
+        const local = preferLocal || Boolean(prefix)
+        assert.equal(article.includes('ParamBox'), local)
+        assert.equal(article.includes(story.body), !local)
+        assert.ok(article.includes('2026-12-16T02:00:00.000Z'))
+        const items = index.filter(post => post.url === path)
+        assert.equal(items.length, 1)
+        assert.equal(items[0].title === story.title, !local)
+        assert.equal((await get(prefix + '/rss.xml')).includes(story.description), !local)
+        assert.ok((await get(prefix + '/tools/meowstarmap/')).includes('href="' + path + '"'))
+      }
+    })
+  }
+})
+
+test('后台同键覆盖随站稿，中英文文章、索引、订阅、工具指南均不重复', async () => {
+  const slug = 'nikki-graphics-settings'
+  const replacement = {
+    ...backendZhPost, translationKey: slug, category: '计算机科普', title: '后台画质新标题',
+    pubDate: '2026-12-28T00:00:00Z', updatedDate: '2026-12-28T00:00:00Z'
+  }
+  // 非科普文章发布时间更晚，导览仍应选最新科普文章。
+  const newerPost = { ...backendOnlyPost, pubDate: '2026-12-29T00:00:00Z', updatedDate: '2026-12-29T00:00:00Z' }
+  await withStack({posts: [replacement, newerPost]}, async (_, ssr) => {
+    const get = async path => (await fetchPage(ssr.baseUrl, path)).text
+    const index = JSON.parse(await get('/search-index.json'))
+    for (const prefix of ['', '/en']) {
+      const path = prefix + '/posts/' + slug + '/'
+      const title = prefix ? 'How to balance image quality and frame rate in Infinity Nikki on PC' : replacement.title
+      assert.deepEqual(index.filter(item => item.url === path).map(item => item.title), [title])
+      guideLink(await get(prefix + '/about/'), 'post', path)
+      const article = await get(path)
+      assert.ok(article.includes(title))
+      assert.equal(article.includes('BACKEND_ZH_BODY'), !prefix)
+      const feed = feedItems(await get(prefix + '/rss.xml'))
+      assert.deepEqual(feed.filter(item => item.link.endsWith(path)).map(item => item.title), [title])
+      const doctor = await get(prefix + '/tools/nikki-doctor/')
+      assert.equal(doctor.split('href="' + path + '"').length - 1, 1)
+      assert.ok(doctor.includes(title))
+    }
+  })
+})
+
+test('英文页的单篇分类使用单数，缺译文章按中文正文计算字数和时长', async () => {
+  const posts = [{...backendOnlyPost, category: 'Troubleshooting', body: '字'.repeat(800), pubDate: '2026-12-28T00:00:00Z'}]
+  await withStack({posts}, async (_, ssr) => {
+    const get = async path => (await fetchPage(ssr.baseUrl, path)).text
+    const archive = await get('/en/categories/Troubleshooting/')
+    assert.ok(archive.includes('1 post') && !archive.includes('1 posts'))
+    assert.ok((await get('/en/posts/')).includes('4 posts'))
+    const home = await get('/en/')
+    assert.ok(home.includes('800 characters') && home.includes('2 min read'))
+    const article = await get('/en/posts/acceptance-api-only/')
+    assert.ok(article.includes('2 min read') && article.includes('class="prose" lang="zh-CN"'))
   })
 })
 

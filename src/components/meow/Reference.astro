@@ -1,0 +1,118 @@
+---
+import type { Lang } from '../../i18n/ui';
+import { permissions, slots } from '../../data/meowApi';
+import { ArrowDownToLine } from 'lucide-react';
+import Radio from './Radio.astro';
+
+interface Props { lang: Lang; kind: 'slots' | 'permissions' }
+const { lang, kind } = Astro.props;
+const zh = lang === 'zh';
+const layout = kind === 'slots';
+const entries = layout ? slots : permissions;
+const groups = layout
+  ? [{ name: zh ? '7 种插槽' : '7 slots', items: slots }]
+  : [
+      { name: zh ? '媒体库' : 'Library', items: permissions.filter(x => x.id.startsWith('library.')) },
+      { name: zh ? '私有文件' : 'Files', items: permissions.filter(x => x.id.startsWith('files.')) },
+      { name: zh ? '联网' : 'Network', items: permissions.filter(x => x.id.startsWith('net.')) },
+      { name: zh ? '调用与身份' : 'Calls & identity', items: permissions.filter(x => x.id === 'handlers.call' || x.id === 'identity') }
+    ];
+const title = layout
+  ? zh ? '点选插槽，查看接入位置' : 'Select a slot to see how it works'
+  : zh ? '点选操作，查看授权范围' : 'Select an action to check its scope';
+// Both the diagram and its selected description work with scripts disabled.
+const selections = entries.map(({ id }) =>
+  `.ms-reference:has(input[value="${id}"]:checked) [id="scope-${id}"] { display: block; }`
+).join('\n');
+---
+<style is:inline set:html={selections}></style>
+<div class="ms-reference" data-reference={kind}>
+  <div class="picker" role="group" aria-label={title}>
+    <strong>{title}</strong>
+    {groups.map(group => (
+      <div class:list={['family', { layout }]}>
+        {!layout && <b>{group.name}</b>}
+        <div class="choices">
+          {group.items.map(item => (
+            <label data-entry={item.id}>
+              <Radio name={'ref-' + kind} value={item.id} checked={entries[0] === item} describedBy={'scope-' + item.id} />
+              {item.label[lang]}
+            </label>
+          ))}
+        </div>
+      </div>
+    ))}
+    <div class="scopes" aria-live="polite">
+      {entries.map(item => (
+          <div id={'scope-' + item.id} class="scope">
+            <b>{item.id}</b>
+            {item.scope[lang]}
+            <div>
+              <a href={'#api-' + item.id}>
+                <ArrowDownToLine size={16} aria-hidden="true" />
+                {zh ? '在明细表中定位' : 'Find in the full table'}
+              </a>
+            </div>
+          </div>
+      ))}
+    </div>
+  </div>
+  <details>
+    <summary>{zh ? `查看全部 ${entries.length} 项` : `Show all ${entries.length} entries`}</summary>
+    <table>
+      <thead><tr><th>{layout ? (zh ? '插槽' : 'Slot') : (zh ? '权限' : 'Permission')}</th><th>{zh ? '用途' : 'Scope'}</th></tr></thead>
+      <tbody>
+        {entries.map(item => <tr id={'api-' + item.id} tabindex="-1"><td>{item.id}</td><td>{item.scope[lang]}</td></tr>)}
+      </tbody>
+    </table>
+  </details>
+</div>
+<style>
+  .ms-reference { margin: 1.3rem 0; font-size: .95rem; line-height: 1.6; }
+  .picker { padding: clamp(.9rem, 3vw, 1.65rem); border: 1px solid var(--line); border-radius: 1.1rem; background: var(--surface-muted); }
+  strong { display: block; font-size: 1rem; color: var(--ink); margin-bottom: 1rem; }
+  .family { display: grid; grid-template-columns: minmax(6rem, 18%) minmax(0,1fr); gap: .8rem; align-items: baseline; margin-block: .5rem; }
+  .family b { font-weight: 550; color: var(--ink-soft); }
+  .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+  label {
+    display: grid; position: relative; place-items: center; padding: .55rem .75rem; min-height: 44px;
+    background: var(--surface); color: var(--ink-soft); font-size: .91rem; border: 1px solid var(--line);
+    border-radius: .7rem; cursor: pointer; text-align: center; line-height: 1.4; flex-grow: 1;
+    transition: background-color var(--duration-fast), color var(--duration-fast);
+    overflow-wrap: anywhere; scroll-margin-top: 6rem;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    label:hover { color: var(--accent); border-color: var(--accent); }
+  }
+  label:has(:checked) { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+  .layout { display: block; }
+  .layout .choices {
+    display: grid; grid-template-columns: 1fr 1.5fr 1fr;
+    grid-template-areas: "side page settings" "side gallery widget" "side gallery actions" "handlers handlers handlers";
+  }
+  .layout label:nth-child(1) { grid-area: page; }
+  .layout label:nth-child(2) { grid-area: side; }
+  .layout label:nth-child(3) { grid-area: settings; }
+  .layout label:nth-child(4) { grid-area: gallery; }
+  .layout label:nth-child(5) { grid-area: widget; }
+  .layout label:nth-child(6) { grid-area: actions; }
+  .layout label:nth-child(7) { grid-area: handlers; }
+  .scopes { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  .scope b { display: block; color: var(--accent); font: 600 1rem/1.4 ui-monospace, monospace; margin-bottom: .45rem; }
+  .scope { display: none; }
+  .scope a { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; font-size: .89rem; }
+  .ms-reference details { background: none; padding: 0; border: none; }
+  .ms-reference summary { display: list-item; font-size: .9rem; padding-block: .65rem; min-height: 44px; }
+  .ms-reference table { display: table; width: 100%; table-layout: fixed; }
+  .ms-reference tr[id] { scroll-margin-block: 7rem; }
+  .ms-reference tr:target { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ms-reference td:first-child { font: 560 .84rem/1.6 var(--font-mono); }
+  th:first-child { width: 35%; }
+  td { overflow-wrap: anywhere; }
+  @media (max-width: 700px) {
+    .family { display: block; margin: 1rem 0; }
+    .family b { display: block; margin-bottom: .4rem; }
+    label { padding: .45rem .35rem; font-size: .85rem; }
+    .layout .choices { grid-template-columns: 1fr 1fr; grid-template-areas: "page side" "settings gallery" "widget actions" "handlers handlers"; }
+  }
+</style>

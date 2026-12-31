@@ -1,7 +1,8 @@
 ---
 title: 'FlashGaze: Let AI Take the First Pass Through Your Photos'
-description: 'FlashGaze is a local image-scoring CLI: objective CV metrics lead, a vision LLM compensates on demand, and the output is an explainable structured report — runnable fully offline at zero cost.'
+description: 'Score a burst of photos locally with FlashGaze, save the results as JSON, and decide which frames to inspect first. Learn what a vision model receives if you enable it.'
 pubDate: 2026-11-06
+updatedDate: 2026-12-30
 lang: en
 translationKey: 'flashgaze-scoring-cli'
 category: 'Open Source'
@@ -9,35 +10,34 @@ tags: ['FlashGaze', 'Image Scoring', 'CLI']
 cover: '/projects/flashgaze-cover.webp'
 ---
 
-A single shoot brings home hundreds of photos, and you only want the best few dozen. That culling pass is slow and subjective. **FlashGaze** aims to automate the first round of it.
+Choosing between backlit portraits from the same burst? Zoom in on the eyes to check focus, then pick your favorite expression. If you have hundreds of frames to review, **FlashGaze** can rank them by sharpness and exposure so you know where to start.
 
-## How scoring works
+## Score a folder locally
 
-FlashGaze scores in two layers:
+This walkthrough uses the **standalone CLI**. To ask your assistant to pick one frame per burst, follow the [FlashGaze Skill setup guide](/en/tools/flashgaze/).
 
-1. **A CV engine measures objectively on your machine**: Laplacian variance for sharpness and histogram exposure for brightness distribution — this layer carries most of the score;
-2. **An optional vision-LLM layer adds scene compensation**: it decides whether blur or darkness is artistic intent (bokeh, backlit silhouette, moody tone) or a technical mistake, capped at ±10 points.
-
-Every compensation comes with a reason (≤20 characters) and a provider tag in the JSON / CSV output — taste has a voice, but cannot overturn the verdict, and every point can be traced.
-
-## Built for automation
-
-It is command-line first:
-
-- Clean JSON on stdout, logs on stderr, standard exit codes;
-- AI agents can call it via subprocess and `json.loads` the output directly;
-- Installing the `[mcp]` extra adds a built-in MCP server.
-
-## Fully offline, zero cost
-
-Add `--no-vlm` for zero-cost mode: no API key, no data sent anywhere, and the same image scores identically across 10 consecutive runs.
+Use Python 3.10 or later and the [installation instructions for the version used here](https://github.com/QianQianLuLu1/FlashGaze/blob/403fa158af3ec46dc0080e5b03a91b2483837bbf/README.md#installation). Replace `./photos` with your photo directory. Put double quotes around the path if it contains spaces.
 
 ```bash
-flashgaze score ./photos --no-vlm --output report.json
+flashgaze score ./photos --no-vlm --json --output report.json
 ```
 
-To enable the vision LLM, Qwen-VL works out of the box with zero extra dependencies; GPT-4o, Claude 3 and Ollama plug in through LiteLLM. When you want a GUI, there is a Gradio browser interface too.
+The `--no-vlm` flag turns off vision model requests, so you can run this command without a model API key. The `--output` option requires `--json` and resolves relative paths inside the folder you scan. The example saves `report.json` in `./photos` and leaves your originals in place.
 
-## Repository
+## Read the scores
 
-Open source under the MIT license: [QianQianLuLu1/FlashGaze](https://github.com/QianQianLuLu1/FlashGaze).
+Open the report and start with the highest scores in `images`. Sharpness and exposure have equal weight by default. FlashGaze estimates edge sharpness using the variance of the Laplacian and measures the proportion of midtones in the brightness histogram.
+
+**Give silhouettes a second look.** A crisp outline can still earn a low exposure score if most of the frame is dark. If a photo scores zero, check its `error` field. FlashGaze also assigns a zero when it cannot read a file.
+
+For scripted runs, `--json` also writes the report to standard output (`stdout`). Logs and progress messages go to standard error (`stderr`). Check the exit code before parsing any JSON you receive. A nonzero code means an operation failed, even if the command produced a report.
+
+## When to involve a vision model
+
+A vision-language model (VLM) can help judge whether blur or deep shadows look intentional. **The configured service receives your API credentials, the photos it scores and their local metrics.** Check the service address and confirm you have permission to share client work. To keep those photos on your machine, use the `--no-vlm` command above.
+
+By default, the model can raise or lower a score by up to 10 points. The report identifies the provider in `vlm_provider`. The optional `vlm_reason` field holds up to 20 characters. If a model request fails, FlashGaze usually keeps the local score.
+
+Qwen, OpenAI, Anthropic and Ollama all use the built-in HTTP client by default. Python users can opt into LiteLLM with the `vlm-multi` extra. The `gui` extra adds a Gradio interface for previewing photos in a browser, and the `mcp` extra adds an MCP server for AI assistants.
+
+[FlashGaze source and documentation](https://github.com/QianQianLuLu1/FlashGaze) (MIT license)

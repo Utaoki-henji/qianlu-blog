@@ -1,0 +1,25 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  lead: string;
+  href?: string;
+  class?: string;
+}
+
+const { id, title, lead, href, class: className = 'bg-cream' } = Astro.props;
+---
+
+<section id={id} class:list={['scroll-mt-19 py-28 sm:py-32', className]}>
+  <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-6xl">
+      <div class="mb-20 text-center sm:mb-24">
+        <h2 data-reveal class="text-ink text-title mb-4 font-semibold">
+          {href ? <a class="hover:text-clay transition-colors" href={href}>{title}</a> : title}
+        </h2>
+        <p class="text-ink/65 text-lead mx-auto max-w-2xl text-balance"><slot name="count" />{lead}</p>
+      </div>
+      <slot />
+    </div>
+  </div>
+</section>

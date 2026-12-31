@@ -4,6 +4,7 @@ import {
   composeLocalizedPosts,
   indexTranslationOverrides,
   localizePost,
+  selectPublishedPosts,
   translationOverrideKey
 } from '../src/lib/posts/postViews.ts'
 
@@ -32,6 +33,25 @@ const englishOverride = {
   pubDate: '2026-02-02T00:00:00.000Z',
   updatedDate: '2026-02-03T00:00:00.000Z'
 }
+
+test('喵星图专题只在后台已发布且本地中文修订更晚时使用本地正文', () => {
+  const remote = { ...source, translationKey: 'meowstarmap-3-0' }
+  const current = { ...remote, updatedDate: '2026-01-03T00:00:00Z', pubDate: '2025-12-01', body: '新版图解' }
+  const other = { ...current, translationKey: source.translationKey }
+  const local = [other, { ...current, lang: 'en', body: 'English' }, current]
+  const select = posts => selectPublishedPosts(local, posts, 'zh')
+  assert.deepEqual(select([source, remote]), [
+    source, { ...current, pubDate: remote.pubDate }
+  ])
+  assert.deepEqual(select([]), [], '不恢复已下架文章')
+  for (const updatedDate of ['2026-01-03T08:00:00+08:00', '2026-01-04', 'bad-date']) {
+    const newer = { ...remote, updatedDate }
+    assert.deepEqual(select([newer]), [newer])
+  }
+  assert.deepEqual(selectPublishedPosts([], [remote], 'zh'), [remote])
+  assert.equal(select([{ ...remote, updatedDate: null }])[0].body, current.body)
+  assert.equal(remote.body, source.body)
+})
 
 test('没有译文覆盖时，其它语言回退中文源字段并保留源发布日期', () => {
   const views = composeLocalizedPosts([source], {

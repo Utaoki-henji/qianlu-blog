@@ -1,0 +1,219 @@
+---
+import { ArrowRight, ChevronDown, CircleCheck, CircleX, FolderOpen, Archive, GitMerge, Monitor, Puzzle, ShieldCheck } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import { meowTool } from '../../data/meow';
+import Screenshot from './Screenshot.astro';
+import Choice from './Choice.astro';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const content = meowTool.content[lang];
+const installer = [
+  {
+    key: 'options', label: zh ? '选项' : 'Options', shot: 'install-options',
+    hint: zh
+      ? 'Tauri 2 单文件向导支持静默安装。可创建桌面快捷方式、导入应用签名根证书。覆盖升级会保留自选目录。'
+      : 'The single-file Tauri 2 wizard supports silent setup, a desktop shortcut and an optional app signing root certificate. Upgrades keep a custom folder.'
+  },
+  {
+    key: 'progress', label: zh ? '进度' : 'Progress', shot: 'install-progress',
+    hint: zh
+      ? '替换文件前可以取消。向导会迁移旧默认目录，文件被占用时自动重试，改名失败时尝试复制。'
+      : 'Cancel before file replacement. The wizard migrates the old default folder, retries locked files and can copy files when a rename fails.'
+  },
+  {
+    key: 'failure', label: zh ? '回滚' : 'Rollback', shot: 'install-failure',
+    hint: zh
+      ? '安装失败先看日志，核对回滚结果再返回选项。卸载失败可以重试。暂存目录未清理时，向导会提醒你。'
+      : 'If installation fails, check the rollback log before returning to Options. You can retry an uninstall. The wizard flags temporary folders left behind.'
+  },
+  {
+    key: 'uninstall', label: zh ? '卸载' : 'Remove', shot: 'uninstall-warning',
+    hint: zh
+      ? '默认保留设置和图库。图中勾选了清除用户数据，会删除应用数据目录中的插件导入文件。卸载开始后无法取消。'
+      : 'By default, settings and the library stay. This example selects data removal, including plugin imports in the app data folder. Once removal starts, it cannot be canceled.'
+  }
+] as const;
+const migration = [
+  { icon: FolderOpen, label: zh ? '旧库快照' : 'Snapshot the old library', text: zh ? '查找 wxnn-photo-manager，旧库未变则跳过。' : 'Find wxnn-photo-manager and skip it if unchanged.' },
+  { icon: Archive, label: zh ? '备份当前库' : 'Back up this library', text: zh ? '合并前，先保存当前数据。' : 'Save current records before merging.' },
+  { icon: GitMerge, label: zh ? '合并记录' : 'Merge records', text: zh ? '按路径去重，按名称匹配分类层级，补齐目录和设置。' : 'Match paths and category names, then add missing folders and settings.' }
+];
+const updates = [
+  ['check', zh ? '检查' : 'Check', zh ? '在「设置 → 关于」手动检查版本，默认使用 AtomGit。' : 'Check manually under Settings → About. AtomGit is the default source.'],
+  ['download', zh ? '下载' : 'Download', zh ? '确认版本和包大小后，客户端通过 HTTPS 下载安装包。' : 'After you confirm the version and size, the app downloads the installer over HTTPS.'],
+  ['pass', zh ? '校验通过' : 'Verified', zh ? 'SHA-512 摘要一致。客户端退出，启动安装向导。' : 'The SHA-512 digest matches. The app closes and launches the installer.'],
+  ['fail', zh ? '校验失败' : 'Failed', zh ? 'SHA-512 摘要不一致。丢弃下载，保留当前版本。请核对来源后重试。' : 'SHA-512 mismatch. The download is discarded and your current version stays. Check the source and retry.']
+];
+const settings = zh ? [
+  ['通用', '设置开机自启、启动扫描、默认增量模式、导出规则和四档字号。修改后自动保存，再次启动会唤起已有窗口。'],
+  ['诊断', '打开日志、用户数据目录或崩溃转储。转储仅保存在本机，可一键清空。'],
+  ['关于', '核对版本、查看开源许可或反馈问题。选装「宿主检查」还可检查系统、界面、插件和网络。']
+] : [
+  ['General', 'Set Windows startup, scanning, incremental mode, exports and one of four font sizes. Changes save automatically. Launching again returns to the existing window.'],
+  ['Diagnostics', 'Open the logs, user data folder or crash dumps. Dumps stay on your PC and can be cleared in one step.'],
+  ['About', 'Check versions, licenses or send feedback. The optional Host Doctor can check Windows, the UI, plugins and connectivity.']
+];
+---
+<div class="setup">
+  <ol>
+    {content.quickStart.map((step, i) => (
+      <li>
+        <span aria-hidden="true">{i+1}</span>
+        <h3>{step.label}</h3>
+        <p>{step.code}</p>
+      </li>
+    ))}
+  </ol>
+  <div>
+    <h3>{zh ? '3.0.1 模拟安装与卸载向导' : '3.0.1 setup and removal preview'}</h3>
+    <div class="ms-picker wizard" role="group" aria-label={zh ? '查看向导画面' : 'Wizard screens'}>
+      {installer.map(({ key, label, shot, hint }) => (
+        <Choice name="ms-installer" value={key} label={label} selected={key === 'options'}>
+          <Screenshot lang={lang} shot={shot} />
+          <p>{hint}</p>
+        </Choice>
+      ))}
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <details data-maintenance="migration">
+    <summary>{zh ? '从 2.x 迁移与卸载' : 'Migrating from 2.x and uninstalling'}<ChevronDown size={16} aria-hidden="true" /></summary>
+    <ol class="migration">
+      {migration.map(({ icon: Icon, label, text }, i) => (
+        <li>
+          {i > 0 && <ArrowRight className="step-arrow" size={16} aria-hidden="true" />}
+          <Icon size={22} aria-hidden="true" />
+          <b>{label}</b>
+          <p>{text}</p>
+        </li>
+      ))}
+    </ol>
+    <p>{zh
+      ? '合并失败仍可启动，报告保存在日志目录。旧插件需适配 3.0。安装和卸载时，向导会跟随系统动效、透明度与高对比度设置。'
+      : 'The app still starts if merging fails. Check the report in the logs folder. Older plugins need a 3.0 update. Both wizards follow system motion, transparency and contrast preferences.'}</p>
+    <fieldset class="removal">
+      <legend>{zh ? '模拟卸载后会留下什么？' : 'What would remain after uninstalling?'}</legend>
+      <label><input type="checkbox" name="ms-clear-user-data" />{zh ? '同时清除用户数据' : 'Also clear user data'}</label>
+      <dl data-removal-result aria-live="polite">
+        {[
+          zh ? '设置、缩略图和图库数据库' : 'Settings, thumbnails and library database',
+          zh ? '应用数据目录中的插件导入文件' : 'Plugin imports in the app data folder',
+          zh ? '引用目录里的原片' : 'Originals in linked folders'
+        ].map((name, i) => (
+          <div>
+            <dt>{name}</dt>
+            <dd class="kept"><CircleCheck size={16} aria-hidden="true" />{zh ? '保留' : 'Kept'}</dd>
+            {i < 2 && <dd class="removed"><CircleX size={16} aria-hidden="true" />{zh ? '永久删除' : 'Deleted'}</dd>}
+          </div>
+        ))}
+      </dl>
+      <p>{zh ? '清除前先备份插件导入的文件。应用签名根证书可单独移除。' : 'Back up plugin imports first. The app signing root certificate can be removed separately.'}</p>
+    </fieldset>
+  </details>
+  <details data-maintenance="updates">
+    <summary>{zh ? '客户端和插件分别怎样更新？' : 'How do app and plugin updates differ?'}<ChevronDown size={16} aria-hidden="true" /></summary>
+    <div class="pair">
+      <Screenshot lang={lang} shot="about" />
+      <div>
+        <h3><Monitor size={18} aria-hidden="true" />{zh ? '客户端更新示意' : 'App update example'}</h3>
+        <div class="ms-picker stages" role="group" aria-label={zh ? '模拟客户端更新结果' : 'Preview app update outcomes'}>
+          {updates.map(([key, title, text]) => (
+            <Choice name="ms-update-stage" value={key} label={title} selected={key === 'check'}>
+              <p>{text}</p>
+            </Choice>
+          ))}
+        </div>
+        <p>{zh
+          ? '选装「自定义更新源」可指定公开 HTTPS 地址。停用或卸载后回到 AtomGit。'
+          : 'Custom Update Source accepts a public HTTPS feed. Disable or remove the plugin to return to AtomGit.'}</p>
+      </div>
+    </div>
+    <p>{zh
+      ? '12 月 27 日主分支新增启动时后台检查，发现新版本才提示，可稍后处理。3.0.0 正式版仍需手动检查。'
+      : 'The December 27 main branch checks at startup and only prompts for a new release. You can postpone it. Stable 3.0.0 still needs a manual check.'}</p>
+    <h3><Puzzle size={18} aria-hidden="true" />{zh ? '插件更新' : 'Plugin updates'}</h3>
+    <p>{zh
+      ? '从「插件管理」或「插件市场」选择兼容的更高版本，核对签名和权限后确认。覆盖升级保留启用状态、设置和私有文件，部分联网授权需要重新确认。'
+      : 'Pick a newer compatible release in Plugin Management or Plugin Market. Check its signature and permissions. In-place upgrades retain the enabled state, settings and private files. Some network permissions need fresh approval.'}</p>
+  </details>
+  <details data-maintenance="privacy">
+    <summary>{zh ? '通用设置、诊断与隐私' : 'Settings, diagnostics and privacy'}<ChevronDown size={16} aria-hidden="true" /></summary>
+    <div class="pair">
+      <Screenshot lang={lang} shot="general" />
+      <dl class="settings">
+        {settings.map(([label, text]) => <div><dt>{label}</dt><dd>{text}</dd></div>)}
+      </dl>
+    </div>
+    <h3><ShieldCheck size={18} aria-hidden="true" />{zh ? '哪些信息会被上报？' : 'What gets reported?'}</h3>
+    <p>{content.overview[1]}</p>
+    <p>{zh
+      ? '日活按设备和本地日期去重，不含游戏账号、照片内容和图库路径。管理员可按权限查看每日活跃、安装、卸载和异常统计。'
+      : 'Daily activity counts each device once per local day. It excludes game accounts, photos and library paths. Authorized admins can review daily usage, installs, uninstalls and failures.'}</p>
+    <p>{zh ? '在启动客户端或安装器前设置环境变量 ' : 'Before starting the app or installer, set '}
+      <code>MSM_TELEMETRY_DISABLED=1</code>{zh ? ' 可关闭两类上报。使用分享或同步插件时请另行核对共享范围。' : ' to disable both reports. Check sharing and sync permissions separately.'}
+    </p>
+  </details>
+</div>
+<style>
+  .setup, .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: clamp(1.25rem, 2.7vw, 2.25rem); overflow-wrap: anywhere; }
+  .pair { margin: .5rem 0 1.3rem; }
+  .setup li { position: relative; padding-left: 2.75rem; padding-bottom: 1.25rem; }
+  .setup li:last-child { padding-bottom: 0; }
+  .setup li:not(:last-child)::after { content:''; position: absolute; left: .95rem; top: 2.25rem; bottom: .32rem; border-left: 1px dashed var(--line); }
+  .setup li span { display: grid; place-items: center; position: absolute; left: 0; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--surface-muted); color: var(--accent); font-size: .9rem; font-weight: 650; }
+  h3 { font-weight: 630; font-size: 1.08rem; line-height: 1.9rem; display: flex; gap: .5rem; align-items: center; }
+  h3 :global(svg) { color: var(--accent); flex: none; }
+  p { color: var(--ink-soft); line-height: 1.7; }
+  .setup p { margin-top: .25rem; }
+  .wizard, .stages { margin-top: .55rem; row-gap: .85rem; }
+  .wizard p { font-size: .9rem; margin-top: 1rem; line-height: 1.6; min-height: 4.8em; }
+  .stages p { padding: .8rem 1rem; background-color: var(--surface-muted); border-radius: .85rem; }
+  .wizard :global(.ms-choice), .stages :global(.ms-choice) { font-size: clamp(.76rem, 1.22vw, .91rem); overflow-wrap: anywhere; }
+  .notes { border-bottom: 1px solid var(--line); margin-top: 1.65rem; }
+  details { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 3.25rem; font-weight: 560; cursor: pointer; }
+  summary:hover { color: var(--accent); }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary :global(svg) { rotate: 180deg; }
+  summary :global(svg) { flex: none; }
+  details p { margin-bottom: 1rem; font-size: .94rem; }
+  details h3 { font-size: 1rem; margin-bottom: .4rem; }
+  .pair > div > p:last-child, .migration p, .removal p { margin: 0; }
+  code { font-size: .9rem; padding: .18rem .35rem; background: var(--surface-muted); border-radius: .35rem; color: var(--ink); }
+  .migration { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: .5rem 0 1.2rem; gap: 1.5rem; }
+  .migration li { background: var(--surface-muted); padding: 1rem; border-radius: .85rem; display: grid; align-content: start; position: relative; gap: .35rem; }
+  .migration li :global(svg) { color: var(--accent); }
+  .migration li :global(.step-arrow) { position: absolute; left: calc(-.75rem - 8px); top: calc(50% - 8px); }
+  .migration p, .removal p { font-size: .88rem; line-height: 1.55; }
+  b, legend, .settings dt { font-weight: 600; }
+  .settings dd { font-size: .92rem; color: var(--ink-soft); line-height: 1.65; }
+  .settings > div + div { margin-top: .65rem; }
+  .removal { min-width: 0; border: 1px solid var(--line); border-radius: .9rem; padding: .15rem 1rem 1rem; margin-bottom: 1.5rem; }
+  legend { padding: 0 .35rem; }
+  .removal label, .removal dd { display: flex; align-items: center; gap: .5rem; }
+  .removal label { width: fit-content; cursor: pointer; min-height: 44px; }
+  .removal input { cursor: pointer; width: 1rem; height: 1rem; accent-color: var(--accent); flex: none; }
+  .removal dl { margin-bottom: .8rem; font-size: .9rem; }
+  .removal dl > div { border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; padding: .55rem 0; }
+  .removal dd { color: var(--accent); font-weight: 560; }
+  .removal dd.removed { color: var(--ink); font-weight: 680; }
+  .removal:not(:has(:checked)) .removed, .removal:has(:checked) .kept:has(+ .removed) { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .removal dd { transition: opacity var(--duration-fast), translate var(--duration-base) var(--motion-enter); }
+    @starting-style { .removal dd { opacity: .5; translate: 0 calc(4px * var(--motion-distance)); } }
+  }
+  @media (max-width: 767px) {
+    .setup, .pair { grid-template-columns: minmax(0,1fr); gap: 1.3rem; }
+    .wizard p { min-height: 0; }
+  }
+  @media (max-width: 600px) {
+    .migration { grid-template-columns: minmax(0,1fr); }
+    .migration li { grid-template-columns: auto minmax(0,1fr); column-gap: .75rem; }
+    .migration p { grid-column: 2; }
+    .migration li :global(.step-arrow) { top: calc(-.75rem - 8px); left: calc(50% - 8px); rotate: 90deg; }
+    .stages, .wizard { column-gap: .1rem; }
+    .stages :global(.ms-choice), .wizard :global(.ms-choice) { padding-inline: 0; }
+  }
+</style>

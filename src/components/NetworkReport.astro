@@ -1,0 +1,150 @@
+---
+import { ArrowUpRight } from 'lucide-react';
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const source = 'https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.11.0/evidence/quality-review/packet-loss.html';
+// The first 16 synchronized samples in the published demo, 2 s apart up to the incident.
+const traces = [
+  { label: zh ? '游戏延迟' : 'Latency', unit: 'ms', limit: 150, readings: [36, 41, 37, 42, 38, 43, 39, 44, 40, 139, 144, 140, 145, 141, 146, 142] },
+  { label: zh ? '丢包率' : 'Packet loss', unit: '%', limit: 5, readings: [0, 0, 0, 0, 0, 0, 0, 0, 1, 2.5, 4, 0, 0, 3, 1.5, 0] },
+  { label: zh ? '帧率' : 'Frame rate', unit: 'FPS', limit: 60, readings: [60, 59, 58, 60, 59, 58, 60, 59, 58, 60, 59, 58, 60, 59, 58, 60] }
+];
+---
+
+<div data-project-flow="nikki-doctor" class="rounded-card bg-surface-muted p-4 sm:p-6">
+  <div class="flex flex-wrap items-center justify-between gap-x-3">
+    <h3 class="text-lg font-semibold">{zh ? '卡顿前的 30 秒' : 'The 30 seconds leading up to a stutter'}</h3>
+    <a href={source} target="_blank" rel="noopener noreferrer"
+      class="motion-link inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent">
+      {zh ? '模拟报告' : 'Simulated report'} <ArrowUpRight size={16} aria-hidden="true" />
+    </a>
+  </div>
+  <p class="text-sm leading-relaxed text-ink-soft">
+    {zh ? '把同一时段的三组读数对齐。第 18 秒延迟从 40 ms 跳到 139 ms，帧率始终在 58–60 FPS。下一步，核对当时其他应用有没有网络波动。'
+        : 'Line up all three readings. Latency jumped from 40 to 139 ms at 18 seconds while frame rate stayed within 58–60 FPS. Next, check whether other apps had network issues at the same time.'}
+  </p>
+  <div class="plots">
+    <dl class="traces">
+      {traces.map(({ label, unit, limit, readings }) => {
+        const points = readings.map((value, i) => `${i * 20},${60 - value / limit * 60}`).join(' ');
+        return (
+          <div class="trace" data-readings={readings.join(',')} data-unit={unit}>
+            <dt class="text-muted">{label}</dt>
+            <dd>
+              <b class="reading"></b>
+              <strong class="font-semibold">{Math.min(...readings)}–{Math.max(...readings)} {unit}</strong>
+              <span class="plot" aria-hidden="true">
+                <svg viewBox="0 -4 300 68" preserveAspectRatio="none">
+                  <path d="M0 0V60H300V0 M100 0V60 M200 0V60" stroke="var(--line-strong)" fill="none" vector-effect="non-scaling-stroke" />
+                  <polygon points={`0,60 ${points} 300,60`} fill="currentColor" opacity=".09" />
+                  <polyline points={points} fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                </svg>
+                <i></i>
+              </span>
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+    <div class="cursor" aria-hidden="true"></div>
+  </div>
+  <label class="scrubber" hidden>
+    <span></span>
+    <input type="range" min="0" max="30" step="2" value="18" aria-label={zh ? '采样时间' : 'Sample time'} />
+  </label>
+  <div class="axis" aria-hidden="true">
+    {['0', '10', '20', '30'].map(second => <span>{second} s</span>)}
+  </div>
+</div>
+
+<script>
+  for (const report of document.querySelectorAll<HTMLElement>('[data-project-flow="nikki-doctor"]')) {
+    const time = report.querySelector<HTMLInputElement>('[type="range"]')!;
+    const label = time.closest('label')!;
+    const stamp = label.querySelector('span')!;
+    const cursor = report.querySelector<HTMLElement>('.cursor')!;
+    const rows = Array.from(report.querySelectorAll<HTMLElement>('.trace'), row => ({
+      name: row.querySelector('dt')!.textContent,
+      value: row.querySelector<HTMLElement>('.reading')!,
+      samples: row.dataset.readings!.split(','),
+      unit: row.dataset.unit,
+      points: row.querySelector('polyline')!.points,
+    }));
+    const step = Number(time.step);
+    const end = Number(time.max);
+    let previous = -1;
+    function show() {
+      const seconds = time.valueAsNumber;
+      if (seconds === previous) return;
+      // 只沿相邻样本间的真实线段移动，远距离选点直接落到读数上。
+      report.toggleAttribute('data-adjacent', Math.abs(seconds - previous) === step);
+      previous = seconds;
+      const index = seconds / step;
+      stamp.textContent = seconds + ' s';
+      report.style.setProperty('--sample-x', seconds / end * 100 + '%');
+      const description = [stamp.textContent];
+      for (const row of rows) {
+        row.value.textContent = row.samples[index] + ' ' + row.unit;
+        description.push(row.name + ' ' + row.value.textContent);
+        // 点位来自图上同一个 SVG 样本，包含 viewBox 上下各 4 单位留白。
+        row.value.parentElement!.style.setProperty('--sample-y', (row.points.getItem(index).y + 4) / 68 * 100 + '%');
+      }
+      time.setAttribute('aria-valuetext', description.join(' · '));
+    }
+    function inspect(event: MouseEvent) {
+      const { left, width } = cursor.getBoundingClientRect();
+      if (!width) return;
+      time.valueAsNumber = Math.round((event.clientX - left) / width * end / step) * step;
+      show();
+    }
+    // 混合输入设备上的 Firefox 可能只分派 mousemove。触屏轻点由 click 处理，纵向滑动不改读数。
+    cursor.addEventListener('mousemove', inspect);
+    cursor.addEventListener('pointermove', event => {
+      if (event.pointerType === 'pen') inspect(event);
+    });
+    cursor.addEventListener('click', inspect);
+    time.addEventListener('input', show);
+    window.addEventListener('pageshow', show);
+    show();
+    report.dataset.tracked = '';
+    label.hidden = false;
+  }
+</script>
+
+<style>
+  [data-project-flow] { --label-width: clamp(5.8rem, 15vw, 8.5rem); }
+  .plots { position: relative; margin-top: 1.25rem; }
+  .traces { display: grid; gap: .9rem; font-size: clamp(.78rem, 1.8vw, .9rem); }
+  .trace { display: grid; grid-template-columns: var(--label-width) minmax(0, 1fr); align-items: center; font-variant-numeric: tabular-nums; }
+  .trace dt { align-self: end; }
+  .trace dd { display: contents; }
+  .trace strong { grid-row: 3; align-self: start; }
+  [data-tracked] strong { font-size: .75rem; color: var(--muted); font-weight: 450; }
+  .reading { grid-row: 2; font-size: 1rem; font-weight: 650; }
+  .plot { position: relative; grid-area: 1 / 2 / 4; height: 4.1rem; color: var(--accent); overflow: clip; overflow-clip-margin: 6px; }
+  .plot svg { width: 100%; height: 100%; }
+  .trace:nth-child(2) .plot { color: var(--accent-2); }
+  .scrubber:not([hidden]) { display: grid; align-items: center; grid-template-columns: var(--label-width) minmax(0, 1fr); }
+  .scrubber span { font-size: .94rem; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .scrubber input { margin: 0; width: 100%; min-width: 0; height: 44px; accent-color: var(--accent); cursor: pointer; }
+  .cursor, .plot i { display: none; position: absolute; inset: 0; }
+  [data-tracked] .cursor { display: block; left: var(--label-width); cursor: crosshair; overflow: clip; overflow-clip-margin: 1px; touch-action: pan-y pinch-zoom; }
+  .cursor::before { content: ''; position: absolute; inset: 0; border-left: 1px dashed var(--muted); translate: var(--sample-x) 0; }
+  [data-tracked] .plot i { display: block; translate: var(--sample-x) var(--sample-y); pointer-events: none; z-index: 1; }
+  .plot i::before {
+    content: ''; display: block; width: .65rem; height: .65rem; border-radius: 50%;
+    border: 2px solid var(--surface); background: currentColor; translate: -50% -50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-adjacent] .plot i, [data-adjacent] .cursor::before { transition: translate var(--duration-press) var(--motion-ui); }
+  }
+  @media (forced-colors: active) { .plot i::before { background: Highlight; border-color: Canvas; } }
+  .axis { display: flex; justify-content: space-between; margin: .25rem 0 0 var(--label-width); color: var(--muted); font-size: .75rem; }
+  @media (scripting: enabled) {
+    /* 在脚本接管前预留滑杆热区，不推移轴标和下方章节。 */
+    .scrubber[hidden] + .axis { padding-top: 44px; }
+  }
+</style>

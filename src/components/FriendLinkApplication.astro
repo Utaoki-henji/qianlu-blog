@@ -1,6 +1,8 @@
 ---
 import { ui, type Lang } from '../i18n/ui';
+import { buttonVariants } from './portfolio/ui/button';
 import { SITE_API_BASE } from '../lib/api';
+import '../styles/formFeedback.css';
 
 interface Props {
   lang: Lang;
@@ -14,33 +16,32 @@ const labels = {
   invalid: t.invalid,
   urlInvalid: t.urlInvalid,
   avatarInvalid: t.avatarInvalid,
-  failed: t.failed,
-  submitting: t.submitting,
-  submit: t.submit
+  failed: t.failed
 };
 
-const inputClass =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition focus:border-accent focus:outline-none';
+const inputClass = 'form-field';
 ---
 
 <section
-  class="card p-5 sm:p-7"
+  class="card p-6 sm:p-8"
   data-friend-application
   data-api={SITE_API_BASE}
+  data-endpoint="/api/site/friend-applications"
   data-labels={JSON.stringify(labels)}
   id="friend-application"
 >
-  <h2 class="widget-title">{t.title}</h2>
-  <p class="mt-1 text-sm text-muted">{t.lead}</p>
+  <h2 class="text-ink text-xl font-semibold tracking-tight">{t.title}</h2>
+  <p class="text-ink/65 mt-2 text-sm leading-relaxed">{t.lead}</p>
+  <noscript><p class="mt-6 text-sm text-muted">{lang === 'zh' ? '启用 JavaScript 后可提交友链申请。' : 'Enable JavaScript to submit a link request.'}</p></noscript>
 
   <form
-    class="mt-5 space-y-4"
+    class="mt-6 space-y-5"
     data-friend-application-form
     novalidate
   >
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block">
-        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.name}</span>
+        <span class="text-ink/80 mb-2 block text-sm font-medium">{t.name}</span>
         <input
           type="text"
           name="name"
@@ -52,7 +53,7 @@ const inputClass =
         />
       </label>
       <label class="block">
-        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.url}</span>
+        <span class="text-ink/80 mb-2 block text-sm font-medium">{t.url}</span>
         <input
           type="url"
           name="url"
@@ -66,7 +67,7 @@ const inputClass =
     </div>
 
     <label class="block">
-      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.description}</span>
+      <span class="text-ink/80 mb-2 block text-sm font-medium">{t.description}</span>
       <input
         type="text"
         name="description"
@@ -77,7 +78,7 @@ const inputClass =
     </label>
 
     <label class="block">
-      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.avatar}</span>
+      <span class="text-ink/80 mb-2 block text-sm font-medium">{t.avatar}</span>
       <input
         type="text"
         name="avatar"
@@ -97,37 +98,34 @@ const inputClass =
       <button
         type="submit"
         data-friend-submit
-        class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+        data-slot="button"
+        class={buttonVariants({ size: 'lg' })}
       >
-        {t.submit}
+        <span class="submit-label">
+          <span>{t.submit}</span>
+          <span>{t.submitting}</span>
+        </span>
       </button>
-      <p class="min-h-5 text-sm" data-friend-status role="status" aria-live="polite" />
+      <p id="friend-status" class="form-status text-sm" data-friend-status role="status" aria-live="polite" aria-atomic="true" />
     </div>
   </form>
 </section>
 
 <script>
+  import { formFeedback } from '../lib/formFeedback';
   import { validateFriendApplication } from '../lib/friendApplication';
 
   const root = document.querySelector<HTMLElement>('[data-friend-application]');
 
   if (root) {
-    const api = root.dataset.api ?? '';
+    const endpoint = (root.dataset.api ?? '') + root.dataset.endpoint!;
     const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<string, string>;
-    const form = root.querySelector<HTMLFormElement>('[data-friend-application-form]');
-    const status = root.querySelector<HTMLElement>('[data-friend-status]');
-    const submit = root.querySelector<HTMLButtonElement>('[data-friend-submit]');
+    const form = root.querySelector<HTMLFormElement>('[data-friend-application-form]')!;
+    const { setStatus, setBusy, submit } = formFeedback(form);
 
-    function setStatus(text: string, kind: 'ok' | 'error' | '') {
-      if (!status) return;
-      status.textContent = text;
-      status.className = `min-h-5 text-sm ${
-        kind === 'ok' ? 'text-accent' : kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-muted'
-      }`;
-    }
-
-    form?.addEventListener('submit', async (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (submit.disabled) return;
       const data = new FormData(form);
       const name = String(data.get('name') ?? '').trim();
       const url = String(data.get('url') ?? '').trim();
@@ -137,17 +135,14 @@ const inputClass =
 
       const errorCode = validateFriendApplication({ name, url, description, avatar });
       if (errorCode) {
-        setStatus(labels[errorCode] ?? '', 'error');
+        const field = errorCode === 'avatarInvalid' ? 'avatar' : name ? 'url' : 'name';
+        setStatus(labels[errorCode] ?? '', 'error', field);
         return;
       }
 
-      if (submit) {
-        submit.disabled = true;
-        submit.textContent = labels.submitting ?? '';
-      }
-      setStatus('', '');
+      setBusy(true);
       try {
-        const res = await fetch(`${api}/api/site/friend-applications`, {
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -160,7 +155,9 @@ const inputClass =
         });
         if (res.status === 201) {
           setStatus(labels.pending ?? '', 'ok');
-          form.reset();
+          // 只重置这次提交的版本，等待期间的修改属于下一份草稿。
+          const current = new FormData(form);
+          if ([...data].every(([key, value]) => current.get(key) === value)) form.reset();
         } else {
           let message = labels.failed ?? '';
           try {
@@ -172,10 +169,7 @@ const inputClass =
       } catch {
         setStatus(labels.failed ?? '', 'error');
       } finally {
-        if (submit) {
-          submit.disabled = false;
-          submit.textContent = labels.submit ?? '';
-        }
+        setBusy(false);
       }
     });
   }

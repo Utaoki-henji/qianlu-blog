@@ -5,20 +5,21 @@ import { localizePath } from '../i18n/utils';
 import { SITE } from '../data/site';
 import { SEARCH_COPY } from '../data/search';
 import SearchDialog from './SearchDialog.astro';
+import { Languages, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { PRESS_CLASS, FOCUS_RING_CLASS } from './portfolio/lib/press';
+import { buttonVariants } from './portfolio/ui/button';
 
 interface Props {
   lang: Lang;
   activeNav?: 'home' | 'posts' | 'gallery' | 'tools' | 'about' | 'guestbook';
   switchBasePath: string;
-  /** 首页全屏 Hero 模式：顶部透明叠在大图上，滚动后切为毛玻璃横幅 */
+  /** 首页与带封面文章的透明导航 */
   overlay?: boolean;
-  /** overlay 模式下的底色主题：light 用于日间 Hero（亮底深字），dark 用于文章/关于等深色横幅 */
+  /** 首页跟随主题，带封面的文章在深色遮罩上使用浅色导航 */
   overlayTheme?: 'light' | 'dark';
-  /** 是否显示分享入口（noindex 页面不分享） */
-  showShare?: boolean;
 }
 
-const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark', showShare = true } = Astro.props;
+const { lang, activeNav, switchBasePath, overlay = false, overlayTheme = 'dark' } = Astro.props;
 const t = ui[lang];
 const searchCopy = SEARCH_COPY[lang];
 const langLinks = LANGS.filter((target) => target !== lang).map((target) => ({
@@ -38,152 +39,72 @@ const navItems = [
   { key: 'guestbook', label: t.nav.guestbook, href: localizePath('/guestbook/', lang) }
 ] as const;
 
-const linkClass = (active: boolean, mobile = false) =>
-  [
-    'whitespace-nowrap rounded-full py-1.5 font-medium transition-colors',
-    mobile ? 'shrink-0 px-2 text-[13px]' : 'px-3 text-sm',
-    active
-      ? 'bg-[var(--h-active-bg)] text-[var(--h-active)]'
-      : 'text-[var(--h-soft)] hover:bg-[var(--h-hover-bg)] hover:text-[var(--h-text)]'
-  ].join(' ');
+const iconButton = buttonVariants({ variant: 'ghost', size: 'icon' });
+const linkClass = [
+  'rounded-btn text-ink/70 hover:bg-ink/5 hover:text-clay px-3 py-2 text-sm font-medium',
+  PRESS_CLASS,
+  FOCUS_RING_CLASS
+].join(' ');
 ---
 
-<header class="site-header" data-overlay={overlay ? 'true' : 'false'} data-overlay-theme={overlay ? overlayTheme : undefined} data-scrolled={overlay ? 'false' : 'true'}>
-  <div class="mx-auto w-full max-w-6xl px-4 sm:px-6">
-    <div class="flex h-16 items-center justify-between gap-4">
-      <a href={localizePath('/', lang)} class="group flex items-center gap-2.5" aria-label={SITE.brand}>
-        <span
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--h-logo-bg)] text-[var(--h-text)] ring-1 ring-[var(--h-logo-ring)] transition group-hover:ring-[var(--h-text)]"
-        >
-          <svg viewBox="0 0 32 32" class="h-5 w-5" fill="none" aria-hidden="true">
-            <circle cx="16" cy="16" r="9.5" stroke="currentColor" stroke-width="2"></circle>
-            <circle cx="16" cy="16" r="3.4" fill="currentColor"></circle>
-            <path
-              d="M16 6.5 L16 12.4 M23.6 10 L19.3 13.3 M23.6 22 L19.3 18.7 M16 25.5 L16 19.6 M8.4 22 L12.7 18.7 M8.4 10 L12.7 13.3"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            ></path>
-          </svg>
-        </span>
-        <span class="flex flex-col leading-none">
-          <span class="whitespace-nowrap text-[15px] font-bold tracking-wide text-[var(--h-text)]">{SITE.brand}</span>
-          <span class="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--h-soft)] sm:block">
-            {t.brandTagline}
-          </span>
-        </span>
+<header class="site-header fixed top-0 z-(--z-top) w-full"
+  data-overlay={overlay ? 'true' : 'false'}
+  data-overlay-theme={overlay ? overlayTheme : undefined}
+  data-scrolled="false"
+>
+  <div class="container relative mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="site-header-bar flex items-center justify-between gap-3 py-4">
+      <a href={localizePath('/', lang)} class="rounded-btn text-ink press:opacity-60 inline-flex items-center text-lg font-bold whitespace-nowrap transition-opacity hover:opacity-70 sm:text-xl" aria-label={SITE.brand}>
+        {SITE.brand}
       </a>
-
-      <nav class="hidden items-center gap-0.5 md:flex" aria-label={t.menu}>
-        {
-          navItems.map((item) => (
-            <a href={item.href} aria-current={activeNav === item.key ? 'page' : undefined} class={linkClass(activeNav === item.key)}>
-              {item.label}
-            </a>
-          ))
-        }
+      <nav class="site-nav hidden items-center gap-1 md:flex" aria-label={t.menu}>
+        {navItems.map((item) => (
+          <a href={item.href} tabindex="0" aria-current={activeNav === item.key ? 'page' : undefined} class={linkClass}>
+            {item.label}
+            {activeNav === item.key && <span class="nav-marker" aria-hidden="true"></span>}
+          </a>
+        ))}
       </nav>
-
-      <div class="flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          data-search-open
-          aria-label={searchCopy.triggerAria}
-          aria-haspopup="dialog"
-          aria-controls="search-dialog"
-          aria-expanded="false"
-          title={`${searchCopy.trigger} (${searchCopy.shortcutHint})`}
-          class="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--h-border)] px-2.5 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
-        >
-          <svg
-            class="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="m20 20-3.5-3.5"></path>
-          </svg>
-          <span class="hidden sm:inline">{searchCopy.trigger}</span>
-          <kbd class="hidden rounded border border-[var(--h-border)] px-1 py-0.5 font-sans text-[10px] font-normal leading-none text-[var(--h-soft)] lg:inline">
-            {searchCopy.shortcutHint}
-          </kbd>
+      <div class="flex shrink-0 items-center gap-1">
+        <button type="button" id="theme-toggle" aria-label={t.themeToDark}
+          data-label-dark={t.themeToDark} data-label-light={t.themeToLight} class={iconButton}>
+          <Sun aria-hidden="true" className="theme-sun" />
+          <Moon aria-hidden="true" className="theme-moon" />
         </button>
-        {
-          showShare && (
-            <button
-              type="button"
-              data-share-open
-              aria-label={t.share.openAria}
-              aria-haspopup="dialog"
-              aria-controls="share-dialog"
-              aria-expanded="false"
-              title={t.share.label}
-              class="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--h-border)] px-2.5 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
-            >
-              <svg
-                class="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="18" cy="5" r="3"></circle>
-                <circle cx="6" cy="12" r="3"></circle>
-                <circle cx="18" cy="19" r="3"></circle>
-                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path>
-              </svg>
-              <span class="hidden sm:inline">{t.share.label}</span>
-            </button>
-          )
-        }
-        {
-          langLinks.map((link) => (
-            <a
-              href={link.href}
-              hreflang={link.hreflang}
-              aria-label={link.ariaLabel}
-              class="rounded-full border border-[var(--h-border)] px-2.5 py-1 text-xs font-medium text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
-            >
-              {link.label}
-            </a>
-          ))
-        }
-        <button
-          type="button"
-          id="theme-toggle"
-          aria-label={t.themeToDark}
-          data-label-dark={t.themeToDark}
-          data-label-light={t.themeToLight}
-          class="grid h-8 w-8 place-items-center rounded-full border border-[var(--h-border)] text-[var(--h-soft)] transition hover:border-[var(--h-text)] hover:text-[var(--h-text)]"
-        >
-          <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-          </svg>
-          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
+        {langLinks.map((link) => (
+          <a href={link.href} hreflang={link.hreflang} tabindex="0" aria-label={link.ariaLabel} title={link.label}
+            class:list={[iconButton, 'header-language']}>
+            <Languages aria-hidden="true" />
+          </a>
+        ))}
+        <button type="button" data-search-open aria-label={searchCopy.triggerAria} aria-haspopup="dialog"
+          aria-controls="search-dialog" aria-expanded="false" class={iconButton}
+          title={searchCopy.trigger + ' (' + searchCopy.shortcutHint + ')'}>
+          <Search aria-hidden="true" />
         </button>
+        <details class="mobile-menu md:hidden">
+          <summary class={iconButton} aria-label={t.menu}>
+            <Menu aria-hidden="true" className="menu-open" />
+            <X aria-hidden="true" className="menu-close" />
+          </summary>
+          <nav class="glass-tier2 glass-float rounded-card absolute inset-x-4 top-full overflow-auto p-2 sm:inset-x-6" aria-label={t.menu}>
+            {navItems.map((item) => (
+              <a href={item.href} tabindex="0" aria-current={activeNav === item.key ? 'page' : undefined} class:list={[linkClass,'flex items-center py-2.5 text-start']}>
+                {item.label}
+              </a>
+            ))}
+            <div class="border-hairline mt-1 flex border-t pt-1">
+              {langLinks.map((link) => (
+                <a href={link.href} hreflang={link.hreflang} tabindex="0" aria-label={link.ariaLabel}
+                  class="text-ink/80 hover:bg-ink/5 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm">
+                  <Languages className="size-4" aria-hidden="true" /> {link.label}
+                </a>
+              ))}
+            </div>
+          </nav>
+        </details>
       </div>
     </div>
-
-    <nav class="flex items-center gap-0.5 overflow-x-auto border-t border-[var(--h-border)] pb-2 pt-2 md:hidden" aria-label={t.menu}>
-      {
-        navItems.map((item) => (
-          <a href={item.href} aria-current={activeNav === item.key ? 'page' : undefined} class={linkClass(activeNav === item.key, true)}>
-            {item.label}
-          </a>
-        ))
-      }
-    </nav>
   </div>
 </header>
 
@@ -191,33 +112,178 @@ const linkClass = (active: boolean, mobile = false) =>
 
 <script is:inline>
   (function () {
-    var header = document.querySelector('.site-header[data-overlay="true"]');
+    var header = document.querySelector('.site-header');
     if (header) {
       var solid = false;
       var update = function () {
-        var next = window.scrollY > 24;
+        var next = solid ? window.scrollY > 60 : window.scrollY > 80;
         if (next !== solid) {
           solid = next;
           header.setAttribute('data-scrolled', next ? 'true' : 'false');
         }
       };
-      update();
+      var restore = function () {
+        header.dataset.restoring = '';
+        update();
+        requestAnimationFrame(function () {
+          update();
+          requestAnimationFrame(function () { delete header.dataset.restoring; });
+        });
+      };
+      if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') restore();
+      else update();
       window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) restore();
+        else update();
+      });
     }
-
-    var button = document.getElementById('theme-toggle');
-    if (!button) return;
-    function sync() {
-      var dark = document.documentElement.classList.contains('dark');
-      button.setAttribute('aria-label', dark ? button.dataset.labelLight : button.dataset.labelDark);
-    }
-    sync();
-    button.addEventListener('click', function () {
-      var dark = document.documentElement.classList.toggle('dark');
-      try {
-        localStorage.setItem('qianlu.theme', dark ? 'dark' : 'light');
-      } catch (e) {}
-      sync();
-    });
   })();
+</script>
+
+<script>
+  import { movePanel, stopPanel } from '../lib/panel';
+  import { duration, motionMs, travelTime } from './portfolio/lib/motion';
+
+  // 移动的是装饰线，aria-current 和当前链接的颜色始终代表真实页面。
+  const nav = document.querySelector<HTMLElement>('.site-nav');
+  const marker = nav?.querySelector<HTMLElement>('.nav-marker');
+  if (nav && marker) {
+    const current = marker.parentElement!;
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    const reset = () => {
+      marker.style.removeProperty('--nav-offset');
+      marker.style.removeProperty('--nav-scale');
+      marker.style.removeProperty('--nav-duration');
+    };
+    const pointTo = (target: EventTarget | null) => {
+      const anchor = target instanceof Element ? target.closest('a') : null;
+      const link = anchor && nav.contains(anchor) ? anchor : current;
+      // 指针快速扫过多个栏目时，以正在显示的线段为起点计算剩余路程。
+      const from = marker.getBoundingClientRect();
+      const to = link.getBoundingClientRect();
+      const distance = to.left - from.left + (to.width - from.width) / 2;
+      const delta = link.offsetLeft - current.offsetLeft + (link.offsetWidth - current.offsetWidth) / 2;
+      const ms = travelTime(duration.base, distance, nav.clientWidth);
+      marker.style.setProperty('--nav-duration', motionMs(ms) + 'ms');
+      marker.style.setProperty('--nav-offset', delta + 'px');
+      marker.style.setProperty('--nav-scale', link === current ? '1' : String(Math.min(1.75, Math.max(1, link.offsetWidth / 52))));
+    };
+    nav.dataset.tracked = '';
+    nav.addEventListener('pointerover', event => {
+      if (fine.matches && event.pointerType !== 'touch') pointTo(event.target);
+    });
+    nav.addEventListener('pointerleave', () => pointTo(nav.querySelector('a:focus-visible')));
+    nav.addEventListener('focusin', event => pointTo(event.target));
+    nav.addEventListener('focusout', event => pointTo(event.relatedTarget));
+    window.addEventListener('blur', reset);
+    window.addEventListener('resize', reset);
+    document.fonts?.ready.then(() => pointTo(nav.querySelector('a:focus-visible') ??
+      (fine.matches ? nav.querySelector('a:hover') : null)));
+    window.addEventListener('pagehide', reset);
+    fine.addEventListener('change', reset);
+  }
+
+  const menu = document.querySelector<HTMLDetailsElement>('.mobile-menu');
+  if (menu) {
+    const summary = menu.querySelector('summary')!;
+    const panel = menu.querySelector('nav')!;
+    let expanded = menu.open;
+    const showMenu = (open: boolean) => {
+      if (expanded === open) return;
+      expanded = open;
+      if (open) menu.open = true;
+      panel.inert = !open;
+      summary.setAttribute('aria-expanded', String(open));
+      movePanel(panel, open, {
+        from: 'translateY(calc(-7px * var(--motion-distance))) scale(.99)',
+        done: () => { menu.open = open; }
+      });
+    };
+    summary.addEventListener('click', event => {
+      event.preventDefault();
+      showMenu(!expanded);
+    });
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target as Node) || (event.target as Element).closest('a')) showMenu(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (expanded && event.key === 'Escape') {
+        summary.focus({ preventScroll: true });
+        showMenu(false);
+      }
+    });
+    menu.addEventListener('focusout', event => {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget as Node)) showMenu(false);
+    });
+    const resetMenu = () => {
+      stopPanel(panel);
+      menu.open = expanded = false;
+      panel.inert = false;
+      summary.removeAttribute('aria-expanded');
+    };
+    window.addEventListener('pagehide', resetMenu);
+    window.addEventListener('resize', () => {
+      if (menu.open && !menu.getClientRects().length) resetMenu();
+    });
+  }
+
+  const button = document.getElementById('theme-toggle');
+  if (button) {
+    const root = document.documentElement;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let dark = root.classList.contains('dark');
+    let transition: ViewTransition | undefined;
+    let frame = 0;
+    const apply = () => {
+      root.classList.toggle('dark', dark);
+      button.setAttribute('aria-label', (dark ? button.dataset.labelLight : button.dataset.labelDark)!);
+    };
+    const clear = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      transition = undefined;
+      delete root.dataset.themeChanging;
+    };
+    // 没有快照或连续操作时也要让整页同帧换色，避免描边和文字分批追上背景。
+    const applyImmediately = () => {
+      transition?.skipTransition();
+      transition = undefined;
+      cancelAnimationFrame(frame);
+      root.dataset.themeChanging = '';
+      apply();
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(clear); });
+    };
+    apply();
+    button.addEventListener('click', () => {
+      dark = !dark;
+      try { localStorage.setItem('qianlu.theme', dark ? 'dark' : 'light'); } catch {}
+      if (root.hasAttribute('data-route-motion')) document.activeViewTransition?.skipTransition();
+      if (transition || frame || reduce.matches || !document.startViewTransition || root.hasAttribute('data-route-motion')) {
+        applyImmediately();
+        return;
+      }
+      root.dataset.themeChanging = '';
+      try { transition = document.startViewTransition(apply); }
+      catch { applyImmediately(); return; }
+      // skipTransition() 拒绝 ready，但浏览器仍会执行更新回调。
+      const active = transition;
+      const done = () => { if (transition === active) clear(); };
+      void active.ready.catch(() => {});
+      void active.finished.then(done, done);
+    });
+    reduce.addEventListener('change', () => { if (transition) applyImmediately(); });
+    window.addEventListener('pagehide', () => {
+      transition?.skipTransition();
+      clear();
+    });
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted) return;
+      try {
+        const stored = localStorage.getItem('qianlu.theme');
+        if (stored) dark = stored === 'dark';
+        if (dark !== root.classList.contains('dark')) applyImmediately();
+      } catch {}
+    });
+  }
 </script>

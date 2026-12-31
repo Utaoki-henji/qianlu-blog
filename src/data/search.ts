@@ -11,6 +11,7 @@ export interface SearchCopy {
   idleHint: string;
   loading: string;
   loadError: string;
+  retry: string;
   noResults: string;
   resultsCount: string;
   resultListLabel: string;
@@ -32,6 +33,7 @@ export const SEARCH_COPY: Record<Lang, SearchCopy> = {
     idleHint: '输入关键词搜索文章，可用空格分隔多个关键词',
     loading: '正在加载搜索索引…',
     loadError: '搜索索引加载失败，请稍后重试',
+    retry: '重试',
     noResults: '没有找到匹配的文章',
     resultsCount: '找到 {count} 篇相关文章',
     resultListLabel: '搜索结果',
@@ -51,6 +53,7 @@ export const SEARCH_COPY: Record<Lang, SearchCopy> = {
     idleHint: 'Type keywords to search posts; separate multiple keywords with spaces',
     loading: 'Loading search index…',
     loadError: 'Failed to load search index. Please try again later.',
+    retry: 'Retry',
     noResults: 'No matching posts found.',
     resultsCount: '{count} matching posts',
     resultListLabel: 'Search results',

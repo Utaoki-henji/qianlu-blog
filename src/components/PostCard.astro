@@ -1,5 +1,5 @@
 ---
-import type { Lang } from '../i18n/ui';
+import { DEFAULT_LANG, HTML_LANG, type Lang } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
 import {
   formatDate,
@@ -14,18 +14,22 @@ interface Props {
   post: SitePost;
   lang: Lang;
   compact?: boolean;
+  heading?: 'h2' | 'h3';
 }
 
-const { post, lang, compact = false } = Astro.props;
+const { post, lang, compact = false, heading: Heading = 'h2' } = Astro.props;
 const href = localizePath(`/posts/${post.slug}/`, lang);
 const categoryHref = localizePath(`/categories/${post.category}/`, lang);
-const { title, description, pubDate, category, cover, body } = post;
+const { title, description, pubDate, category, cover, body, bodyLang } = post;
+const fallbackLang = bodyLang !== lang ? HTML_LANG[bodyLang] : undefined;
 const showCover = Boolean(cover) && !compact;
-const wordLabel = postLabel(lang, 'wordCount', { count: formatWordCount(postWordCount(body, lang)) });
-const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinutes(body, lang) });
+const wordLabel = postLabel(lang, bodyLang === DEFAULT_LANG ? 'characterCount' : 'wordCount', {
+  count: formatWordCount(postWordCount(body, bodyLang))
+});
+const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinutes(body, bodyLang) });
 ---
 
-<article class:list={['card card-hover group overflow-hidden post-card', showCover ? 'has-cover' : '', compact ? 'is-compact' : '']}>
+<article data-preview-path={href} class:list={['card card-lift group overflow-hidden post-card', showCover ? 'has-cover' : '', compact ? 'is-compact' : '']}>
   <div class="post-content">
     <div class="post-meta">
       <span class="post-meta-item">
@@ -54,18 +58,18 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
       </a>
     </div>
 
-    <h2 class="post-title">
-      <a href={href} class="after:absolute after:inset-0 after:z-[1] after:content-['']">
+    <Heading data-preview-title class="post-title" lang={fallbackLang}>
+      <a href={href} class="primary-link after:absolute after:inset-0 after:z-[1] after:content-['']">
         {title}
       </a>
-    </h2>
+    </Heading>
 
-    <p class="post-excerpt">{description}</p>
+    <p class="post-excerpt" lang={fallbackLang}>{description}</p>
   </div>
 
   {
     showCover && cover && (
-      <div class="post-cover" aria-hidden="true">
+      <div data-preview-cover class="post-cover" aria-hidden="true">
         <img
           src={cover}
           alt=""
@@ -89,7 +93,7 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
     flex-direction: column;
     gap: 0.6rem;
     order: 1;
-    padding: 1.3rem 1.25rem 1.4rem;
+    padding: 1.5rem;
   }
 
   .post-meta {
@@ -114,13 +118,16 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
     width: 0.9rem;
     height: 0.9rem;
     flex: none;
-    opacity: 0.72;
+    opacity: 0.85;
   }
 
   .post-meta-category {
     color: var(--accent);
     font-weight: 500;
-    white-space: nowrap;
+    background-color: var(--accent-soft);
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    overflow-wrap: anywhere;
   }
 
   .post-meta-category:hover {
@@ -132,22 +139,19 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
   .post-title {
     margin: 0;
     font-size: clamp(1.2rem, 2.1vw, 1.45rem);
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.025em;
     line-height: 1.35;
   }
 
   .post-title a {
-    color: var(--accent);
+    color: var(--ink);
     text-decoration: none;
-    transition: color 0.2s ease;
+    transition: color var(--duration-fast) var(--motion-ui);
   }
 
-  .post-title a:hover {
-    color: var(--accent-hover);
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
+  .post-title a:is(:hover, :focus-visible) {
+    color: var(--accent);
   }
 
   .post-excerpt {
@@ -166,6 +170,8 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
     min-height: 200px;
     order: 0;
     overflow: hidden;
+    margin: 1.25rem 1.25rem 0;
+    border-radius: 18px;
     background: var(--surface-muted);
   }
 
@@ -175,11 +181,6 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .post-card:hover .post-cover img {
-    transform: scale(1.04);
   }
 
   .post-card.is-compact .post-content {
@@ -204,9 +205,9 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
 
     .post-card.has-cover .post-cover {
       grid-column: 2;
-      min-height: 100%;
+      min-height: 0;
+      margin: 1.5rem 1.5rem 1.5rem 0;
       order: 2;
-      clip-path: polygon(8% 0, 100% 0, 100% 100%, 0 100%);
     }
 
     .post-card.has-cover:nth-child(even) {
@@ -222,7 +223,7 @@ const readingLabel = postLabel(lang, 'readingTimeShort', { minutes: readingMinut
     .post-card.has-cover:nth-child(even) .post-cover {
       grid-column: 1;
       order: 1;
-      clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+      margin: 1.5rem 0 1.5rem 1.5rem;
     }
 
     .post-excerpt {

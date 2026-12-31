@@ -1,0 +1,155 @@
+---
+import { ArrowRight, ArrowUpRight, CodeXml, Images, ScanSearch, Activity } from 'lucide-react';
+import { TOOLS } from '../data/tools';
+import { SITE } from '../data/site';
+import { SOCIAL_LINKS } from '../data/social';
+import { displayVersion } from '../data/toolChanges';
+import { ui, type Lang } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+import { Skeleton } from './portfolio/ui/skeleton';
+import SocialIcon from './SocialIcon.astro';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+const github = SOCIAL_LINKS.find(link => link.id === 'github')!;
+const fallbackIcons = { meowstarmap: Images, flashgaze: ScanSearch, 'nikki-doctor': Activity };
+---
+
+<section id="tools" aria-labelledby="projects-title" class="scroll-mt-19 px-4 sm:px-6 lg:px-8">
+  <div class="mx-auto max-w-6xl">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:mb-8">
+      <h2 id="projects-title" data-reveal class="text-title font-semibold text-ink">{t.home.toolsTitle}</h2>
+      <a href={localizePath('/tools/', lang)} class="motion-link inline-flex min-h-11 items-center gap-2 font-medium text-accent">
+        {t.home.allTools} <ArrowRight size={18} aria-hidden="true" />
+      </a>
+    </header>
+    <div class="project-grid">
+      {TOOLS.map(tool => {
+        const name = lang === 'zh' ? tool.name : tool.englishName;
+        const project = t.about.projects[tool.slug];
+        const href = localizePath(`/tools/${tool.slug}/`, lang);
+        const release = displayVersion(tool.changes);
+        const Fallback = fallbackIcons[tool.slug];
+        return (
+          <article class="card card-lift isolate grid min-w-0 overflow-hidden" data-project={tool.slug} data-preview-path={href}>
+            <div class="project-image" data-image-frame data-preview-cover>
+              <Skeleton className="absolute inset-0 rounded-none" />
+              <Fallback size={52} aria-hidden="true" />
+              <img src={tool.cover} width="800" height="450" loading="lazy" decoding="async"
+                alt={tool.coverAlt?.[lang] ?? (tool.slug === 'nikki-doctor' ? t.tools.sampleCover : t.tools.coverAlt.replace('{name}', name).replace('{englishName}', name))} />
+            </div>
+            <div class="project-info">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 class="text-2xl font-semibold tracking-tight"><span class="inline-block" data-preview-title>{name}</span></h3>
+                <span class="text-xs font-medium tabular-nums text-muted">v{release.version} · {t.tools.status[release.status]}</span>
+              </div>
+              <p class="mt-2 text-pretty leading-relaxed text-ink-soft">{project.desc}</p>
+              <div class="project-actions">
+                <a class="primary-link after:absolute after:inset-0" href={href} aria-label={`${t.tools.viewDetail} · ${name}`}>
+                  {t.tools.viewDetail} <ArrowRight size={16} aria-hidden="true" />
+                </a>
+                <a class="motion-link" href={tool.repoUrl} target="_blank" rel="noopener noreferrer" aria-label={`${t.home.source} · ${name} · GitHub`}>
+                  <SocialIcon id="github" class="size-4" /> {t.home.source}
+                </a>
+                {tool.website && (
+                  <a class="motion-link" href={tool.website} target="_blank" rel="noopener noreferrer">
+                    {project.name} <ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-x-7 gap-y-0 text-sm font-medium text-ink-soft sm:mt-6">
+      <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="motion-link inline-flex min-h-11 items-center gap-2 hover:text-accent">
+        <CodeXml size={18} aria-hidden="true" />{t.home.siteSource}<ArrowUpRight size={15} aria-hidden="true" />
+      </a>
+      <a href={`${github.url}?tab=repositories`} target="_blank" rel="noopener noreferrer" class="motion-link inline-flex min-h-11 items-center gap-2 hover:text-accent">
+        <SocialIcon id="github" />{t.home.moreProjects}<ArrowUpRight size={15} aria-hidden="true" />
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  #tools { padding-block: clamp(2.5rem, 6svh, 4.5rem); }
+  .project-grid {
+    display: grid;
+    gap: clamp(1rem, 1.8vw, 1.5rem);
+  }
+  .project-image {
+    position: relative;
+    overflow: hidden;
+    /* 共享快照单独取封面，不含卡片外框的裁切。 */
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+    background: var(--surface-muted);
+    aspect-ratio: 16 / 9;
+  }
+  .project-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  [data-project="meowstarmap"] img { object-position: center top; }
+  .project-image :global(svg) { display: none; }
+  .project-image[data-image-error] :global(svg) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    color: var(--accent);
+  }
+  .project-image[data-image-error] img { display: none; }
+  .project-info { min-width: 0; padding: clamp(1rem, 2vw, 1.75rem); padding-bottom: 1rem; }
+  .project-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: clamp(.9rem, 1.6vw, 1.5rem);
+    margin-top: .75rem;
+    font-size: .875rem;
+    font-weight: 550;
+  }
+  .project-actions a { display: inline-flex; min-height: 44px; align-items: center; gap: .375rem; }
+  .project-actions a:not(.primary-link) { position: relative; z-index: 1; color: var(--ink-soft); }
+  .project-actions .primary-link, .project-actions a:not(.primary-link):hover { color: var(--accent); }
+  @media (min-width: 36rem) {
+    article:not([data-project="meowstarmap"]) { grid-template-columns: 43% minmax(0, 1fr); }
+    article:not([data-project="meowstarmap"]) .project-image {
+      aspect-ratio: auto;
+      border-start-end-radius: 0;
+      border-end-start-radius: inherit;
+    }
+    [data-project="flashgaze"] .project-image { background: #0d111c; }
+    [data-project="flashgaze"] img { object-fit: contain; }
+    [data-project="nikki-doctor"] .project-image {
+      background: linear-gradient(140deg, #fdf6ee, #f1cfd5);
+    }
+    [data-project="nikki-doctor"] img {
+      inset: 0;
+      margin: auto;
+      width: 92%;
+      height: auto;
+      border-radius: .5rem;
+      box-shadow: 0 10px 22px -9px #6c1b3859;
+    }
+    .project-info { align-self: center; }
+  }
+  @media (min-width: 62rem) {
+    .project-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    [data-project="meowstarmap"] { grid-row: span 2; grid-template-rows: 1fr auto; }
+    [data-project="meowstarmap"] .project-image { aspect-ratio: auto; min-height: clamp(16rem, 37svh, 21rem); }
+    [data-project="meowstarmap"] h3 { font-size: 1.875rem; line-height: 1.2; }
+    /* Keep all three photo scores in view when the wide cover becomes a square. */
+    [data-project="flashgaze"] .project-image { container-type: size; }
+    [data-project="flashgaze"] img {
+      object-fit: cover;
+      object-position: 91%;
+      top: 50%;
+      translate: 0 -50%;
+      width: max(100%, 100cqh);
+      height: max(116%, 116cqw);
+      max-width: none;
+    }
+  }
+</style>

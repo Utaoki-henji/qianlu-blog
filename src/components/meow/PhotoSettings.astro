@@ -1,0 +1,58 @@
+---
+import type { Lang } from '../../i18n/ui';
+import Radio from './Radio.astro';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+// Values visible in the camera screenshot, not readings from the visitor's files.
+const groups = [
+  { id: 'scene', title: zh ? '场景' : 'Scene', rows: [
+    [zh ? '地点' : 'Location', zh ? '花愿镇' : 'Florawish'],
+    [zh ? '游戏时间' : 'Game time', '16:20'],
+    [zh ? '风力强度' : 'Wind strength', '0.25'],
+    [zh ? '风向' : 'Wind direction', '35']
+  ] },
+  { id: 'lens', title: zh ? '镜头' : 'Lens', rows: [
+    [zh ? '焦距' : 'Focal length', '50 mm'],
+    [zh ? '光圈' : 'Aperture', 'ƒ/2.8'],
+    [zh ? '变焦' : 'Zoom', '2.5×'],
+    [zh ? '晕影' : 'Vignette', '15%']
+  ] },
+  { id: 'light', title: zh ? '光影' : 'Light', rows: [
+    [zh ? '灯光强度' : 'Lighting', '50%'],
+    [zh ? '滤镜强度' : 'Filter', '35%'],
+    [zh ? '偏航' : 'Yaw', '90°'],
+    [zh ? '俯仰' : 'Pitch', '−5°']
+  ] },
+  { id: 'pose', title: zh ? '动作' : 'Pose', rows: [
+    [zh ? '动作姿势' : 'Pose ID', '7'],
+    [zh ? '动作时长' : 'Duration', '1.5 s'],
+    [zh ? '水平偏移' : 'Offset X', '100'],
+    [zh ? '镜头旋转' : 'Rotation', '0°']
+  ] }
+];
+---
+<div class="settings" role="group" data-ms-selector="line" aria-label={zh ? '合影的拍摄参数' : 'Portrait settings'}>
+  {groups.map(({ id, title, rows }, i) => (<>
+    <label><Radio name="ms-field" value={id} checked={i === 0} controls={'field-' + id} />{title}</label>
+    <dl id={'field-' + id}>
+      {rows.map(([key, value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
+    </dl>
+  </>))}
+</div>
+<style>
+  .settings { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-top: .85rem; }
+  label {
+    position: relative; grid-row: 1; min-height: 44px; display: grid; place-items: center;
+    border-bottom: 2px solid var(--line); font-size: .88rem; color: var(--muted); cursor: pointer;
+    isolation: isolate; --choice-fill: var(--accent);
+    transition: color var(--duration-fast) var(--motion-ui);
+  }
+  label:hover, label:has(:checked) { color: var(--accent); }
+  .settings:not([data-tracked]) label:has(:checked) { border-color: currentColor; }
+  label :global(.ms-selection) { inset: 100% 0 auto; height: 2px; border-radius: 1px; }
+  label:has(:checked) { font-weight: 650; }
+  label:not(:has(:checked)) + dl { display: none; }
+  dl { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem 1rem; margin-top: .9rem; }
+  dt { color: var(--muted); font-size: .82rem; }
+  dd { font-weight: 620; font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+</style>

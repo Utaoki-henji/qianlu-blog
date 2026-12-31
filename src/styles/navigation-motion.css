@@ -1,0 +1,70 @@
+/* 页面切换只在新文档的原生快照上编排。导航、选中线和配对的内容各有独立图层。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-route-motion]:not([data-theme-changing])::view-transition-old(root) {
+    z-index: 1;
+    mix-blend-mode: normal;
+    animation: route-depart var(--duration-base) var(--motion-ui) both;
+  }
+  :root[data-route-motion]:not([data-theme-changing])::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+  /* 旧画面盖在上方逐渐显露新页，避免两层同时淡出时露出白底。 */
+  :root[data-route-motion="section"]:not([data-theme-changing])::view-transition-new(root) {
+    animation: section-arrive var(--duration-travel) var(--motion-enter) both;
+  }
+  @keyframes route-depart { to { opacity: 0; } }
+  @keyframes section-arrive { from { translate: 0 calc(8px * var(--motion-distance)); } }
+
+  /* 正文落稳之前交接标题，行数变化时不让两份字形长时间叠在一起。 */
+  :root[data-route-motion]::view-transition-group(item-title) { z-index: 1; }
+  :root[data-route-motion]::view-transition-old(item-title) {
+    animation: title-depart var(--duration-travel) linear both;
+  }
+  :root[data-route-motion]::view-transition-new(item-title) {
+    animation: title-takeover var(--duration-travel) linear both;
+  }
+  @keyframes title-depart { 0%, 20% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @keyframes title-takeover { 0%, 20% { opacity: 0; } 50%, 100% { opacity: 1; } }
+
+  :root[data-route-motion="return"]::view-transition-group(item-title),
+  :root[data-route-motion="return"]::view-transition-group(item-cover) {
+    animation-timing-function: var(--motion-swap);
+  }
+  /* 工具卡与详情的图文顺序相反。封面穿过标题区域时在前景移动，
+     文字只在各自端点附近淡入淡出，避免字形扫过图片。 */
+  :root:has([data-paired="tool"][data-paired-cover])::view-transition-group(item-title) {
+    z-index: auto;
+    animation-timing-function: linear(0, .015 22%, .985 70%, 1);
+  }
+  :root:has([data-paired="tool"][data-paired-cover])::view-transition-group(item-cover) {
+    z-index: 1;
+  }
+  :root:has([data-paired="tool"][data-paired-cover])::view-transition-image-pair(item-title) {
+    animation: tool-title var(--duration-travel) linear both;
+  }
+  @keyframes tool-title {
+    0%, 100% { opacity: 1; }
+    22%, 70% { opacity: 0; }
+  }
+  :root[data-route-motion]::view-transition-image-pair(item-cover) {
+    animation: cover-frame var(--duration-travel) var(--motion-enter) both;
+  }
+  :root[data-route-motion="return"]::view-transition-image-pair(item-cover) {
+    animation-timing-function: var(--motion-swap);
+  }
+  @keyframes cover-frame {
+    from { border-radius: var(--cover-start, 0); }
+    to { border-radius: var(--cover-end, 0); }
+  }
+  :root:has([data-paired-cover="pending"])::view-transition-old(item-cover) {
+    z-index: 1;
+    mix-blend-mode: normal;
+    animation: route-depart var(--duration-press) var(--motion-ui) both;
+    animation-delay: min(var(--cover-wait, var(--duration-travel)), var(--duration-travel) - var(--duration-press));
+  }
+  :root:has([data-paired-cover="pending"])::view-transition-new(item-cover) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+}

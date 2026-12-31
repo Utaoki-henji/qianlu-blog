@@ -5,13 +5,19 @@ import { fileURLToPath } from 'node:url'
 import { fetchPage, startSsrServer } from './lib/ssr-server.mjs'
 import { XMLParser } from 'fast-xml-parser'
 import { SOCIAL_LINKS } from '../src/data/social.ts'
+import { ui } from '../src/i18n/ui.ts'
 import { isPostOutdated } from '../src/lib/article.ts'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const distDir = join(root, 'dist')
 const srcDir = join(root, 'src')
 const removedEndpoint = '/api/site/settings'
-const textExtensions = new Set(['.html', '.js', '.mjs', '.css', '.xml', '.txt', '.json', '.svg', '.map', '.ts', '.astro', '.md'])
+const textExtensions = new Set(['.html', '.js', '.mjs', '.css', '.xml', '.txt', '.json', '.svg', '.map', '.ts', '.tsx', '.astro', '.md'])
+const releases = [
+  { slug: 'meowstarmap', repo: 'MeowStarMap', version: '3.0.0', tag: 'MeowStarMap-3.0.0' },
+  { slug: 'flashgaze', repo: 'FlashGaze', version: '0.3.0', tag: 'skill-v0.3.0' },
+  { slug: 'nikki-doctor', repo: 'infinity-nikki-doctor', version: '0.11.0', tag: 'v0.11.0' }
+]
 
 function read(relativePath) {
   return readFileSync(join(root, relativePath), 'utf8')
@@ -86,7 +92,7 @@ try {
   const home = await fetchPage(server.baseUrl, '/')
   assert.equal(home.status, 200, '首页应返回 200')
   const homeHtml = decodeHtml(home.text)
-  assert.ok(homeHtml.includes('在搭配师的世界里，顺手把计算机调教明白'), '中文首页应包含默认标语')
+  assert.ok(homeHtml.includes('用镜头收藏温度，用代码整理灵感。'), '中文首页应包含默认标语')
   assert.ok(homeHtml.includes('申请友链'), '首页侧栏应包含申请友链入口')
   // 站点信息卡片：离线/未配置后台时仍展示运行天数与文章数，降级隐藏访问量
   assert.ok(homeHtml.includes('data-site-info'), '首页侧栏应包含站点信息卡片')
@@ -102,78 +108,87 @@ try {
   const enHome = await fetchPage(server.baseUrl, '/en/')
   assert.equal(enHome.status, 200, '英文首页应返回 200')
   assert.ok(
-    decodeHtml(enHome.text).includes("In a stylist's world, getting computers to behave along the way"),
+    decodeHtml(enHome.text).includes('Warmth through a lens, inspiration through code.'),
     '英文首页应包含 i18n 默认标语'
   )
   assert.ok(enHome.text.includes('<link rel="canonical" href="https://www.qianqianlulu.cn/en/">'), '英文首页应含英文 canonical')
   assert.ok(enHome.text.includes('Site Info') && enHome.text.includes('Running for'), '英文首页应使用英文站点信息文案')
 
-  // Hero 打字机：无 JS/初始 HTML 含全文，sr-only + aria-hidden，声明 reduced-motion；中英文页面一致
+  // Hero 与后续区块在 SSR 中完整可读，两个语种共用同一视觉结构。
   const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   for (const [label, html, tagline] of [
-    ['中文首页', homeHtml, '在搭配师的世界里，顺手把计算机调教明白'],
-    ['英文首页', decodeHtml(enHome.text), "In a stylist's world, getting computers to behave along the way"]
+    ['中文首页', homeHtml, '用镜头收藏温度，用代码整理灵感。'],
+    ['英文首页', decodeHtml(enHome.text), 'Warmth through a lens, inspiration through code.']
   ]) {
-    assert.ok(html.includes('data-typewriter'), `${label}应包含 Hero 打字机容器`)
-    assert.match(
-      html,
-      new RegExp(`<span[^>]*class="sr-only"[^>]*>${escapeRegExp(tagline)}</span>`),
-      `${label}初始 HTML 应含 sr-only 完整标语`
-    )
-    assert.ok(html.includes('aria-hidden="true"'), `${label}打字机动画容器应 aria-hidden`)
-    assert.ok(html.includes('data-typewriter-output'), `${label}应含打字机输出节点`)
-    assert.ok(html.includes('prefers-reduced-motion'), `${label}脚本应尊重 reduce 动效设置`)
-    // 循环播放：打完停留 -> 回删 -> 重播，光标持续闪烁不淡出，页面隐藏暂停
-    assert.ok(!html.includes('data-done'), `${label}打字机光标不应再播完淡出`)
-    assert.ok(html.includes("phase = 'deleting'"), `${label}打字机脚本应包含回删阶段`)
-    assert.ok(html.includes('HOLD_DELAY = 3000'), `${label}打字机脚本应在两行打完后停留约 3 秒`)
-    assert.ok(html.includes('RESTART_DELAY = 600'), `${label}打字机脚本应在删空后停顿再重新播放`)
-    assert.ok(html.includes('visibilitychange'), `${label}打字机脚本应在页面隐藏时暂停定时器`)
+    const hero = html.match(/<section id="home"[^>]*>[\s\S]*?<\/section>/)?.[0]
+    assert.ok(hero, `${label}应渲染首屏`)
+    assert.match(hero, new RegExp(`<p[^>]*>\\s*${escapeRegExp(tagline)}\\s*<\\/p>`), `${label}初始 HTML 应含完整标语`)
+    assert.match(hero, /<h1[^>]*text-display[^>]*>纤璐不会玩摄影<\/h1>/)
+    assert.match(hero, /href="#home-content"/)
+    assert.ok(!hero.includes('data-typewriter'))
+    const ids = ['home', 'home-content', 'tools', 'latest-posts', 'journey', 'about']
+    let previous = -1
+    for (const id of ids) {
+      const position = html.indexOf(`id="${id}"`)
+      assert.ok(position > previous, `${label}区块顺序错误或缺少 #${id}`)
+      previous = position
+    }
+    const journey = html.match(/<section id="journey"[\s\S]*?<\/section>/)?.[0]
+    assert.equal(journey?.match(/data-enter-card=/g)?.length, 4, '缺少后台照片时保留全部阶段文字')
+    assert.doesNotMatch(journey, /<img\b/, '无后台照片时不生成占位图请求')
+    assert.doesNotMatch(html, /<section id="gallery"/, '无照片时首页不展示空作品区')
+    assert.match(html, /data-guides\b/, '本地随站稿应开启科普专栏')
+    assert.match(html, /aria-expanded="false" aria-controls="home-sidebar-info"/)
+    assert.match(html, /id="home-sidebar-info"/)
+    assert.equal(html.match(/<article[^>]*\bpost-card\b/g)?.length, 3, '最新文章区展示三篇文章')
+    assert.match(html, /data-sidebar-profile/)
+    assert.match(html, /<button[^>]*id="theme-toggle"/)
+    assert.match(html, /data-search-open/)
+    assert.match(html, /<details[^>]*mobile-menu/)
+    assert.match(html, /<details[^>]*mobile-menu[\s\S]*?<nav[^>]*>[\s\S]*?<a [^>]*tabindex="0"/, '移动端菜单支持键盘顺序聚焦')
+    assert.match(html, /<nav[^>]*site-nav[^>]*>[\s\S]*?aria-current="page"/)
   }
 
-  // Hero CTA：两个站外入口按钮，新标签页打开并带 noopener noreferrer，旧站内按钮文案不再出现
+  // 主按钮始终跳到第二屏的项目区。工具详情、工具源码和站点仓库各有独立入口。
   const enHomeHtml = decodeHtml(enHome.text)
-  for (const { label, html, items, oldTexts } of [
-    {
-      label: '中文首页',
-      html: homeHtml,
-      items: [
-        { href: 'https://meow.qianqianlulu.cn', text: '喵星图官网', cls: 'hero-btn-primary' },
-        { href: 'https://github.com/QianQianLuLu1/FlashGaze', text: '瞬选灵眸仓库', cls: 'hero-btn-ghost' }
-      ],
-      oldTexts: ['阅读最新文章', '查看摄影作品', '浏览开源工具']
-    },
-    {
-      label: '英文首页',
-      html: enHomeHtml,
-      items: [
-        { href: 'https://meow.qianqianlulu.cn', text: 'MeowStarMap Website', cls: 'hero-btn-primary' },
-        { href: 'https://github.com/QianQianLuLu1/FlashGaze', text: 'FlashGaze Repository', cls: 'hero-btn-ghost' }
-      ],
-      oldTexts: ['Read the latest posts', 'View my photography', 'Browse open-source tools']
-    }
+  for (const [label, html, prefix, projectsLabel, postsLabel] of [
+    ['中文首页', home.text, '', '看开源项目', '读最新文章'],
+    ['英文首页', enHome.text, '/en', 'Explore open-source projects', 'Read the latest posts']
   ]) {
-    for (const item of items) {
-      const anchor = html.match(
-        new RegExp(`<a[^>]*href="${escapeRegExp(item.href)}"[^>]*class="${item.cls}[^"]*"[^>]*>[\\s\\S]*?<\\/a>`)
-      )
-      assert.ok(anchor, `${label} Hero 应包含指向 ${item.href} 的 ${item.cls} 按钮`)
-      assert.ok(anchor[0].includes('target="_blank"'), `${label} ${item.text} 应在新标签页打开`)
-      assert.ok(
-        anchor[0].includes('rel="noopener noreferrer"'),
-        `${label} ${item.text} 应设置 rel="noopener noreferrer"`
-      )
-      assert.ok(anchor[0].includes(item.text), `${label} 按钮应显示文案「${item.text}」`)
-      if (item.cls === 'hero-btn-primary') {
-        assert.ok(anchor[0].includes('→'), `${label} 主按钮应保留 →`)
-      }
+    const hero = html.match(/<section id="home"[^>]*>[\s\S]*?<\/section>/)[0]
+    const primary = hero.match(/<a[^>]*hero-btn-primary[^>]*>[\s\S]*?<\/a>/)[0]
+    const secondary = hero.match(/<a[^>]*hero-btn-ghost[^>]*>[\s\S]*?<\/a>/)[0]
+    assert.ok(primary.includes('href="#tools"') && primary.includes(projectsLabel), label)
+    assert.ok(secondary.includes('href="#latest-posts"') && secondary.includes(postsLabel), label)
+    assert.doesNotMatch(primary + secondary, /target="_blank"/)
+    assert.ok(!hero.includes('meow.qianqianlulu.cn'))
+    assert.equal(html.match(/<section\b[^>]*\bid="tools"/g)?.length, 1, label)
+    const tools = html.match(/<section\b[^>]*\bid="tools"[^>]*>[\s\S]*?<\/section>/)[0]
+    const projects = tools.match(/<article\b[^>]*data-project="[^"]+"[^>]*>[\s\S]*?<\/article>/g) ?? []
+    assert.equal(projects.length, releases.length, label)
+    const external = (block, url) => {
+      const links = (block.match(/<a\b[^>]*>/g) ?? []).filter(link => link.includes('href="' + url + '"'))
+      assert.equal(links.length, 1, label + ' 应有唯一入口 ' + url)
+      assert.match(links[0], /target="_blank"/)
+      assert.match(links[0], /rel="noopener noreferrer"/)
     }
-    for (const oldText of oldTexts) {
-      assert.ok(!html.includes(oldText), `${label} Hero 不应再出现旧按钮文案「${oldText}」`)
+    for (const [index, { slug, repo, version }] of releases.entries()) {
+      const card = projects[index]
+      const path = prefix + '/tools/' + slug + '/'
+      assert.ok(card.includes('data-project="' + slug + '"') && card.includes('data-preview-path="' + path + '"'), label + ' ' + slug)
+      assert.ok(card.match(/<a\b[^>]*\bprimary-link\b[^>]*>/)?.[0].includes('href="' + path + '"'), path)
+      assert.match(card, /data-preview-title\b/)
+      assert.match(card, /data-preview-cover\b/)
+      assert.ok(card.includes('v' + version), slug + ' 首页项目卡应显示正式版本号')
+      external(card, 'https://github.com/QianQianLuLu1/' + repo)
     }
+    external(tools, 'https://meow.qianqianlulu.cn')
+    const more = tools.replace(/<article\b[^>]*>[\s\S]*?<\/article>/g, '')
+    external(more, 'https://github.com/QianQianLuLu1/QianLu-Personal-Website')
+    external(more, 'https://github.com/QianQianLuLu1?tab=repositories')
   }
 
-  // Hero 社交入口：5 个纯图标外链位于 CTA 按钮之前，新标签页打开，含 aria-label/title 与内联 svg
+  // Hero 社交入口沿用博客五个外链，排列在参考页按钮下方。
   const heroSocialLabels = {
     zh: { douyin: '抖音', bilibili: '哔哩哔哩', xiaohongshu: '小红书', qq: 'QQ', github: 'GitHub' },
     en: { douyin: 'Douyin', bilibili: 'Bilibili', xiaohongshu: 'Xiaohongshu', qq: 'QQ', github: 'GitHub' }
@@ -183,15 +198,22 @@ try {
     ['中文首页', homeHtml, 'zh'],
     ['英文首页', enHomeHtml, 'en']
   ]) {
+    const preview = html.match(/<section id="about"[\s\S]*?<\/section>/)?.[0]
+    const people = preview?.match(/<a\b[^>]*data-home-person="[^"]+"[^>]*>/g) ?? []
+    assert.equal(people.length, 2, label + '关于区应直接链接到两位开发者')
+    for (const id of ['qianlu', 'henji']) {
+      const link = people.find(tag => tag.includes('data-home-person="' + id + '"'))
+      assert.ok(link?.includes('href="' + (lang === 'en' ? '/en' : '') + '/about/#person-' + id + '"'), label + ' ' + id)
+    }
     const navMatch = html.match(/<nav[^>]*data-hero-social[^>]*>[\s\S]*?<\/nav>/)
     assert.ok(navMatch, `${label}应包含 Hero 社交入口容器`)
     const visibleText = decodeHtml(navMatch[0].replace(/<[^>]+>/g, '')).trim()
     assert.equal(visibleText, '', `${label} Hero 社交入口应只显示图标，不出现可见文字`)
-    const ctaIndex = html.indexOf('https://meow.qianqianlulu.cn')
+    const ctaIndex = html.indexOf('hero-btn-ghost')
     assert.ok(ctaIndex > 0, `${label}应包含 Hero 主按钮`)
-    let socialIndex = -1
+    assert.ok(navMatch.index > ctaIndex, `${label}社交入口整行应位于两个 CTA 之后`)
     for (const link of SOCIAL_LINKS) {
-      const anchor = html.match(
+      const anchor = navMatch[0].match(
         new RegExp(`<a[^>]*data-hero-social-link="${link.id}"[^>]*>[\\s\\S]*?<\\/a>`)
       )
       assert.ok(anchor, `${label} Hero 应包含 ${link.id} 社交入口`)
@@ -208,297 +230,43 @@ try {
       assert.ok(anchor[0].includes('viewBox="0 0 24 24"'), `${label} ${link.id} 图标应统一 viewBox="0 0 24 24"`)
       assert.ok(anchor[0].includes('aria-hidden="true"'), `${label} ${link.id} 图标应 aria-hidden`)
       assert.ok(anchor[0].includes('focusable="false"'), `${label} ${link.id} 图标应 focusable="false"`)
-      const index = html.indexOf(anchor[0])
-      assert.ok(index > 0 && index < ctaIndex, `${label} ${link.id} 社交入口应位于 CTA 按钮之前`)
-      socialIndex = Math.max(socialIndex, index)
     }
-    assert.ok(socialIndex < ctaIndex, `${label} 社交入口整行应位于 CTA 按钮之前`)
+    assert.equal(navMatch[0].match(/data-hero-social-link=/g)?.length, SOCIAL_LINKS.length)
   }
 
-  // Hero 日/夜主题与动效氛围：日间明媚壁纸 / 夜间暮色星月，多层云、极光、粒子、HUD 光环与指针视差
-  assert.ok(homeHtml.includes('data-hero'), '首页应包含 Hero 视差容器')
-  assert.ok(homeHtml.includes('hero-sun'), '日间 Hero 应包含太阳光晕层')
-  assert.ok(homeHtml.includes('hero-aurora'), 'Hero 应包含极光 / 光束层')
-  assert.ok(
-    homeHtml.includes('hero-cloud-band-a') && homeHtml.includes('hero-cloud-band-b'),
-    'Hero 应包含多层漂移云带'
-  )
-  assert.ok(homeHtml.includes('hero-particles') && homeHtml.includes('hero-particle'), 'Hero 应包含漂浮粒子 / 星屑')
-  assert.ok(
-    (homeHtml.match(/class="hero-particle"/g) || []).length >= 10,
-    'Hero 应包含至少 10 个漂浮粒子 / 星屑'
-  )
-  assert.ok(homeHtml.includes('hero-ring-c'), 'Hero 应包含 HUD 轨道光环层')
-  assert.ok(homeHtml.includes('data-hero-layer'), 'Hero 各层应标记视差层级')
+  const cardCss = read('src/styles/global.css')
+  const themeCss = read('src/styles/portfolio.css')
+  const reducedCss = [...cardCss.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/g)]
+    .map((match) => match[0]).join('\n')
+  assert.ok(homeHtml.includes('data-hero'), '首页应包含 Hero 容器')
+  assert.equal(homeHtml.match(/aurora-blob aurora-blob-\d/g)?.length, 4, '极光背景应包含四色光斑')
+  assert.equal(homeHtml.match(/class="float-shape /g)?.length, 4, '应保留参考页的圆环与浮点')
+  assert.match(homeHtml, /aurora-grain/)
+  assert.match(homeHtml, /<canvas[^>]*aria-hidden="true"/)
+  assert.doesNotMatch(homeHtml, /class="site-bg"|hero-cloud-band|data-click-fx/)
+  assert.match(homeHtml, /localStorage\.getItem\('qianlu.theme'\)/)
   assert.ok(homeHtml.includes('data-overlay-theme="light"'), '首页 Header 应使用日间亮底叠加主题')
   assert.ok(homeHtml.includes('全网同名') || homeHtml.includes('Same name everywhere'), 'Hero 应保留 badge 内容')
   assert.ok(homeHtml.includes('向下滚动') || homeHtml.includes('Scroll down'), 'Hero 应保留底部滚动提示')
 
-  const heroCss = read('src/styles/global.css')
-  const daySky = heroCss.match(/\.hero-sky\s*\{[\s\S]*?\}/)
-  const darkSky = heroCss.match(/\.dark \.hero-sky\s*\{[\s\S]*?\}/)
-  assert.ok(daySky && darkSky && daySky[0] !== darkSky[0], '日间默认与夜间 .dark 天空样式应存在且不同')
-  assert.ok(daySky[0].includes('#6fb3ff'), '日间 Hero 天空应使用明亮晴空渐变')
-  assert.ok(darkSky[0].includes('#1e1740'), '夜间 Hero 天空应保留暮色渐变')
-  assert.ok(
-    heroCss.includes('.dark .hero-sun') && heroCss.includes('.dark .hero-moon') && heroCss.includes('.dark .hero-stars'),
-    '太阳 / 月亮 / 星星应做日间与夜间主题差异'
-  )
-  assert.ok(
-    heroCss.includes('.site-header[data-overlay="true"][data-overlay-theme="light"][data-scrolled="false"]') &&
-      heroCss.includes('.dark .site-header[data-overlay="true"][data-overlay-theme="light"][data-scrolled="false"]'),
-    'Header 应适配日间亮底 Hero 与夜间切换'
-  )
-  for (const key of [
-    'hero-glow-breathe',
-    'hero-aurora-sweep',
-    'hero-aurora-spin',
-    'hero-cloud-drift-a',
-    'hero-cloud-drift-b',
-    'hero-cloud-sway',
-    'hero-sun-breathe',
-    'hero-particle-float',
-    'hero-ring-c'
-  ]) {
-    assert.ok(heroCss.includes(key), `Hero 应包含动效 ${key}`)
-  }
-  const heroReduced = heroCss.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/)
-  assert.ok(heroReduced, '应存在 prefers-reduced-motion 规则')
-  for (const cls of ['.hero-glow', '.hero-aurora', '.hero-cloud-band', '.hero-particle', '.hero-ring-c', '.hero-sun-halo']) {
-    assert.ok(heroReduced[0].includes(cls), `prefers-reduced-motion 应覆盖 ${cls}`)
-  }
-  assert.ok(homeHtml.includes("querySelector('[data-hero]')"), 'Hero 视差应定位 data-hero 容器')
-  assert.ok(homeHtml.includes('heroLayers'), 'Hero 视差应复用全局指针脚本统一调度')
-  assert.ok(
-    homeHtml.includes("setProperty('--hero-tx'") && homeHtml.includes("setProperty('--hero-ty'"),
-    'Hero 视差应通过 CSS 变量平移各层'
-  )
+  const heroSource = read('src/components/portfolio/Hero.tsx')
+  assert.match(heroSource, /import\('gsap\/ScrollTrigger'\)/)
+  assert.match(heroSource, /ctx\.revert\(\)/)
+  assert.match(heroSource, /prefers-reduced-motion: reduce/)
+  assert.match(themeCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.aurora-blob,[\s\S]*?animation: none/)
+  assert.match(cardCss, /astro-island\[ssr\][\s\S]*?opacity: 1 !important/)
+  assert.match(themeCss, /--deep-1: #024f97/)
+  assert.match(themeCss, /--energy-4: #7baed1/)
+  assert.match(themeCss, /\.dark\s*\{[^}]*--accent: var\(--energy-4\)/)
+  assert.match(themeCss, /--font-sans:[^;]*Inter Variable[^;]*Noto Sans SC Variable/)
+  assert.match(themeCss, /--radius-card: 24px/)
+  assert.match(themeCss, /\.glass-tier2\s*\{[\s\S]*?backdrop-filter:/)
+  assert.match(cardCss, /\.site-header\[data-scrolled="true"\][\s\S]*?backdrop-filter:/)
+  assert.match(homeHtml, /window\.scrollY > 80/)
+  assert.match(homeHtml, /href="\/en\/" hreflang="en"/)
+  assert.match(enHomeHtml, /href="\/" hreflang="zh-CN"/)
 
-  // 全站内容区装饰背景层：固定底层、不拦截交互，日/夜两套 + 轻量动画 + reduced-motion
-  assert.ok(
-    homeHtml.includes('class="site-bg" aria-hidden="true"'),
-    '全站应包含 aria-hidden 的固定装饰背景层'
-  )
-  assert.ok(homeHtml.includes('site-bg-grid'), '背景应包含科技网格 / 点阵层')
-  assert.ok(
-    homeHtml.includes('site-bg-hills') &&
-      homeHtml.includes('site-bg-aurora-curtain-a') &&
-      homeHtml.includes('site-bg-aurora-curtain-b'),
-    '背景应包含远景山丘 / 云海与极光帘幕层'
-  )
-  assert.ok(homeHtml.includes('site-bg-aurora'), '背景应包含柔焦极光 / 流光带')
-  assert.ok(
-    homeHtml.includes('site-bg-ribbon-a') &&
-      homeHtml.includes('site-bg-ribbon-b') &&
-      homeHtml.includes('id="site-ribbon-a"') &&
-      homeHtml.includes('id="site-ribbon-b"'),
-    '背景应包含液态玻璃丝带（SVG 渐变 + 白色高光边）'
-  )
-  assert.ok(
-    homeHtml.includes('site-bg-filament-a') && homeHtml.includes('id="site-filament-grad"'),
-    '背景应包含液态玻璃流光细丝'
-  )
-  assert.ok(!homeHtml.includes('site-bg-orb'), '背景不应再出现巨大 orb 光球 / 气泡')
-  assert.ok(!homeHtml.includes('site-bg-bokeh'), '背景不应再出现大块 bokeh 光斑')
-  assert.ok(!homeHtml.includes('site-bg-cloud'), '背景不应再出现大团云球')
-  assert.ok(homeHtml.includes('site-bg-sheen'), '背景应包含珠光 / 虹彩斜向光带')
-  assert.ok(homeHtml.includes('site-bg-vignette'), '背景应包含轻微暗角')
-  assert.ok(homeHtml.includes('site-bg-noise'), '背景应包含细微噪点 / 颗粒 overlay')
-  assert.ok(
-    homeHtml.includes('site-bg-rings-a') && homeHtml.includes('site-bg-rings-b'),
-    '背景应包含同心圆 / 星轨线条层'
-  )
-  assert.ok(
-    (homeHtml.match(/class="site-bg-star"/g) || []).length >= 10,
-    '背景应包含稀疏星屑 / 光点'
-  )
-  assert.ok(
-    (homeHtml.match(/data-bg-depth="/g) || []).length >= 8,
-    '背景各层应标记 data-bg-depth 视差深度'
-  )
-  const siteBgRule = heroCss.match(/\.site-bg\s*\{[\s\S]*?\}/)
-  const darkSiteBgRule = heroCss.match(/\.dark \.site-bg\s*\{[\s\S]*?\}/)
-  assert.ok(
-    siteBgRule && darkSiteBgRule && siteBgRule[0] !== darkSiteBgRule[0],
-    '日间默认与 .dark 背景规则应存在且不同'
-  )
-  assert.ok(
-    siteBgRule[0].includes('position: fixed') &&
-      siteBgRule[0].includes('pointer-events: none') &&
-      siteBgRule[0].includes('z-index: 0'),
-    '背景层应固定底层且不拦截交互'
-  )
-  assert.ok(
-    siteBgRule[0].includes('linear-gradient(180deg, #ffffff 0%, #fdfdff') &&
-      siteBgRule[0].includes('rgb(246 249 255') &&
-      siteBgRule[0].includes('rgb(248 246 255') &&
-      siteBgRule[0].includes('--site-ribbon-1: #e8f0ff') &&
-      siteBgRule[0].includes('--site-ribbon-2: #f6ecff') &&
-      siteBgRule[0].includes('--site-ribbon-3: #e8f6f2'),
-    '日间背景应为干净白底 + 极淡珍珠冷光，丝带变量改为极浅珍珠冷白'
-  )
-  assert.ok(
-    !/rgb\(\s*(255 214 238|198 232 255|205 247 239|221 208 255|255 246 232|255 224 198)/.test(siteBgRule[0]) &&
-      !siteBgRule[0].includes('#f7fbff') &&
-      !siteBgRule[0].includes('#fdf2fa') &&
-      !siteBgRule[0].includes('#f1fbf7'),
-    '日间背景不应保留大面积粉蓝紫 / 桃橙彩色渐变铺色'
-  )
-  assert.ok(
-    siteBgRule[0].includes('--site-ribbon-1') && darkSiteBgRule[0].includes('--site-ribbon-1'),
-    '日 / 夜背景应分别定义液态玻璃丝带彩色变量'
-  )
-  assert.ok(darkSiteBgRule[0].includes('#100d22'), '夜间背景应保持深紫靛蓝星夜基调')
-  assert.ok(
-    heroCss.includes('.dark .site-bg-grid') &&
-      heroCss.includes('.dark .site-bg-aurora') &&
-      heroCss.includes('.dark .site-bg-aurora-curtain-a') &&
-      heroCss.includes('.dark .site-bg-hills') &&
-      heroCss.includes('.dark .site-bg-ribbon-a') &&
-      heroCss.includes('.dark .site-bg-ribbon-b') &&
-      heroCss.includes('.dark .site-bg-filament') &&
-      heroCss.includes('.dark .site-bg-sheen') &&
-      heroCss.includes('.dark .site-bg-vignette') &&
-      heroCss.includes('.dark .site-bg-star') &&
-      heroCss.includes('.dark .site-bg-noise'),
-    '背景网格、极光、帘幕、山丘、丝带、流光、珠光带、暗角、星屑与噪点应有夜间配色覆盖'
-  )
-  assert.ok(
-    !heroCss.includes('.site-bg-orb') && !heroCss.includes('.site-bg-bokeh'),
-    '背景 CSS 不应残留巨大光球 / bokeh 样式'
-  )
-  assert.ok(
-    heroCss.includes('feTurbulence') && heroCss.includes("url(\"data:image/svg+xml"),
-    '噪点质感应使用内联 SVG feTurbulence'
-  )
-  assert.ok(
-    heroCss.includes('[data-bg-depth]') &&
-      heroCss.includes('translate: var(--bg-tx, 0px) var(--bg-ty, 0px)'),
-    '背景层应通过 --bg-tx/--bg-ty 做指针视差'
-  )
-  assert.ok(
-    homeHtml.includes('relative z-10 flex-1') && homeHtml.includes('relative z-10 mt-auto'),
-    '主内容区与页脚应在装饰背景层之上'
-  )
-  for (const key of [
-    'site-bg-grid-drift',
-    'site-bg-hills-breathe',
-    'site-bg-curtain-sway',
-    'site-bg-curtain-sway-b',
-    'site-bg-aurora-drift',
-    'site-bg-ribbon-drift-a',
-    'site-bg-ribbon-drift-b',
-    'site-bg-filament-sweep',
-    'site-bg-sheen-move',
-    'site-bg-spin',
-    'site-bg-spin-rev',
-    'site-bg-twinkle'
-  ]) {
-    assert.ok(heroCss.includes(key), `全站背景应包含动效 ${key}`)
-  }
-  const siteBgReduced = [...heroCss.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/g)]
-    .map((match) => match[0])
-    .join('\n')
-  for (const cls of [
-    '.site-bg-grid',
-    '.site-bg-hills',
-    '.site-bg-aurora-curtain',
-    '.site-bg-aurora',
-    '.site-bg-ribbon',
-    '.site-bg-filament',
-    '.site-bg-sheen',
-    '.site-bg-rings',
-    '.site-bg-star'
-  ]) {
-    assert.ok(siteBgReduced.includes(cls), `prefers-reduced-motion 应停止背景动画 ${cls}`)
-  }
-  assert.ok(
-    homeHtml.includes("querySelector('.site-bg')") &&
-      homeHtml.includes('bgLayers') &&
-      homeHtml.includes("setProperty('--bg-tx'") &&
-      homeHtml.includes("setProperty('--bg-ty'"),
-    '背景视差应复用全局单一指针脚本写入 --bg-tx/--bg-ty'
-  )
-
-  // 背景摄影作品：日间白猫特写 / 夜间上海夜景与月亮 + 主题融合遮罩
-  assert.ok(
-    homeHtml.includes('class="site-bg-photo"') &&
-      homeHtml.includes('class="site-bg-photo-mask"') &&
-      homeHtml.indexOf('class="site-bg"') < homeHtml.indexOf('class="site-bg-photo"') &&
-      homeHtml.indexOf('class="site-bg-photo"') < homeHtml.indexOf('class="site-bg-photo-mask"') &&
-      homeHtml.indexOf('class="site-bg-photo-mask"') < homeHtml.indexOf('class="site-bg-grid"'),
-    '全站背景应在 .site-bg 底部输出背景图与遮罩层，并位于网格 / 丝带等装饰层之下'
-  )
-  const sitePhotoRule = heroCss.match(/\.site-bg-photo\s*\{[\s\S]*?\}/)
-  const darkSitePhotoRule = heroCss.match(/\.dark \.site-bg-photo\s*\{[\s\S]*?\}/)
-  const sitePhotoMaskRule = heroCss.match(/\.site-bg-photo-mask\s*\{[\s\S]*?\}/)
-  const darkSitePhotoMaskRule = heroCss.match(/\.dark \.site-bg-photo-mask\s*\{[\s\S]*?\}/)
-  assert.ok(
-    sitePhotoRule &&
-      sitePhotoRule[0].includes("url('/bg/day.webp')") &&
-      sitePhotoRule[0].includes('background-size: cover') &&
-      sitePhotoRule[0].includes('background-position: center') &&
-      sitePhotoRule[0].includes('pointer-events: none') &&
-      darkSitePhotoRule &&
-      darkSitePhotoRule[0].includes("url('/bg/night.webp')"),
-    '背景图应日间使用 /bg/day.webp、夜间 .dark 使用 /bg/night.webp，cover 全屏且不拦截交互'
-  )
-  assert.ok(
-    sitePhotoMaskRule &&
-      sitePhotoMaskRule[0].includes('pointer-events: none') &&
-      sitePhotoMaskRule[0].includes('rgb(255 255 255 / 0.38)') &&
-      sitePhotoMaskRule[0].includes('rgb(247 251 255 / 0.44)') &&
-      darkSitePhotoMaskRule &&
-      darkSitePhotoMaskRule[0].includes('rgb(16 13 34 / 0.4)') &&
-      darkSitePhotoMaskRule[0].includes('rgb(26 21 64 / 0.46)'),
-    '背景图遮罩应日间约 0.38–0.49 白 / 淡粉彩、夜间约 0.40–0.51 深紫靛蓝，照片清晰可见且不拦截交互'
-  )
-
-  // 全站毛玻璃 + 液态玻璃 UI：卡片 / Header / 按钮 / 胶囊
-  const cssRule = (selector) => {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const match = heroCss.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\}`))
-    return match ? match[0] : ''
-  }
-  assert.ok(
-    heroCss.includes('-webkit-backdrop-filter: blur(16px) saturate(1.35)') &&
-      heroCss.includes('backdrop-filter: blur(16px) saturate(1.35)'),
-    '卡片应使用毛玻璃 backdrop-filter 模糊 + 饱和'
-  )
-  assert.ok(
-    heroCss.includes('color-mix(in srgb, var(--surface) 72%, transparent)') &&
-      heroCss.includes('inset 0 1px 0 rgb(255 255 255 / 0.65)'),
-    '卡片应使用半透明玻璃底与顶部高光内描边'
-  )
-  assert.ok(
-    heroCss.includes('.dark .card {') &&
-      heroCss.includes('color-mix(in srgb, var(--surface) 62%, transparent)') &&
-      heroCss.includes('inset 0 1px 0 rgb(255 255 255 / 0.18)'),
-    '夜间卡片应有深色玻璃底与亮边高光覆盖'
-  )
-  assert.ok(
-    cssRule('.site-header[data-scrolled="true"]').includes('backdrop-filter: blur(20px) saturate(1.5)') &&
-      heroCss.includes('.dark .site-header[data-scrolled="true"]'),
-    '顶部导航滚动后应为毛玻璃并有夜间覆盖'
-  )
-  for (const sel of [
-    '.hero-social-link',
-    '.hero-btn-primary',
-    '.hero-btn-ghost',
-    '.about-banner-person',
-    '.post-pill',
-    '.about-link-btn',
-    '.about-social-link',
-    '.about-project-card'
-  ]) {
-    assert.ok(cssRule(sel).includes('backdrop-filter: blur'), `${sel} 应使用毛玻璃 backdrop-filter`)
-  }
-  assert.ok(
-    heroCss.includes('@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))'),
-    '应提供不支持 backdrop-filter 时的降级样式'
-  )
-
-  // 侧栏 Butterfly 风格资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
+  // 侧栏资料卡：GitHub 头像（失败回退首字）、品牌名、标语与三列统计
   for (const { label, html, tagline, labels } of [
     {
       label: '中文首页',
@@ -546,6 +314,9 @@ try {
   const gallery = await fetchPage(server.baseUrl, '/gallery/')
   assert.equal(gallery.status, 200, '作品集页应返回 200')
   assert.ok(gallery.text.includes('还没有照片'), '未配置后台时作品集应显示空态')
+  assert.match(gallery.text, /href="\/posts\/photography-journey\/"/)
+  assert.doesNotMatch(gallery.text, /data-gallery-filters/)
+  assert.match((await fetchPage(server.baseUrl, '/en/gallery/')).text, /href="\/en\/posts\/photography-journey\/"/)
 
   // 两栏布局回归：带侧栏的外层 grid 需 items-start，避免左侧内容卡片被侧栏高度拉伸
   const twoColGridRe = /<div class="[^"]*items-start[^"]*lg:grid-cols-\[minmax\(0,1fr\)_300px\]/
@@ -568,82 +339,120 @@ try {
   const toolsLayout = await fetchPage(server.baseUrl, '/tools/')
   assert.ok(toolsLayout.text.includes('content-start'), '/tools/ 工具卡网格应设置 content-start 防止拉伸')
 
-  // 全站卡片统一使用 .card 封装（翘动 + 鼠标光斑），自定义卡片也带 card 类
-  assert.ok(homeHtml.includes('class="card card-hover group overflow-hidden'), '首页文章卡应使用 .card 封装效果')
-  assert.ok(homeHtml.includes('class="card p-5 text-center"'), '侧栏资料卡应使用 .card 封装效果')
-  assert.ok(
-    toolsLayout.text.includes('class="card card-hover group overflow-hidden"'),
-    '/tools/ 工具卡应使用 .card 封装效果'
-  )
+  assert.match(homeHtml, /<article[^>]*\bcard-lift\b[^>]*post-card/)
+  assert.match(toolsLayout.text, /<article[^>]*\bcard-lift\b[^>]*data-slot="card"/)
   const postsPage = await fetchPage(server.baseUrl, '/posts/')
-  assert.ok(
-    postsPage.text.includes('class="card timeline-card group"'),
-    '文章列表时间线卡应使用 .card 封装效果'
-  )
-  for (const [label, html] of [
-    ['首页', homeHtml],
-    ['/posts/', postsPage.text],
-    ['/tools/', toolsLayout.text]
-  ]) {
-    assert.ok(html.includes('class="site-bg"'), `${label} 应包含全站装饰背景层`)
+  assert.match(postsPage.text, /<a [^>]*\btimeline-card\b/)
+  for (const prefix of ['', '/en']) {
+    const list = (await fetchPage(server.baseUrl, prefix + '/tools/')).text
+    for (const { slug, repo, version, tag } of releases) {
+      const path = prefix + '/tools/' + slug + '/'
+      const detail = await fetchPage(server.baseUrl, path)
+      assert.equal(detail.status, 200)
+      assert.ok(list.includes('href="' + path + '#changelog"'))
+      assert.ok(detail.text.includes('href="' + prefix + '/tools/"'), '工具详情应保留本语言返回链接')
+      assert.ok(detail.text.includes('data-tool-detail') && detail.text.includes('sticky top-24'))
+      for (const name of ['overview', 'features', 'quickstart', 'changelog', 'links']) {
+        assert.ok(detail.text.includes('href="#' + name + '"') && detail.text.includes('id="' + name + '"'))
+      }
+      const log = detail.text.match(/<ol[^>]*data-changelog[^>]*>[\s\S]*?<\/ol>/)?.[0]
+      assert.ok(log, path + ' 应展示更新日志')
+      const entries = [...log.matchAll(/<details\b[^>]*>/g)].map(m => m[0])
+      assert.equal(entries.length, 4, path)
+      assert.match(entries[0], /\bopen\b/)
+      assert.ok(entries.slice(1).every(entry => !entry.includes(' open')))
+      const repoUrl = 'https://github.com/QianQianLuLu1/' + repo
+      assert.ok(detail.text.includes('href="' + repoUrl + '"'))
+      const schema = [...detail.text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+        .map(m => JSON.parse(m[1])).find(item => item['@type'] === 'SoftwareApplication')
+      assert.equal(schema.softwareVersion, version)
+      assert.equal(schema.downloadUrl, repoUrl + '/releases/tag/' + tag)
+      assert.ok(detail.text.includes('href="' + schema.downloadUrl + '"'))
+      if (slug === 'meowstarmap') {
+        assert.ok(log.includes(prefix ? 'In development' : '开发中'))
+        assert.equal(schema.featureList.length, 5)
+        assert.equal(new URL(schema.releaseNotes).pathname, path)
+        assert.equal(new URL(schema.releaseNotes).hash, '#changelog')
+        assert.ok(detail.text.includes('MeowStarMap-Installer-3.0.0.exe'))
+        assert.doesNotMatch(detail.text, /releases\/tag\/MeowStarMap-3\.0\.1|Installer-3\.0\.1\.exe/)
+        assert.match(log, /data-version="3\.0\.1" data-status="development"/)
+        assert.match(log, /data-source-progress[\s\S]*datetime="2026-12-27"[\s\S]*ParamBox/)
+        assert.match(log, /data-plugin-progress[\s\S]*datetime="2026-12-29"[\s\S]*7dc5b735[\da-f]+\/meow-star-map\/plugins\/meow-editor/)
+        assert.match(log, /data-version="3\.0\.0" data-status="stable"[\s\S]*datetime="2026-12-19"/)
+        assert.ok(detail.text.includes('href="' + prefix + '/posts/meowstarmap-3-0/"'))
+        assert.ok(detail.text.includes('href="https://plugin.qianqianlulu.cn/"'))
+        assert.equal((detail.text.match(/name="ms-layout"/g) ?? []).length, 4)
+        assert.equal((detail.text.match(/name="ms-tour"/g) ?? []).length, 5)
+        assert.equal((detail.text.match(/name="ms-plugins"/g) ?? []).length, 5)
+        assert.equal((detail.text.match(/data-plugin-demo="/g) ?? []).length, 14)
+        assert.equal((detail.text.match(/name="ms-motion-group"/g) ?? []).length, 5)
+        assert.equal((detail.text.match(/name="ms-installer"/g) ?? []).length, 4)
+        assert.equal((detail.text.match(/name="ms-editor"/g) ?? []).length, 5)
+        for (const shot of ['scan', 'home', 'video', 'profiles', 'catalog', 'hidden', 'history', 'install-failure', 'uninstall-warning']) {
+          assert.ok(detail.text.includes('data-screenshot="' + shot + '"'), shot)
+        }
+        const media = new Set(detail.text.match(/\/projects\/meowstarmap\/[a-z0-9-]+\.webp/g))
+        for (const image of media) {
+          assert.ok(existsSync(join(distDir, 'client', image)), '缺少导览资源 ' + image)
+        }
+        assert.deepEqual([...detail.text.matchAll(/data-plugin="([^"]+)"/g)].map(m => m[1]), [
+          'flashgaze', 'dedup', 'tools', 'editor', 'footprints', 'yearbook', 'assistant', 'sync',
+          'cross-share', 'cube', 'cleaner', 'doctor', 'market', 'updates'
+        ])
+        assert.match(detail.text, /data-plugin="editor"[^]*?200 MB[^]*?3\.0\.0/)
+        assert.match(detail.text, /data-plugin="sync"[^]*?nikkisync-plugin/)
+        assert.ok(detail.text.includes('MSM_TELEMETRY_DISABLED=1'))
+      } else {
+        assert.doesNotMatch(detail.text, /data-screenshot=|data-source-progress|data-plugin=/)
+        assert.ok(detail.text.includes('data-project-flow="' + slug + '"'), path + ' 应展示操作流程')
+        assert.ok(entries[0].includes('data-version="' + version + '"') && entries[0].includes('data-status="stable"'), path)
+        assert.doesNotMatch(log, /data-status="development"/)
+      }
+      if (slug === 'flashgaze') {
+        assert.ok(detail.text.includes('flashgaze-0.3.0.zip'))
+        assert.ok(detail.text.includes('python -I scripts/fg.py --check'))
+        const articlePath = prefix + '/posts/flashgaze-scoring-cli/'
+        assert.ok(detail.text.includes('href="' + articlePath + '"'))
+        const article = await fetchPage(server.baseUrl, articlePath)
+        assert.equal(article.status, 200, articlePath)
+        assert.ok(
+          article.text.includes('<pre><code class="language-bash">'),
+          'Markdown 代码块应保留 <pre><code class="language-..."> 输出，无 JS 仍可读'
+        )
+        for (const [url, html] of [[path, detail.text], [articlePath, article.text]]) {
+          const blocks = [...html.matchAll(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g)]
+            .map(([, code]) => decodeHtml(code.replace(/<[^>]+>/g, '')).trim())
+          assert.ok(blocks.includes('flashgaze score ./photos --no-vlm --json --output report.json'),
+            url + ' 的 FlashGaze 报告示例应显式指定 --json')
+          assert.doesNotMatch(blocks.join('\n'), /flashgaze score \.\/photos --no-vlm --output report\.json/,
+            url + ' 仍包含缺少 --json 的旧示例')
+        }
+      }
+      if (slug === 'nikki-doctor') {
+        assert.ok(detail.text.includes('infinity-nikki-doctor-0.11.0.zip'))
+        assert.ok(detail.text.includes('infinity-nikki-doctor-0.11.0-marketplace.zip'))
+        assert.ok(detail.text.includes('/blob/v0.11.0/evidence/quality-review/README.md'))
+        const guides = ['nikki-pc-troubleshooting', 'nikki-graphics-settings', 'nikki-shader-cache']
+        for (const guide of guides) {
+          const url = prefix + '/posts/' + guide + '/'
+          assert.ok(detail.text.includes('href="' + url + '"'))
+          const article = await fetchPage(server.baseUrl, url)
+          assert.equal(article.status, 200)
+          assert.ok(article.text.includes('property="og:image" content="https://www.qianqianlulu.cn/projects/nikki-doctor-cover.webp"'))
+          const body = article.text.match(/<div class="prose"[^>]*>([\s\S]*?)<\/div>/)?.[1]
+          assert.ok(body?.includes('href="' + path + '"') && body.includes('<table>'), url)
+          assert.ok(body.includes(prefix ? 'simulated' : '模拟'))
+          assert.ok(body.includes('/blob/v0.6.1/evidence/quality-review/'))
+          const related = article.text.match(/<section[^>]*data-related-posts[\s\S]*?<\/section>/)?.[0]
+          for (const other of guides.filter(item => item !== guide)) {
+            assert.ok(related?.includes(prefix + '/posts/' + other + '/'))
+          }
+        }
+      }
+    }
   }
 
-  // 卡片交互脚本：单一全局指针监听 + rAF，跨卡片连续换算局部光斑，不再逐卡绑定
-  assert.equal(
-    (homeHtml.match(/addEventListener\('pointermove'/g) || []).length,
-    1,
-    '卡片交互只应有一个全局 pointermove 监听'
-  )
-  assert.ok(homeHtml.includes("window.addEventListener('pointermove'"), '卡片交互应在 window 上监听 pointermove')
-  assert.ok(!homeHtml.includes('cards.forEach'), '卡片交互不应逐卡遍历绑定事件')
-  assert.ok(!homeHtml.includes("card.addEventListener('pointermove'"), '不应给每张卡片单独绑定 pointermove')
-  assert.ok(!homeHtml.includes("card.addEventListener('pointerleave'"), '不应给每张卡片单独绑定 pointerleave')
-  assert.ok(homeHtml.includes('requestAnimationFrame(update)'), '卡片交互应使用 rAF 节流')
-  assert.ok(homeHtml.includes('getBoundingClientRect()'), '卡片交互应实时读取卡片 rect 换算局部坐标')
-  assert.ok(homeHtml.includes('GLOW_REACH'), '卡片光效应有跨卡片邻域过渡')
-  assert.ok(homeHtml.includes('MAX_TILT = 14'), '卡片最大翘动角度应提升到 14°')
-  assert.ok(homeHtml.includes("setProperty('--lift', '-8px')"), '翘动抬起高度应为 -8px')
-  assert.ok(homeHtml.includes("setProperty('--zoom', '1.03')"), '翘动缩放应为 1.03')
-  const cardCss = read('src/styles/global.css')
-  assert.ok(cardCss.includes('perspective(900px)'), '卡片翘动透视应增强为 900px')
-  const tiltingRule = cardCss.match(/\.card\[data-tilting="true"\]\s*\{[\s\S]*?\}/)
-  assert.ok(tiltingRule, '应存在 .card[data-tilting="true"] 样式规则')
-  assert.ok(tiltingRule[0].includes('transform 0.09s ease-out'), '翘动过渡应更跟手（0.09s ease-out）')
-  assert.ok(tiltingRule[0].includes('backface-visibility: hidden'), '翘动卡片应避免背面渲染导致的文字模糊')
-  assert.ok(
-    tiltingRule[0].includes('0 0 30px -6px') && tiltingRule[0].includes('0 28px 60px -22px'),
-    '翘动高光与投影应加强'
-  )
-  assert.ok(homeHtml.includes("window.addEventListener('pointerout'"), '离开窗口 / 卡片区域时应统一清除')
-  assert.ok(homeHtml.includes("document.addEventListener('visibilitychange'"), '页面隐藏时应清除光效')
-
-  // 液态玻璃强化（glass-fx.css）：日/夜低不透明度玻璃 + 更强模糊，背景保持白底柔光
-  const glassFxCss = read('src/styles/glass-fx.css')
-  assert.ok(
-    glassFxCss.includes('@layer components') &&
-      glassFxCss.includes('blur(30px) saturate(1.7)') &&
-      glassFxCss.includes('blur(30px) saturate(1.6)') &&
-      glassFxCss.includes('rgb(255 255 255 / 0.38)') &&
-      glassFxCss.includes('rgb(247 251 255 / 0.27)') &&
-      glassFxCss.includes('rgb(34 25 60 / 0.46)') &&
-      glassFxCss.includes('rgb(22 17 42 / 0.38)'),
-    '液态玻璃强化应保持毛玻璃不透明度（日间约 0.27–0.38 / 夜间约 0.38–0.46）与更强 backdrop-filter 模糊'
-  )
-  assert.ok(
-    glassFxCss.includes('html:not(.dark) .site-bg') &&
-      glassFxCss.includes('#ffffff 0%') &&
-      glassFxCss.includes('#fdfdff 46%'),
-    '日间背景应保持白底 + 极淡柔光，为低不透明度玻璃提供可折射层次'
-  )
-  assert.ok(
-    glassFxCss.includes('.dark .card {') &&
-      glassFxCss.includes('.dark .card[data-glare="true"]') &&
-      glassFxCss.includes('.dark .card-hover:hover') &&
-      !glassFxCss.includes('.dark :where(.card)'),
-    '夜间玻璃应使用 .dark .card 覆盖并保留 glare / hover 状态描边'
-  )
-
-  // 文章 Markdown 渲染：hexo-theme-reimu 风格与目录卡片
+  // 文章 Markdown 渲染与目录卡片
   const articlePage = await fetchPage(server.baseUrl, '/posts/meowstarmap-3-0/')
   assert.equal(articlePage.status, 200, '文章详情页应返回 200')
   const articleHtml = decodeHtml(articlePage.text)
@@ -653,7 +462,7 @@ try {
     'Markdown 标题应保留原有 id 锚点，标题前缀 # 由 CSS 生成而不破坏文本'
   )
   assert.ok(
-    articleHtml.includes('<strong>3.0 不是一次小版本迭代，而是一次从里到外的重写。</strong>'),
+    articleHtml.includes('<strong>3.0 把相册内核和插件分开了。</strong>'),
     'Markdown 粗体等行内语法应继续正常渲染'
   )
   assert.ok(
@@ -665,7 +474,7 @@ try {
       articleHtml.includes('class="toc-list"') &&
       articleHtml.includes('class="toc-link"') &&
       articleHtml.includes('toc-item-top'),
-    '文章目录应输出 reimu 风格目录结构（data-toc / toc-list / toc-link）'
+    '文章目录应输出 可导航的目录结构（data-toc / toc-list / toc-link）'
   )
   assert.ok(
     articleHtml.includes('code-copy-btn') &&
@@ -681,11 +490,6 @@ try {
     articleHtml.includes('window.requestAnimationFrame') && articleHtml.includes('{ passive: true }'),
     '文章目录滚动高亮应使用 passive 滚动监听与 rAF 节流'
   )
-  const codeArticle = decodeHtml((await fetchPage(server.baseUrl, '/posts/flashgaze-scoring-cli/')).text)
-  assert.ok(
-    codeArticle.includes('<pre><code class="language-bash">'),
-    'Markdown 代码块应保留 <pre><code class="language-..."> 输出，无 JS 仍可读'
-  )
   const proseBlockquote = cardCss.match(/\.prose blockquote\s*\{[\s\S]*?\}/)
   const proseH2Before = cardCss.match(/\.prose h2::before,\s*\.prose h3::before\s*\{[\s\S]*?\}/)
   const proseH2After = cardCss.match(/\.prose h2::after\s*\{[\s\S]*?\}/)
@@ -696,11 +500,11 @@ try {
   const proseImg = cardCss.match(/\.prose img,\s*\.prose video\s*\{[\s\S]*?\}/)
   assert.ok(
     proseH2Before && proseH2Before[0].includes('content: "#"') && proseH2Before[0].includes('var(--accent)'),
-    'prose 标题应通过 ::before 生成粉色 # 前缀'
+    'prose 标题应通过 ::before 生成主题色 # 前缀'
   )
   assert.ok(
     proseH2After && proseH2After[0].includes('height: 3px') && proseH2After[0].includes('var(--accent)'),
-    'prose H2 应带粉色短下划线'
+    'prose H2 应带主题色短下划线'
   )
   assert.ok(
     proseBlockquote &&
@@ -712,13 +516,13 @@ try {
   )
   assert.ok(
     proseMarker && proseMarker[0].includes('color: var(--accent)'),
-    'prose 列表标记应使用 accent 粉色'
+    'prose 列表标记应使用 accent 主题色'
   )
   assert.ok(
     proseCode &&
       proseCode[0].includes('border-radius: 0.45rem') &&
       proseCode[0].includes('var(--accent-soft)'),
-    'prose 行内 code 应为淡粉圆角 pill'
+    'prose 行内 code 应使用主题浅色底和圆角'
   )
   assert.ok(
     prosePre &&
@@ -760,7 +564,7 @@ try {
       cardCss.includes('.toc-link.is-active') &&
       cardCss.includes('.toc-item-nested') &&
       cardCss.includes('.toc-link.is-active::before'),
-    '文章目录卡片应包含粉色圆点、层级缩进与当前项高亮样式'
+    '文章目录卡片应包含主题色圆点、层级缩进与当前项高亮样式'
   )
   assert.ok(
     cardCss.includes('.dark .prose blockquote') &&
@@ -770,9 +574,13 @@ try {
     'Markdown 渲染与目录应有暗色主题覆盖'
   )
   assert.ok(
-    siteBgReduced.includes('.toc-link') && siteBgReduced.includes('.code-copy-btn'),
+    reducedCss.includes('.toc-link') && reducedCss.includes('.code-copy-btn'),
     'prefers-reduced-motion 应禁用目录与复制按钮过渡'
   )
+
+  assert.match(articleHtml, /<header[^>]*data-overlay-theme="dark"/, '带封面文章的导航应叠在深色遮罩上')
+  assert.match(cardCss, /\.site-header\[data-overlay-theme="dark"\][^{]*\{[^}]*--brand-ink: white/, '深色遮罩上的导航应使用浅色文字')
+  assert.match(cardCss, /\.post-banner-cover::after\s*\{[^}]*linear-gradient/, '封面须保留文字对比度遮罩')
 
   // 阅读体验增强：顶部阅读进度条、回到顶部、版权声明卡片与过期提醒
   assert.ok(
@@ -815,6 +623,29 @@ try {
   const enArticle = await fetchPage(server.baseUrl, '/en/posts/meowstarmap-3-0/')
   assert.equal(enArticle.status, 200, '英文文章详情页应返回 200')
   const enArticleHtml = decodeHtml(enArticle.text)
+  for (const [html, prefix] of [[articleHtml, ''], [enArticleHtml, '/en']]) {
+    assert.ok(html.includes('class="architecture"'))
+    for (const figure of ['data-runtime', 'data-decoder', 'data-staging', 'data-limits']) {
+      assert.ok(html.includes(figure), prefix + ' 专题缺少图解 ' + figure)
+    }
+    assert.match(html, /href="\/projects\/meowstarmap\/camera\.webp"[^>]+data-screenshot="camera"/)
+    assert.deepEqual([...html.matchAll(/data-flow="([^"]+)"/g)].map(m => m[1]), ['scan', 'trash', 'install', 'lifecycle', 'pair'])
+    assert.doesNotMatch(html, /<!-- meow:/)
+    assert.equal((html.match(/name="ref-slots"/g) ?? []).length, 7)
+    assert.equal((html.match(/name="ref-permissions"/g) ?? []).length, 13)
+    for (const section of ['overview', 'plugins', 'changelog', 'quickstart']) {
+      assert.ok(html.includes('href="' + prefix + '/tools/meowstarmap/#' + section + '"'))
+    }
+    for (const term of ['media.actions', 'library.delete', 'net.listen', 'ParamBox', 'MSM_TELEMETRY_DISABLED', '200 MB', '512 KiB', '600 GB']) {
+      assert.ok(html.includes(term), prefix + ' 专题需保留 ' + term)
+    }
+    const related = html.match(/<section[^>]*data-related-posts[\s\S]*?<\/section>/)?.[0]
+    assert.ok(related?.includes('href="' + prefix + '/posts/flashgaze-scoring-cli/"'))
+    assert.ok(!related.includes('/posts/meowstarmap-3-0/'))
+    assert.ok(html.indexOf('data-article-copyright') < html.indexOf('data-related-posts'))
+    assert.ok(html.indexOf('data-related-posts') < html.indexOf('data-comments'))
+  }
+  assert.doesNotMatch((await fetchPage(server.baseUrl, '/posts/photography-journey/')).text, /data-related-posts/)
   assert.ok(
     enArticleHtml.includes('aria-label="Back to top"') &&
       enArticleHtml.includes('Copyright') &&
@@ -822,7 +653,7 @@ try {
       enArticleHtml.includes('licensed under CC BY-NC-SA 4.0'),
     '英文文章页应显示英文版权声明、许可与回到顶部文案'
   )
-  const localArticleOutdated = isPostOutdated('2026-12-16', new Date())
+  const localArticleOutdated = isPostOutdated('2026-12-27', new Date())
   if (localArticleOutdated) {
     assert.ok(
       articleHtml.includes('data-post-outdated') && articleHtml.includes('内容可能已过时'),
@@ -857,7 +688,8 @@ try {
   assert.ok(
     backToTopCss &&
       backToTopCss[0].includes('position: fixed') &&
-      backToTopCss[0].includes('backdrop-filter') &&
+      articleHtml.includes('back-to-top glass-tier2 glass-float') &&
+      themeCss.includes('backdrop-filter: var(--glass-backdrop)') &&
       backToTopCss[0].includes('border-radius: 9999px') &&
       cardCss.includes('.back-to-top[data-visible="true"]') &&
       cardCss.includes('@media print'),
@@ -873,9 +705,9 @@ try {
     '版权声明与过期提醒应有亮暗两套样式'
   )
   assert.ok(
-    siteBgReduced.includes('.reading-progress > span') &&
-      siteBgReduced.includes('.back-to-top') &&
-      siteBgReduced.includes('.copyright-copy-btn'),
+    reducedCss.includes('.reading-progress > span') &&
+      reducedCss.includes('.back-to-top') &&
+      reducedCss.includes('.copyright-copy-btn'),
     'prefers-reduced-motion 应禁用进度条、回到顶部与复制按钮过渡'
   )
   const uiSource = read('src/i18n/ui.ts')
@@ -887,62 +719,14 @@ try {
     '阅读体验增强文案应提供中英文 i18n key'
   )
 
-  // 鼠标点击特效：全站固定 overlay + 轻量内联脚本 + 独立样式，不拦截交互
-  const clickEffectSource = read('src/components/ClickEffect.astro')
-  const clickEffectCss = read('src/styles/click-fx.css')
-  const baseLayoutSource = read('src/layouts/BaseLayout.astro')
-  assert.ok(
-    homeHtml.includes('class="click-fx-layer"') &&
-      homeHtml.includes('aria-hidden="true"') &&
-      homeHtml.includes('data-click-fx') &&
-      articleHtml.includes('data-click-fx'),
-    '全站首页与文章页应输出 aria-hidden 的点击特效 overlay 层'
-  )
-  assert.ok(
-    baseLayoutSource.includes("import '../styles/click-fx.css'") &&
-      baseLayoutSource.includes("import ClickEffect from '../components/ClickEffect.astro'") &&
-      baseLayoutSource.includes('<ClickEffect />'),
-    'BaseLayout 应引入 click-fx 样式并渲染 ClickEffect'
-  )
-  assert.ok(
-    clickEffectSource.includes("'pointerdown'") &&
-      clickEffectSource.includes('{ passive: true }') &&
-      clickEffectSource.includes("matchMedia('(hover: hover) and (pointer: fine)')") &&
-      clickEffectSource.includes("matchMedia('(prefers-reduced-motion: reduce)')") &&
-      clickEffectSource.includes('event.button !== 0') &&
-      clickEffectSource.includes('input, textarea, select') &&
-      !clickEffectSource.includes('preventDefault') &&
-      !clickEffectSource.includes('stopPropagation'),
-    '点击特效应仅在主键 / hover+fine 指针 / 非 reduced-motion 下触发，且不拦截默认行为'
-  )
-  for (const color of ['#ff8fc8', '#c9b6f7', '#8fd0ff', '#a8f0e0', '#ffd9a0']) {
-    assert.ok(clickEffectSource.includes(color), `点击特效粒子应使用无限暖暖配色 ${color}`)
-  }
-  assert.ok(
-    clickEffectSource.includes('MAX_PARTICLES = 14') &&
-      clickEffectSource.includes('MIN_PARTICLES = 10') &&
-      clickEffectSource.includes('MAX_ACTIVE_NODES') &&
-      clickEffectSource.includes('animationend') &&
-      clickEffectSource.includes('setTimeout') &&
-      clickEffectSource.includes('removeChild'),
-    '点击特效应每次生成 10–14 个粒子、限制总量并在动画结束后自动清理节点'
-  )
-  assert.ok(
-    clickEffectCss.includes('.click-fx-layer') &&
-      clickEffectCss.includes('position: fixed') &&
-      clickEffectCss.includes('pointer-events: none') &&
-      clickEffectCss.includes('z-index: 55') &&
-      clickEffectCss.includes('.click-fx-ripple') &&
-      clickEffectCss.includes('.click-fx-particle') &&
-      clickEffectCss.includes('@keyframes click-fx-ripple') &&
-      clickEffectCss.includes('@keyframes click-fx-burst') &&
-      clickEffectCss.includes('@media (prefers-reduced-motion: reduce)') &&
-      clickEffectCss.includes('@media (hover: none), (pointer: coarse)') &&
-      !clickEffectCss.includes('http') &&
-      !clickEffectCss.includes('@import') &&
-      !clickEffectSource.includes('http'),
-    '点击特效样式应为固定 pointer-events:none 层、含涟漪与粒子动画/降级且无外部资源'
-  )
+  // 按下光感只用于控件，背景与全局点击均不拦截交互。
+  const pressSource = read('src/components/portfolio/lib/press.ts')
+  assert.match(pressSource, /prefers-reduced-motion: reduce/)
+  assert.match(pressSource, /onPointerDown/)
+  assert.match(pressSource, /onKeyUp/)
+  assert.doesNotMatch(pressSource, /preventDefault|stopPropagation/)
+  assert.match(themeCss, /\.press-glow::after\s*\{[\s\S]*?pointer-events: none/)
+  assert.doesNotMatch(articleHtml, /data-click-fx/)
 
   const about = await fetchPage(server.baseUrl, '/about/')
   assert.equal(about.status, 200, '关于页应返回 200')
@@ -973,7 +757,8 @@ try {
     '全网同名：纤璐不会玩摄影',
     '项目与生态',
     '喵星图官网',
-    '瞬选灵眸仓库'
+    '瞬选灵眸仓库',
+    '暖暖诊所'
   ]) {
     assert.ok(aboutHtmlDecoded.includes(text), `中文关于页应包含「${text}」`)
   }
@@ -991,11 +776,7 @@ try {
   assert.ok(!aboutHtmlDecoded.includes('独立创作者'), '中文关于页不应再出现「独立创作者」表述')
   assert.ok(!aboutHtmlDecoded.includes('独立开发者'), '中文关于页不应再出现「独立开发者」表述')
   assert.ok(aboutHtmlDecoded.includes('两位开发者共同维护'), '中文关于页 description 应体现两位开发者')
-  assert.ok(
-    aboutHtmlDecoded.includes('data-overlay-theme="dark"') && !aboutHtmlDecoded.includes('data-overlay-theme="light"'),
-    '关于页 Header 应保持深色横幅叠加主题，不受首页日间主题影响'
-  )
-  assert.ok(aboutHtmlDecoded.includes('class="site-bg"'), '关于页应包含全站装饰背景层')
+  assert.match(aboutHtmlDecoded, /data-overlay="false"/, '关于页使用通栏标题和统一导航')
   assert.ok(
     aboutHtmlDecoded.includes('data-person="qianlu"') && aboutHtmlDecoded.includes('data-person="henji"'),
     '中文关于页应渲染两位开发者卡片'
@@ -1006,13 +787,12 @@ try {
   )
   for (const cls of [
     'card about-person-card',
-    'card about-link-btn',
-    'card about-social-link group',
-    'card about-project-card group'
+    'about-link-btn',
+    'about-social-link group'
   ]) {
-    assert.ok(aboutHtmlDecoded.includes(cls), `关于页卡片应使用 .card 封装效果：${cls}`)
+    assert.ok(aboutHtmlDecoded.includes(cls), `关于页卡片应使用对应组件样式：${cls}`)
   }
-  // 顶部复用文章详情页通栏 post-banner 横幅（天空 + 云团 + 星星 + 波浪 + 白色标题/描述）
+  // 关于页与文章详情页共用通栏标题。
   for (const [label, html, title] of [
     ['中文关于页', aboutHtmlDecoded, '关于'],
     ['英文关于页', enAboutHtml, 'About']
@@ -1022,22 +802,13 @@ try {
       /<header[^>]*class="post-banner[^"]*"[^>]*data-about-hero/,
       `${label}顶部应为通栏 post-banner 横幅`
     )
-    assert.ok(html.includes('post-banner-sky'), `${label}横幅应包含暮色天空背景`)
-    assert.ok(
-      html.includes('post-cloud-a') && html.includes('post-cloud-d'),
-      `${label}横幅应包含云团装饰`
-    )
-    assert.ok(html.includes('post-banner-stars') && html.includes('hero-star'), `${label}横幅应包含星星`)
-    assert.ok(
-      html.includes('post-banner-wave') && html.includes('post-banner-wave-track'),
-      `${label}横幅应包含底部波浪`
-    )
-    assert.ok(html.includes('post-banner-title'), `${label}横幅应包含白色大标题结构`)
+    assert.doesNotMatch(html, /post-banner-sky|post-banner-wave|post-banner-clouds/)
+    assert.ok(html.includes('post-banner-title'), `${label}横幅应包含标题`)
     assert.ok(html.includes('post-banner-desc'), `${label}横幅应包含 lead 描述结构`)
     assert.match(
       html,
       new RegExp(`<h1[^>]*class="post-banner-title[^"]*"[^>]*>${title}</h1>`),
-      `${label}横幅应渲染 h1 白色标题「${title}」`
+      `${label}横幅应渲染 h1 标题「${title}」`
     )
     assert.ok(
       !html.includes('about-hero-title') && !html.includes('about-hero-watermark'),
@@ -1086,7 +857,8 @@ try {
     "What we're working on",
     'Projects & Ecosystem',
     'MeowStarMap Website',
-    'FlashGaze Repository'
+    'FlashGaze Repository',
+    'Nikki Doctor'
   ]) {
     assert.ok(enAboutHtml.includes(text), `英文关于页应包含「${text}」`)
   }
@@ -1212,10 +984,9 @@ try {
   assert.ok(zhFeedItems.length >= 2, 'RSS 应包含文章与友链条目')
   const zhArticleItem = zhFeedItems.find((item) => item.title === '喵星图 3.0：一次彻底的重写')
   assert.ok(zhArticleItem, 'RSS 应包含中文文章条目')
-  assert.ok(
-    String(zhArticleItem.description).includes('Electron 41 + React 19 架构与插件体系'),
-    'RSS 文章条目应保留摘要 description'
-  )
+  const meowSummary = lang => read('src/content/posts/meowstarmap-3-0-' + lang + '.md')
+    .match(/^description: '(.+)'\r?$/m)[1]
+  assert.equal(zhArticleItem.description, meowSummary('zh'), 'RSS 应同步中文专题摘要')
   assert.ok(Array.isArray(zhArticleItem.category) && zhArticleItem.category.includes('喵星图'), 'RSS 文章条目应保留分类/标签')
   const zhFriendItem = zhFeedItems.at(-1)
   assert.equal(zhFriendItem.title, '友情链接', 'RSS 末尾应追加中文友情链接条目')
@@ -1228,6 +999,8 @@ try {
   assert.ok(!enRss.text.includes('content:encoded'), '英文 RSS 不应输出 content:encoded 正文全文')
   assert.ok(!enRss.text.includes('People often ask how I got into photography.'), '英文 RSS 不应包含英文正文全文')
   const enFeedItems = feedItems(enRss.text)
+  assert.equal(enFeedItems.find(item => item.link.endsWith('/en/posts/meowstarmap-3-0/'))?.description,
+    meowSummary('en'), 'RSS 应同步英文专题摘要')
   const enArticleItem = enFeedItems.find((item) => item.title === 'The Photography Journey: From Gear to Style')
   assert.ok(enArticleItem, '英文 RSS 应包含英文文章条目')
   assert.ok(String(enArticleItem.description).length > 0, '英文 RSS 文章条目应保留摘要 description')
@@ -1240,6 +1013,56 @@ try {
   const llms = await fetchPage(server.baseUrl, '/llms.txt')
   assert.equal(llms.status, 200, 'llms.txt 应返回 200')
   assert.ok(llms.text.includes('# 纤璐不会玩摄影'), 'llms.txt 应包含站点标题')
+  for (const link of SOCIAL_LINKS) assert.ok(llms.text.includes(link.url), 'llms.txt 缺少 ' + link.id)
+
+  const index = JSON.parse((await fetchPage(server.baseUrl, '/search-index.json')).text)
+  for (const [prefix, lang, category, feed] of [
+    ['', 'zh', '计算机科普', zhFeedItems], ['/en', 'en', 'Computer Guides', enFeedItems]
+  ]) {
+    const toolPath = prefix + '/tools/nikki-doctor/'
+    assert.ok(llms.text.includes(toolPath) && sitemapText.includes(toolPath))
+    for (const path of ['/posts/', '/guestbook/']) {
+      assert.ok(llms.text.includes('https://www.qianqianlulu.cn' + prefix + path + ')'), 'llms.txt 缺少 ' + prefix + path)
+    }
+    const html = prefix ? enAbout.text : about.text
+    const website = ldBlocksOf(html).find(item => item['@type'] === 'WebSite')
+    assert.equal(website?.description, ui[lang].siteDescription)
+    const projects = html.match(/<a\b[^>]*data-about-project="[^"]+"[^>]*>/g) ?? []
+    assert.equal(projects.length, 3)
+    for (const [slug, href] of [
+      ['meowstarmap', 'https://meow.qianqianlulu.cn'],
+      ['flashgaze', 'https://github.com/QianQianLuLu1/FlashGaze'],
+      ['nikki-doctor', toolPath]
+    ]) {
+      const link = projects.find(tag => tag.includes('data-about-project="' + slug + '"'))
+      assert.ok(link?.includes('href="' + href + '"'), lang + ' 关于页项目应指向 ' + href)
+    }
+    assert.match(html, /data-site-guide\b/)
+    const links = html.match(/<a\b[^>]*data-guide="[^"]+"[^>]*>/g) ?? []
+    assert.equal(links.length, 3)
+    const latestGuide = index.find(item => item.lang === lang && item.category === category)
+    assert.ok(latestGuide && decodeHtml(html).includes(latestGuide.title), '导览应显示当前语言的最新科普标题')
+    for (const [kind, href] of [
+      ['photo', prefix + '/posts/photography-journey/'], ['post', latestGuide.url], ['tools', prefix + '/tools/']
+    ]) {
+      const link = links.find(tag => tag.includes('data-guide="' + kind + '"'))
+      assert.ok(link?.includes('href="' + href + '"'), lang + ' 关于页导览应指向 ' + href)
+    }
+    const categoryPath = prefix + '/categories/' + encodeURIComponent(category) + '/'
+    const archive = await fetchPage(server.baseUrl, categoryPath)
+    assert.equal(archive.status, 200)
+    for (const slug of ['nikki-pc-troubleshooting', 'nikki-graphics-settings', 'nikki-shader-cache']) {
+      const path = prefix + '/posts/' + slug + '/'
+      const entries = index.filter(item => item.url === path)
+      assert.equal(entries.length, 1)
+      assert.equal(entries[0].category, category)
+      assert.equal(entries[0].lang, lang)
+      assert.ok(archive.text.includes('href="' + path + '"'))
+      assert.ok(sitemapText.includes('<loc>https://www.qianqianlulu.cn' + path + '</loc>'))
+      assert.deepEqual(feed.filter(item => item.link === 'https://www.qianqianlulu.cn' + path)
+        .map(item => item.title), [entries[0].title])
+    }
+  }
 
   // 404 与 noindex、无 canonical/hreflang
   const missing = await fetchPage(server.baseUrl, '/definitely-missing/')
@@ -1290,7 +1113,7 @@ try {
   assert.equal(projectAsset.status, 200, 'projects 静态资源不应被尾斜杠重定向')
   assert.equal((await fetchPage(server.baseUrl, '/favicon.svg')).status, 200, 'favicon 不应被重定向')
   assert.equal((await fetchPage(server.baseUrl, '/rss.xml')).status, 200, 'rss 端点不应被重定向')
-  for (const bgPath of ['/bg/day.webp', '/bg/night.webp']) {
+  for (const bgPath of ['/bg/day.webp', '/bg/night.webp', '/projects/nikki-doctor-cover.webp']) {
     const bgRes = await fetch(`${server.baseUrl}${bgPath}`, { redirect: 'manual' })
     assert.equal(bgRes.status, 200, `${bgPath} 背景图应直接返回 200，不被尾斜杠中间件 301 或 404`)
     assert.equal(bgRes.headers.get('location'), null, `${bgPath} 不应返回 301 重定向`)

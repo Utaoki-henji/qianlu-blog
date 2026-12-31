@@ -1,4 +1,7 @@
 ---
+import { SOCIAL_LINKS } from '../data/social';
+import { SITE } from '../data/site';
+import SocialIcon from './SocialIcon.astro';
 import type { Lang } from '../i18n/ui';
 import { ui } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
@@ -14,24 +17,29 @@ const copyright = t.footer.copyright.replace('{year}', String(year));
 const icp = '晋ICP备2025053470号-4';
 ---
 
-<footer class="relative z-10 mt-auto border-t border-line bg-bg-soft">
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-    <div class="flex flex-col gap-1">
-      <p>{copyright}</p>
-      <a
-        href="https://beian.miit.gov.cn/"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="w-fit text-xs transition hover:text-accent"
-      >
-        {icp}
-      </a>
-    </div>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <a href={localizePath('/links/', lang)} class="transition hover:text-accent">{t.footer.links}</a>
-      <a href={localizePath('/rss.xml', lang)} class="transition hover:text-accent">{t.footer.rss}</a>
-      <a href="/sitemap-index.xml" class="transition hover:text-accent">{t.footer.sitemap}</a>
-      <span>{t.footer.builtWith}</span>
+<footer id="site-footer" class="site-footer border-hairline mt-auto border-t py-14">
+  <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto flex max-w-6xl flex-col items-center gap-4 text-center">
+      <p class="text-ink text-lg font-bold">{SITE.brand}</p>
+      <div class="flex items-center gap-1">
+        {SOCIAL_LINKS.map((link) => (
+          <a href={link.url} target="_blank" rel="noopener noreferrer"
+            title={t.social[link.id]} aria-label={t.social[link.id]}
+            class="footer-muted hover:bg-ink/5 hover:text-clay grid place-items-center rounded-full p-2 transition-colors">
+            <SocialIcon id={link.id} class="size-5" />
+          </a>
+        ))}
+      </div>
+      <p class="footer-muted text-sm">{copyright}</p>
+      <div class="footer-muted flex flex-wrap items-center justify-center gap-x-4 text-xs">
+        <a href={localizePath('/links/', lang)} class="inline-flex items-center hover:text-clay">{t.footer.links}</a>
+        <a href={localizePath('/rss.xml', lang)} class="inline-flex items-center hover:text-clay">{t.footer.rss}</a>
+        <a href="/sitemap-index.xml" class="inline-flex items-center hover:text-clay">{t.footer.sitemap}</a>
+      </div>
+      <div class="footer-muted flex flex-wrap items-center justify-center gap-x-4 text-xs">
+        <span>{t.footer.builtWith}</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center hover:text-clay">{icp}</a>
+      </div>
     </div>
   </div>
 </footer>

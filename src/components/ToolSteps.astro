@@ -1,0 +1,29 @@
+---
+import type { ToolSnippet } from '../data/tools';
+
+interface Props { steps: readonly ToolSnippet[] }
+const { steps } = Astro.props;
+---
+
+<ol class="divide-line divide-y">
+  {steps.map(({ label, language, code }, index) => (
+    <li class="flex items-baseline gap-3 py-4 sm:gap-5">
+      {steps.length > 1 && (
+        <span aria-hidden="true" class="text-accent font-mono text-sm font-semibold">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+      )}
+      <div class="min-w-0 flex-1">
+        <h3 class="font-semibold">{label}</h3>
+        {language === 'text' ? (
+          <p class="mt-1.5 leading-relaxed text-ink-soft">{code}</p>
+        ) : (
+          <div class="mt-3 rounded-btn bg-surface-muted px-4 py-3">
+            <div class="mb-1 text-xs font-mono text-muted">{language}</div>
+            <pre class="text-[13px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"><code>{code}</code></pre>
+          </div>
+        )}
+      </div>
+    </li>
+  ))}
+</ol>

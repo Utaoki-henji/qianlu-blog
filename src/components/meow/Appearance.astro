@@ -1,0 +1,266 @@
+---
+import { RefreshCw, Moon, Sun, ChevronDown, MousePointerClick } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import { assets } from '../../data/meow';
+import Screenshot from './Screenshot.astro';
+import Radio from './Radio.astro';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const finishes = [
+  ['real', zh ? '真实' : 'Real', '0 px', '0%'],
+  ['natural', zh ? '自然' : 'Natural', '5 px', '3.5%'],
+  ['soft', zh ? '柔和' : 'Soft', '30 px', '10%']
+];
+const modes = [
+  ['auto', zh ? '自动' : 'Auto', zh ? '跟随系统的减少动态效果设置。' : 'Follows your system motion preference.'],
+  ['full', zh ? '完整' : 'Full', zh ? '试试按钮回弹、浮层展开和图库切换。' : 'Try the button bounce, overlay and photo transition.'],
+  ['reduced', zh ? '精简' : 'Reduced', zh ? '只保留短淡入和变色，暂停自动轮播和惯性滚动。' : 'Short fades and color changes only. Autoplay and inertia pause.'],
+  ['off', zh ? '关闭' : 'Off', zh ? '立即切换，保留各组选择。视频和幻灯片仍可手动播放。' : 'Instant changes. Group choices stay saved. Videos and slideshows still play on demand.']
+];
+const groups = [
+  ['controls', zh ? '控件与表单' : 'Controls and forms'],
+  ['navigation', zh ? '页面与导航' : 'Pages and navigation'],
+  ['overlays', zh ? '弹窗与浮层' : 'Dialogs and overlays'],
+  ['loading', zh ? '加载与操作结果' : 'Loading and results'],
+  ['gallery', zh ? '图库与媒体' : 'Gallery and media']
+];
+---
+<p class="lead">{zh
+  ? '点按照片切换样图，观察玻璃下的纹理和触点光晕。这里预览的是 3.0.1 源码中的材质。'
+  : 'Tap the photo to swap samples. Look for the texture through the glass and the glow at your fingertip. This preview uses the 3.0.1 source settings.'}</p>
+<div class="ms-appearance">
+  <div class="preview">
+    <img src={assets + 'sample-04.webp'} alt="" loading="lazy" width="840" height="473"
+      srcset={`${assets}sample-04-320.webp 320w, ${assets}sample-04.webp 840w`} sizes="auto, (max-width: 767px) 90vw, 540px" />
+    <img class="alternate" src={assets + 'sample-06.webp'} alt="" loading="lazy" width="660" height="371" />
+    <span class="indicators" aria-hidden="true"></span>
+    <span class="load" aria-hidden="true"></span>
+    <div class="glass">
+      <strong><RefreshCw size={17} aria-hidden="true" />{zh ? '换张照片' : 'Swap photo'}</strong>
+      <div aria-live="polite">
+        {finishes.map(([key, , blur, frost]) => (
+          <span class={key}>{zh ? `模糊 ${blur} · 雾面 ${frost}` : `${blur} blur · ${frost} frost`}</span>
+        ))}
+      </div>
+    </div>
+    <span class="glint" aria-hidden="true"></span>
+    <input data-appearance-demo type="checkbox" name="ms-sample" aria-label={zh ? '切换到月夜合影' : 'Show the moonlit portrait'} />
+  </div>
+  <div class="options">
+    <fieldset>
+      <legend>{zh ? '主题' : 'Theme'}</legend>
+      <div>
+        <label><Radio name="ms-theme" value="day" checked /><Sun size={16} aria-hidden="true" />{zh ? '日间' : 'Light'}</label>
+        <label><Radio name="ms-theme" value="night" /><Moon size={16} aria-hidden="true" />{zh ? '夜间' : 'Dark'}</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>{zh ? '材质' : 'Finish'}</legend>
+      <div>
+        {finishes.map(([key, title]) => <label>
+          <Radio name="ms-finish" value={key} checked={key === 'natural'} />{title}
+        </label>)}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>{zh ? '交互动效' : 'Motion'}</legend>
+      <div>
+        {modes.map(([key, title]) => <label>
+          <Radio name="ms-motion" value={key} checked={key === 'auto'} describedBy={'ms-mode-' + key} />{title}
+        </label>)}
+      </div>
+      <p aria-live="polite">
+        {modes.map(([key, , hint]) => <span id={'ms-mode-' + key} class={key}>{hint}</span>)}
+      </p>
+    </fieldset>
+  </div>
+  <fieldset class="switches">
+    <legend class="sr-only">{zh ? '点触光感与五组动效' : 'Touch glow and five motion groups'}</legend>
+    <label class="light">
+      <input type="checkbox" name="ms-glint" checked />
+      <MousePointerClick size={17} aria-hidden="true" />{zh ? '点触光感' : 'Touch glow'}
+    </label>
+    {groups.map(([value, title]) => <label><input type="checkbox" name="ms-motion-group" value={value} checked />{title}</label>)}
+  </fieldset>
+  <noscript>{zh ? '当前仍可切换照片与材质。触点光晕、浮层和加载动效需启用脚本。' : 'Photo and glass controls work here. Touch glow, overlay and loading effects require JavaScript.'}</noscript>
+</div>
+<details>
+  <summary>{zh ? '日夜主题与柔和玻璃的变化' : 'Light and dark themes, and changes to Soft glass'}<ChevronDown size={16} aria-hidden="true" /></summary>
+  <p>{zh
+    ? '在标题栏切换「日间 · 暖暖」和「夜间 · 暖暖」，也能跟随 Windows。两套主题各有签名底纹。打开「设置 → 外观」可预览弹窗、恢复默认，玻璃默认选「自然」。'
+    : 'Switch between Nikki’s light and dark themes in the title bar or follow Windows. Each has its own signature pattern. Settings → Appearance offers a dialog preview and a reset to defaults, including Natural glass.'}</p>
+  <div class="shots">
+    <Screenshot lang={lang} shot="appearance-natural" />
+    <Screenshot lang={lang} shot="night" />
+  </div>
+  <dl>
+    {[
+      [zh ? '柔和档模糊' : 'Soft blur', '40 px', '30 px'],
+      [zh ? '白色雾面' : 'White tint', '20%', '10%'],
+      [zh ? '背景亮度' : 'Brightness', '1×', '1.12×']
+    ].map(([key, before, after]) => (
+      <div><dt>{key}</dt><dd><span class="sr-only">3.0.0 </span>{before} → <b><span class="sr-only">3.0.1 </span>{after}</b></dd></div>
+    ))}
+  </dl>
+  <p>{zh
+    ? '3.0.0 到 3.0.1 源码，柔和档的白雾减半。仅支持模糊的设备会简化滤镜。减少透明度、强制配色或不支持模糊时，界面用实底。点触光感需要玻璃和控件动效同时开启。'
+    : 'The 3.0.1 source halves the white tint in Soft mode compared with 3.0.0. Blur-only devices use simpler filters. Reduced transparency, forced colors or missing blur support trigger a solid background. Touch glow needs both glass and control motion.'}</p>
+</details>
+
+<script>
+  import { playFrames, stopPanel } from '../../lib/panel';
+  import { duration, motionDistance } from '../portfolio/lib/motion';
+
+  // Theme, material, and the sample switch work with native inputs alone.
+  for (const root of document.querySelectorAll<HTMLElement>('.ms-appearance')) {
+    const preview = root.querySelector<HTMLElement>('.preview')!;
+    const sample = preview.querySelector('input')!;
+    const glow = preview.querySelector<HTMLElement>('.glint')!;
+    const bar = preview.querySelector<HTMLElement>('.load')!;
+    const pane = preview.querySelector<HTMLElement>('.glass')!;
+    const icon = pane.querySelector<HTMLElement>('strong')!;
+    const finish = pane.querySelector<HTMLElement>('[aria-live]')!;
+    const enabled = (name: string) => root.querySelector('[value="' + name + '"]:checked');
+    const reset = () => [glow, bar, pane, icon, finish].forEach(stopPanel);
+    window.addEventListener('pagehide', reset);
+    root.addEventListener('change', event => {
+      if (event.target === sample) return;
+      reset();
+      if (enabled('off') || enabled('reduced')) {
+        root.querySelectorAll<HTMLElement>('.ms-selection, .options [aria-live], .options [aria-live] span').forEach(stopPanel);
+        return;
+      }
+      if (enabled('controls') && event.target instanceof HTMLInputElement && event.target.name === 'ms-finish') {
+        playFrames(finish, [{ opacity: .5, transform: 'translateY(' + motionDistance(3) + 'px)' },
+          { opacity: 1, transform: 'none' }], duration.fast, 'enter');
+      }
+    });
+    sample.addEventListener('click', event => {
+      if (enabled('off') || enabled('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (enabled('overlays')) playFrames(pane, [{ opacity: .7, transform: 'translateY(' + motionDistance(6) + 'px)' }, { opacity: 1, transform: 'none' }], duration.base, 'enter');
+      if (enabled('loading')) playFrames(bar, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }, { opacity: 0 }], duration.slow, 'ui');
+      if (!enabled('controls')) return;
+      playFrames(icon, [{ transform: 'scale(.91)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], duration.base, 'ui');
+      if (!root.querySelector('[name="ms-glint"]:checked')) return;
+      const box = preview.getBoundingClientRect();
+      glow.style.left = event.detail ? event.clientX - box.left + 'px' : '50%';
+      glow.style.top = event.detail ? event.clientY - box.top + 'px' : '50%';
+      playFrames(glow, [{ opacity: .95, transform: 'scale(.12)' }, { opacity: 0, transform: 'scale(1)' }], duration.slow, 'ui');
+    });
+  }
+</script>
+<style>
+  .lead { margin: -.35rem 0 1.1rem; font-size: .95rem; }
+  .ms-appearance { display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); align-items: center; gap: 1rem clamp(1rem, 3vw, 2.35rem); }
+  .preview { position: relative; overflow: hidden; border-radius: var(--radius-card, 1.5rem); isolation: isolate; container-type: inline-size; }
+  .preview input { opacity: 0; cursor: pointer; width: 100%; height: 100%; position: absolute; inset: 0; scroll-margin-block: 6rem 2rem; }
+  .preview:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; }
+  /* The second sample was saved sideways. Center the portrait on the face. */
+  .alternate { position: absolute; left: 50%; top: 100%; width: 177.78cqw; max-width: none; height: 100cqw; translate: -50% -50%; rotate: -90deg; }
+  .preview:has(:checked) .alternate { opacity: 0; }
+  .indicators { position: absolute; top: 7%; right: 5%; border-radius: 1rem; background: #0f162380; padding: .38rem; }
+  .indicators::before, .indicators::after { content: ''; display: block; background: #fff5; border-radius: 1rem; width: 2rem; height: .35rem; }
+  .indicators::after { position: absolute; top: .38rem; width: 1rem; background: white; }
+  .preview:has(:checked) .indicators::after { translate: 100%; }
+  .glint, .load { position: absolute; opacity: 0; }
+  .load { background: white; height: 3px; inset: 0 0 auto; transform-origin: left; }
+  .glint { translate: -50% -50%; width: 66%; aspect-ratio: 1; background: radial-gradient(closest-side, #fffc, #fff4 40%, transparent); }
+  .glass {
+    --wash: 72%;
+    --filter: blur(5px);
+    --ground: #fff;
+    --text: #151d2a;
+    display: grid; gap: .22rem;
+    position: absolute; left: 5%; bottom: 9%;
+    border: 1px solid rgb(255 255 255 / 58%);
+    color: var(--text); padding: .9rem 1.25rem; border-radius: 1.1rem;
+    background: color-mix(in srgb, var(--ground) var(--wash), transparent);
+    box-shadow: inset 0 1px 2px #fff5, 0 10px 30px #12121e26;
+    backdrop-filter: var(--filter);
+  }
+  .ms-appearance:has([value="night"]:checked) .glass { --ground: #0f1623; --text: white; }
+  .ms-appearance:has([value="real"]:checked) .glass { --wash: 62%; --filter: none; }
+  .ms-appearance:has([value="soft"]:checked) .glass { --wash: 82%; --filter: blur(30px) saturate(.35) contrast(.75) brightness(1.12); }
+  .glass strong { display: flex; gap: .5rem; align-items: center; font-size: 1.05rem; font-weight: 630; }
+  .glass span { font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .ms-appearance [aria-live] span { display: none; }
+  .ms-appearance:has([value="real"]:checked) .real,
+  .ms-appearance:has([value="natural"]:checked) .natural,
+  .ms-appearance:has([value="soft"]:checked) .soft,
+  .options:has([value="auto"]:checked) .auto,
+  .options:has([value="full"]:checked) .full,
+  .options:has([value="reduced"]:checked) .reduced,
+  .options:has([value="off"]:checked) .off { display: block; }
+  p { color: var(--ink-soft); line-height: 1.75; }
+  fieldset { min-width: 0; }
+  fieldset + fieldset { margin-top: .75rem; }
+  .options p { margin-top: .55rem; font-size: .85rem; line-height: 1.5; min-block-size: 3em; }
+  legend { margin-bottom: .4rem; font-size: .875rem; font-weight: 560; }
+  fieldset div { display: flex; padding: 3px; background: var(--surface-muted); border-radius: 1rem; }
+  label { position: relative; display: flex; flex: 1; gap: .45rem; align-items: center; min-height: 44px; justify-content: center; cursor: pointer; font-size: .94rem; border-radius: .85rem; }
+  label { isolation: isolate; --choice-fill: var(--surface); transition: color var(--duration-fast) var(--motion-ui); }
+  @media (hover: hover) and (pointer: fine) {
+    label:hover, summary:hover { color: var(--accent); }
+  }
+  .options label:has(:checked) { color: var(--accent); background: var(--surface); box-shadow: 0 2px 5px #12283a15; font-weight: 620; }
+  .switches, noscript { grid-column: 1/-1; }
+  .switches { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: .85rem; }
+  .switches label { font-size: .9rem; justify-content: start; }
+  .switches input { width: 1rem; height: 1rem; cursor: pointer; accent-color: var(--accent); flex: none; }
+  .light { font-weight: 560; color: var(--accent); }
+  @media (min-width: 1200px) {
+    .switches:lang(zh) { grid-template-columns: repeat(6, auto); justify-content: space-between; }
+  }
+  details { margin-top: .7rem; border-block: 1px solid var(--line); }
+  details p { margin-bottom: 1rem; font-size: .94rem; }
+  dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .7rem; margin-bottom: 1rem; padding: .9rem; background: var(--surface-muted); border-radius: .95rem; }
+  dt { color: var(--muted); font-size: .85rem; }
+  dd { font-variant-numeric: tabular-nums; }
+  b { color: var(--accent); font-weight: 620; }
+  summary { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 560; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(svg) { flex: none; }
+  details[open] summary :global(svg) { rotate: 180deg; }
+  .shots { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; margin-bottom: 1rem; }
+  details:not([open]) .shots { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ms-appearance:has([value="gallery"]:checked):not(:has([value="off"]:checked)) .alternate {
+      transition: opacity var(--fade, var(--duration-travel)) var(--motion-ui);
+    }
+    .ms-appearance:has([value="reduced"]:checked) { --fade: var(--duration-press); }
+    .ms-appearance:has([value="controls"]:checked):has(:is([value="auto"],[value="full"]):checked) .glass {
+      transition: background-color var(--duration-base) var(--motion-ui), color var(--duration-base) var(--motion-ui),
+        backdrop-filter var(--duration-travel) var(--motion-ui);
+    }
+    .ms-appearance:has([value="controls"]:checked):has([value="reduced"]:checked) .glass {
+      transition: background-color var(--duration-press), color var(--duration-press);
+    }
+    .ms-appearance:has(:is([value="off"],[value="reduced"]):checked) label {
+      scale: none; transition: none;
+    }
+    .ms-appearance:has([value="navigation"]:checked):has(:is([value="auto"],[value="full"]):checked) .indicators::after {
+      transition: translate var(--duration-base) var(--motion-enter);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .glass { background: var(--ground); backdrop-filter: none; }
+    .glint { display: none; }
+  }
+  @supports not (backdrop-filter: blur(5px)) {
+    .glass { background: var(--ground); }
+    .glint { display: none; }
+  }
+  @media (max-width: 767px) {
+    .ms-appearance, .shots { grid-template-columns: minmax(0,1fr); }
+    .glass { padding: .6rem .9rem; }
+    .switches { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .options p { min-block-size: 0; }
+  }
+  @media (max-width: 520px) {
+    dl { grid-template-columns: 1fr; }
+    dl > div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+    .options label { font-size: .85rem; }
+  }
+</style>

@@ -1,0 +1,124 @@
+---
+import {
+  Archive, ArrowRight, BadgeCheck, Camera, CircleHelp, Download,
+  FolderOpen, HardDrive, KeyRound, Link2, Lock, Monitor, Palette, Plug, QrCode,
+  RefreshCw, Search, Settings2, Trash2, Users, Wifi, type LucideIcon
+} from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import type { Plugin } from '../../data/meowPlugins';
+import Screenshot from './Screenshot.astro';
+import PluginControls from './PluginControls.astro';
+import PluginPhoto from './PluginPhoto.astro';
+
+interface Props { lang: Lang; plugin: Plugin }
+const { lang, plugin } = Astro.props;
+const zh = lang === 'zh';
+type Step = [icon: LucideIcon, label: string, title: string, description: string];
+const steps: Record<string, Step[]> = {
+  assistant: [
+    [Users, zh ? '账号' : 'Accounts', zh ? '检查共享范围' : 'Review sharing', zh ? '新装时默认共享未识别账号的素材。只分享指定账号时，关闭此开关。' : 'Unrecognized accounts are shared by default. Turn that off to share selected accounts only.'],
+    [QrCode, zh ? '手机' : 'Phone', zh ? '同一局域网' : 'Same network', zh ? '允许监听后用 NikkiSync 扫码。一次性配对码默认 5 分钟有效，换码后旧码失效。' : 'Allow listening and scan in NikkiSync. A pairing code lasts five minutes by default. A new code cancels the previous one.'],
+    [Trash2, zh ? '删图' : 'Deletion', zh ? '手机申请，电脑确认' : 'PC approval required', zh ? '在「最近删除」核对文件和目录。电脑确认、手机在线核对后才会移入图库回收站。' : 'Check the file and folder under Recently deleted. A PC confirmation and online phone check precede moving to trash.'],
+    [Palette, zh ? '灵感' : 'Ideas', zh ? '穿搭灵感库' : 'Outfit ideas', zh ? '记录染色码、搭配码、分类和标签。电脑端每条最多附 5 张参考图。' : 'Save dye codes, outfit codes, categories and tags. Attach up to five reference pictures per idea on PC.']
+  ],
+  sync: [
+    [QrCode, zh ? '配对' : 'Pair', zh ? '一次性配对链接' : 'One-time link', zh ? '在同一局域网扫码或使用配对链接。配对码默认 5 分钟内有效。' : 'Scan or use the pairing link on the same network. The code lasts five minutes by default.'],
+    [Lock, zh ? '只读' : 'Read only', zh ? '图库变更通知' : 'Library notifications', zh ? '浏览列表、详情与媒体流，接收新增、更新和删除通知。设备无法写回图库。' : 'Read lists, details and media streams. Receive notifications of additions, updates and deletions. Devices cannot write back.'],
+    [KeyRound, zh ? '撤销' : 'Revoke', zh ? '撤销授权' : 'Revoke access', zh ? '下一次请求时授权失效，重新访问需再次配对。' : 'The next request loses access. Pair again to resume browsing.']
+  ],
+  'cross-share': [
+    [KeyRound, zh ? '初次配对' : 'First pairing', zh ? '口令配对' : 'Pair with a code', zh ? '选择照片或录屏，只把口令交给本次接收方，核对设备后再分享。' : 'Choose photos or clips, give the code only to the recipient and verify their device.'],
+    [Link2, zh ? '再次分享' : 'Send again', zh ? '已配对设备' : 'Known device', zh ? '选中已经配对的接收方，连接成功后直传，无需再次提供口令。' : 'Choose a paired recipient. Once connected, send directly without a new code.']
+  ],
+  cube: [
+    [FolderOpen, zh ? '网页相册' : 'Web album', zh ? '月夜合影' : 'Moonlit portrait', zh ? '授权网页后，可在暖立方中浏览和管理选定照片。' : 'After authorization, open selected photos in NikkiCube.'],
+    [Camera, zh ? '参数图' : 'Camera card', '50 mm · ƒ/2.8', zh ? '选择有拍摄数据的游戏原片，解析参数后生成图片。' : 'Select an original with camera settings to generate a shareable image.']
+  ],
+  cleaner: [
+    [HardDrive, zh ? '空间分析' : 'Disk use', zh ? '大目录与近期变化' : 'Large folders and changes', zh ? '扫描系统盘，比较各目录的磁盘占用，查看近期增长的文件。' : 'Compare system drive folders and inspect recent growth.'],
+    [Archive, zh ? '清理与备份' : 'Backups', zh ? '先核对路径' : 'Check paths first', zh ? '核对扫描范围与文件用途。先备份需要保留的文件或旧驱动，再确认操作。' : 'Review the results and purpose of each file. Back up important files or old drivers before confirming.']
+  ],
+  doctor: [
+    [Monitor, zh ? '系统' : 'System', zh ? '安装与签名' : 'Installation and signature', zh ? '核对 Windows 版本与激活状态、程序签名和包摘要。' : 'Check the Windows version, activation status, app signature and package digest.'],
+    [Settings2, zh ? '界面' : 'UI', zh ? '显示与布局' : 'Display and layout', zh ? '定位破图、空白浮层、横向溢出和玻璃折射问题。' : 'Check for broken images, blank overlays, horizontal overflow and glass rendering issues.'],
+    [Plug, zh ? '插件' : 'Plugins', zh ? '加载与停用' : 'Plugin loading', zh ? '查看异常插件、停用原因和未签名扩展。' : 'Identify failed or unsigned plugins and reasons for deactivation.'],
+    [Wifi, zh ? '网络' : 'Network', zh ? '官方服务连通性' : 'Service connectivity', zh ? '查看请求耗时和失败原因，按报告建议排查问题。' : 'Inspect request times and failure reasons, then follow the recommended steps.']
+  ],
+  market: [
+    [Search, zh ? '查找' : 'Find', zh ? '足迹地图' : 'Footprint Map', 'nikki.map · 1.0.2'],
+    [BadgeCheck, zh ? '验签' : 'Verify', zh ? '市场认证' : 'Market signature', zh ? '区分市场认证、作者签名和未签名，核对来源和申请的权限。' : 'Distinguish market, author and unsigned packages. Check the source and permissions.'],
+    [CircleHelp, zh ? '确认' : 'Review', zh ? '等待确认' : 'Awaiting confirmation', zh ? '核对名称和版本。确认安装后重新加载窗口。' : 'Review the name and version. The window reloads after confirmation.'],
+    [RefreshCw, zh ? '升级' : 'Update', zh ? '保留原设置' : 'Settings retained', zh ? '兼容的更高版本可覆盖升级。保留启用状态、设置和私有文件，部分网络授权需重审。' : 'An in-place update retains settings, data and enabled status. Some network permissions need review.']
+  ],
+  updates: [
+    [Download, zh ? '内置' : 'Built-in', 'AtomGit', zh ? '默认来源。停用或卸载选中的更新源插件后也会回到这里。' : 'The default feed returns when you disable or remove the selected provider.'],
+    [Link2, zh ? '自定义' : 'Custom', 'HTTPS · latest.yml', zh ? '填写可信的公开地址。来源只提供版本信息，安装包仍由客户端核验。' : 'Use a trusted public feed. The client still verifies the installer.']
+  ]
+};
+const items = steps[plugin.id];
+const usage = [
+  [zh ? '大文件' : 'Large files', 18],
+  [zh ? '缓存' : 'Caches', 8],
+  [zh ? '旧驱动' : 'Old drivers', 2]
+] as const;
+---
+<div class="steps">
+  <PluginControls name={plugin.id + '-step'} panels label={plugin.name[lang]} options={items.map(([, name], i) => [String(i+1), name])} />
+  {plugin.id === 'sync' && <div class="sync"><Screenshot lang={lang} shot="sync" sizes="(min-width: 768px) 460px, 90vw" /></div>}
+  {(plugin.id === 'assistant' || plugin.id === 'cross-share') && (
+    <div class="devices" aria-hidden="true">
+      <div class="desktop"><PluginPhoto sample="04" /></div>
+      {plugin.id === 'assistant' ? <Wifi size={24} /> : <ArrowRight size={24} />}
+      <div class="phone"><PluginPhoto sample={plugin.id === 'assistant' ? '06' : '04'} /></div>
+    </div>
+  )}
+  {plugin.id === 'cube' && <div class="web"><PluginPhoto sample="04" /><span>50 mm · ƒ/2.8</span></div>}
+  {plugin.id === 'cleaner' && (
+    <div class="disk">
+      <strong><HardDrive size={17} aria-hidden="true" />{zh ? '示例磁盘占用' : 'Sample disk use'}</strong>
+      {usage.map(([title, size]) => (
+        <div><span>{title}</span><meter min="0" max="18" value={size} aria-label={title} /><b>{size} GB</b></div>
+      ))}
+    </div>
+  )}
+  <div aria-live="polite">
+    {items.map(([Icon, , heading, copy], i) => (
+      <div class="step" data-step={i + 1} id={'ms-' + plugin.id + '-step-' + (i + 1)}>
+        <div><Icon size={22} aria-hidden="true" /><strong>{heading}</strong></div>
+        <p>{copy}</p>
+      </div>
+    ))}
+  </div>
+</div>
+<style>
+  .disk { display: grid; gap: .65rem; margin-block: 1.25rem; font-size: .9rem; }
+  .disk strong { display: flex; gap: .45rem; align-items: center; font-weight: 600; }
+  .disk > div { display: grid; grid-template-columns: 5rem minmax(0,1fr) 3.6rem; gap: .65rem; align-items: center; }
+  .disk b { text-align: end; font-weight: 550; font-variant-numeric: tabular-nums; }
+  .disk meter { width: 100%; height: 1.1rem; }
+  .disk meter::-webkit-meter-optimum-value { background: var(--accent); }
+  .disk meter::-moz-meter-bar { background: var(--accent); }
+  .steps:not(:has([value="1"]:checked)) [data-step="1"],
+  .steps:not(:has([value="2"]:checked)) [data-step="2"],
+  .steps:not(:has([value="3"]:checked)) [data-step="3"],
+  .steps:not(:has([value="4"]:checked)) [data-step="4"],
+  .steps:has([value="1"]:checked) .web > span:last-child { display: none; }
+  .step { margin: .75rem 0 0; padding: .95rem 1rem; background: var(--accent-soft); border-radius: .85rem; }
+  .steps > [aria-live] { display: flow-root; overflow-clip-margin: 4px; }
+  .step > div { display: flex; gap: .65rem; align-items: center; color: var(--accent); }
+  .step :global(svg) { flex: none; }
+  p { margin-top: .45rem; font-size: .93rem; line-height: 1.65; color: var(--ink-soft); }
+  .sync, .web { position: relative; margin-top: .75rem; width: 100%; }
+  .web { aspect-ratio: 16/9; border-radius: .8rem; overflow: hidden; }
+  .web > span:last-child { position: absolute; inset: auto .8rem .8rem auto; background: #11283ada; color: white; padding: .45rem .7rem; border-radius: .45rem; }
+  .devices { display: flex; align-items: center; justify-content: center; gap: 5%; color: var(--accent); margin-block: 1rem; }
+  .devices > div { overflow: hidden; border: .25rem solid #202b38; border-radius: .65rem; box-shadow: var(--shadow-card); }
+  .desktop { width: 51%; aspect-ratio: 16/10; }
+  .phone { width: 19%; aspect-ratio: 9/16; }
+  @media (prefers-reduced-motion: no-preference) {
+    .devices :global(svg) { transition: translate var(--duration-base) var(--motion-enter); }
+    .steps:has([value="2"]:checked) .devices :global(svg) { translate: calc(5px * var(--motion-distance)); }
+    .web > span:last-child { transition: opacity var(--duration-fast), translate var(--duration-base) var(--motion-enter); }
+    @starting-style { .web > span:last-child { opacity: .45; translate: 0 calc(4px * var(--motion-distance)); } }
+  }
+</style>

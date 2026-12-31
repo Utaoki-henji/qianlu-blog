@@ -1,0 +1,58 @@
+---
+import { Maximize2 } from 'lucide-react';
+import { assets, screens, type Screen } from '../../data/meow';
+import type { Lang } from '../../i18n/ui';
+
+interface Props { shot: Screen; lang: Lang; first?: boolean; sizes?: string }
+const { shot, lang, first = false, sizes = '(min-width: 1024px) 540px, (min-width: 768px) 430px, 90vw' } = Astro.props;
+const full = assets + shot + '.webp';
+const installer = shot.startsWith('install-') || shot.startsWith('uninstall-');
+const alt = lang === 'zh'
+  ? `喵星图 3.0.1 预览界面 · ${screens[shot].zh}`
+  : `MeowStarMap 3.0.1 preview in Chinese · ${screens[shot].en}`;
+---
+<a href={full} class="ms-shot" data-screenshot={shot}
+   aria-label={`${lang === 'zh' ? '放大' : 'Enlarge'} ${alt}`} data-preview-cover={first || undefined}>
+  <img src={full} alt={alt} width={installer ? 980 : 1440} height={installer ? 680 : 900}
+    srcset={`${assets}${shot}-720.webp 720w, ${full} ${installer ? 980 : 1440}w`} sizes={sizes}
+    loading={first ? 'eager' : 'lazy'} decoding="async" fetchpriority={first ? 'high' : 'auto'} />
+  <span aria-hidden="true"><Maximize2 size={16} /></span>
+</a>
+<style>
+  .ms-shot {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: clamp(.8rem, 1.5vw, 1.4rem);
+    background: var(--surface-muted);
+    box-shadow: 0 0 0 1px var(--line), 0 16px 38px -22px rgb(12 30 57 / 30%);
+    cursor: zoom-in;
+  }
+  img { display: block; width: 100%; height: auto; transition: scale var(--duration-travel) var(--motion-enter); }
+  span {
+    position: absolute;
+    bottom: .7rem;
+    right: .7rem;
+    display: grid;
+    width: 2.15rem;
+    height: 2.15rem;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(16 23 37 / 70%);
+    color: white;
+    backdrop-filter: blur(12px);
+    transition: background-color var(--duration-fast) var(--motion-ui);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ms-shot:hover span { background-color: var(--accent); }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .ms-shot:hover img { scale: 1.025; }
+  }
+  .ms-shot:focus-visible span { background-color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    span :global(svg) { transition: scale var(--duration-base) var(--motion-enter); }
+    .ms-shot:is(:hover, :focus-visible) :global(svg) { scale: 1.12; }
+    .ms-shot:is(:active, [data-kb-press]) :global(svg) { scale: .9; transition-duration: var(--duration-press); }
+  }
+</style>

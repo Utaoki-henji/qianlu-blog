@@ -1,0 +1,115 @@
+---
+import { ArrowRight, ArrowUpRight, BookOpen, Camera } from 'lucide-react';
+import { TOOLS } from '../data/tools';
+import { ui, type Lang } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+import type { Photo, SitePost } from '../lib/content';
+import { postLabel, readingMinutes } from '../lib/format';
+import PhotoPicture from './portfolio/PhotoPicture';
+
+interface Props {
+  lang: Lang;
+  photo?: Photo;
+  photoHref: string;
+  photoTitle: string;
+  post?: SitePost;
+}
+
+const { lang, photo, photoHref, photoTitle, post } = Astro.props;
+const t = ui[lang];
+const postHref = localizePath(post ? `/posts/${post.slug}/` : '/posts/', lang);
+---
+
+<div class="mt-6" data-site-guide>
+  <section aria-labelledby="about-projects-title" data-about-projects>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+      <h2 id="about-projects-title" class="about-section-heading">{t.about.projectsTitle}</h2>
+      <a data-guide="tools" href={localizePath('/tools/', lang)}
+        class="motion-link inline-flex min-h-11 items-center gap-2 font-medium text-accent">
+        {t.home.allTools}<ArrowRight size={18} aria-hidden="true" />
+      </a>
+    </div>
+    <div class="grid gap-4 md:grid-cols-3 lg:gap-6">
+      {TOOLS.map(tool => {
+        const project = t.about.projects[tool.slug];
+        const external = tool.website ?? (tool.slug === 'flashgaze' ? tool.repoUrl : undefined);
+        const Arrow = external ? ArrowUpRight : ArrowRight;
+        return (
+          <a data-about-project={tool.slug} data-preview-link={!external || undefined}
+            href={external ?? localizePath(`/tools/${tool.slug}/`, lang)}
+            target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
+            class="card card-lift group grid min-w-0 items-center gap-4 p-4 min-[480px]:grid-cols-[35%_1fr] md:block">
+            <span data-image-frame data-preview-cover class="block aspect-video overflow-hidden rounded-btn bg-surface-muted md:mb-4">
+              <img src={tool.cover} alt="" class="size-full object-cover" loading="lazy" decoding="async" />
+            </span>
+            <div class="min-w-0">
+              <h3 class="flex items-center justify-between gap-2 font-semibold tracking-tight group-hover:text-accent lg:text-lg">
+                <span data-preview-title>{project.name}</span><Arrow className="size-5 shrink-0 text-accent" aria-hidden="true" />
+              </h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{project.desc}</p>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+  <section class="mt-8" aria-labelledby="site-guide-title">
+    <h2 id="site-guide-title" class="about-section-heading mb-4">{t.about.guide.title}</h2>
+    <div class="grid gap-4 md:grid-cols-[1.22fr_1fr] lg:gap-6">
+      <a data-guide="photo" href={photoHref}
+        class="card card-lift isolate flex min-h-64 min-w-0 items-end overflow-hidden bg-slate-800 text-white">
+        <span data-image-frame class="guide-frame absolute inset-0 -z-10">
+          {photo && (
+            <PhotoPicture variant={photo.sizes['2k']} alt="" className="size-full object-cover" decoding="async" />
+          )}
+        </span>
+        <div class="guide-caption flex w-full items-end justify-between gap-3 px-5 pb-5 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
+          <div>
+            <span class="flex items-center gap-2 text-sm font-medium">
+              <Camera className="size-5" aria-hidden="true" />{t.about.guide.photography}
+            </span>
+            <h3 class="mt-2 text-balance text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl">{photoTitle}</h3>
+          </div>
+          <span class="grid size-10 shrink-0 place-items-center rounded-full border border-white/50">
+            <ArrowRight className="size-5" aria-hidden="true" />
+          </span>
+        </div>
+      </a>
+
+      <a data-guide="post" href={postHref} data-preview-link={!!post || undefined} class="card card-lift guide-article flex min-w-0 flex-col justify-between gap-6 p-5 sm:p-6 lg:p-7">
+        <div class="flex items-start gap-2 text-sm font-medium text-accent">
+          <BookOpen className="size-5 shrink-0" aria-hidden="true" />
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{post?.category || t.posts.title}</span>
+            {post && <span class="text-muted">{postLabel(lang, 'readingTimeShort', { minutes: readingMinutes(post.body, post.bodyLang) })}</span>}
+          </div>
+          <ArrowRight className="ms-auto size-5 shrink-0" aria-hidden="true" />
+        </div>
+        <h3 data-preview-title={!!post || undefined} class="text-balance text-xl font-semibold leading-snug tracking-tight lg:text-2xl">
+          {post?.title ?? t.home.viewAllPosts}
+        </h3>
+      </a>
+    </div>
+  </section>
+</div>
+
+<style>
+  [data-about-project] [data-image-frame][data-image-error] { display: none; }
+  [data-about-project] [data-image-error] + div { grid-column: 1 / -1; }
+  /* 无作品或首图失效时只显示装饰背景，不改变作品集数据。 */
+  .guide-frame[data-image-error] :global(img) { display: none; }
+  .guide-frame:not(:has(img)), .guide-frame[data-image-error] {
+    background: center / cover url('/bg/day.webp');
+  }
+  :global(.dark) .guide-frame:not(:has(img)), :global(.dark) .guide-frame[data-image-error] {
+    background-image: url('/bg/night.webp');
+  }
+  .guide-caption {
+    padding-top: 5rem;
+    background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 58%) 5rem, rgb(0 0 0 / 80%));
+  }
+  .guide-article {
+    background: linear-gradient(115deg, var(--accent-soft), var(--surface-muted));
+    border-color: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  }
+</style>

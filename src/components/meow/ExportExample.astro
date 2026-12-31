@@ -1,0 +1,46 @@
+---
+import { ArrowDown, FileImage } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const album = zh ? '风景照' : 'Scenery';
+const original = zh ? '花海' : 'Flowers';
+const options = [
+  { key: 'name', label: zh ? '保留原名' : 'Original name', template: '{name}{ext}', name: original },
+  { key: 'album', label: zh ? '相册与日期' : 'Album and date', template: '{album}_{date}_{name}{ext}', name: album + '_20261216_' + original }
+];
+---
+<fieldset data-export-example>
+  <legend>{zh ? '试试导出文件名' : 'Preview the exported file name'}</legend>
+  <div class="presets">
+    {options.map((item, i) => (
+      <label><input type="radio" name="ms-filename" value={item.key} checked={i === 1} />{item.label}</label>
+    ))}
+  </div>
+  <label><input type="checkbox" name="ms-duplicate" />{zh ? '目标目录已有同名文件' : 'The name is already taken'}</label>
+  <div aria-live="polite">
+    {options.map(item => (
+      <div class={item.key}>
+        <code>{item.template}</code>
+        <ArrowDown size={18} aria-hidden="true" />
+        <strong><FileImage size={18} aria-hidden="true" /><span>{item.name}<span class="suffix"> (1)</span>.jpg</span></strong>
+      </div>
+    ))}
+  </div>
+</fieldset>
+<style>
+  fieldset { min-width: 0; padding: .35rem 1rem 1rem; border: 1px solid var(--line); border-radius: 1rem; margin: .4rem 0 1.3rem; }
+  legend { padding-inline: .35rem; font-size: .97rem; font-weight: 580; }
+  label, strong { display: flex; align-items: center; gap: .5rem; }
+  label { min-height: 44px; font-size: .93rem; cursor: pointer; color: var(--ink-soft); }
+  input { accent-color: var(--accent); width: 1rem; height: 1rem; flex: none; cursor: pointer; }
+  .presets { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+  .name, .album { display: grid; justify-items: center; gap: .5rem; text-align: center; border-radius: .8rem; margin-top: .4rem; padding: 1rem .75rem; background: var(--surface-muted); }
+  fieldset:has([value="name"]:checked) .album,
+  fieldset:has([value="album"]:checked) .name,
+  fieldset:not(:has([name="ms-duplicate"]:checked)) .suffix { display: none; }
+  code, strong { max-width: 100%; overflow-wrap: anywhere; }
+  code { font-size: .87rem; color: var(--ink-soft); }
+  strong { font-weight: 570; color: var(--accent); }
+  strong :global(svg) { flex: none; }
+</style>

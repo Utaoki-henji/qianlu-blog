@@ -1,0 +1,206 @@
+---
+import { Check, MapPin, Trash2 } from 'lucide-react';
+import type { Lang } from '../../i18n/ui';
+import PluginControls from './PluginControls.astro';
+import PluginPhoto from './PluginPhoto.astro';
+import Radio from './Radio.astro';
+
+interface Props { lang: Lang; id: string }
+const { lang, id } = Astro.props;
+const zh = lang === 'zh';
+// Example scores, locations and photo counts from the standalone walkthrough.
+const photos = [['02', 92], ['01', 86], ['06', 74], ['04', 68]] as const;
+const places = [
+  { key: 'florawish', name: zh ? '花愿镇' : 'Florawish', time: '16:20', sample: '06' },
+  { key: 'breezy', name: zh ? '微风绿野' : 'Breezy Meadow', time: '07:40', sample: '02' }
+];
+const month = [0,3,2,0,1,7,0,2,5,0,0,4,6,1,0,4,0,2,3,1,2,5,0,0,1,2,0,0,0,0,0];
+const year = [18,32,24,21,38,41,27,39,28,19,43,51];
+---
+{id === 'flashgaze' && (
+  <div class="score">
+    <div class="result">
+      <b>{zh ? '独立包入选线' : 'Signed ZIP cutoff'}</b>
+      <output data-score-count aria-live="polite">
+        {zh ? '入选 ' : 'Selected '}
+        <span class="low">3</span><span class="mid">2</span><span class="high">1</span> / 4
+      </output>
+    </div>
+    <PluginControls name="score" label={zh ? '入选线' : 'Score cutoff'} initial="80"
+      options={['70','80','90'].map(value => [value, value + (zh ? ' 分' : ' pts')])} />
+    <div class="strip">
+      {photos.map(([sample, value]) => (
+        <div class="shot">
+          <div><PluginPhoto sample={sample} /></div>
+          <span><Check size={16} aria-label={zh ? '入选' : 'Selected'} />{value}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+{id === 'dedup' && (
+  <div class="compare" role="group" aria-label={zh ? '选择保留的照片' : 'Choose a photo to keep'}>
+    {['01', '02'].map((sample, i) => (
+      <label>
+        <Radio name="ms-keep" value={sample} checked={i === 0} />
+        <span class="still"><PluginPhoto sample={sample} /></span>
+        <span>{i ? 'B' : 'A'}
+          <span class="kept"><Check size={16} aria-hidden="true" />{zh ? '保留' : 'Keep'}</span>
+          <span class="recycle"><Trash2 size={15} aria-hidden="true" />{zh ? '待回收' : 'To trash'}</span>
+        </span>
+      </label>
+    ))}
+  </div>
+)}
+{id === 'tools' && (
+  <div class="collage">
+    <PluginControls name="collage" label={zh ? '拼图版式' : 'Layout'} options={[['split', zh ? '并肩画报' : 'Side by side'], ['stack', zh ? '长图' : 'Stacked']]} />
+    <div class="pair">
+      {['split', 'stack'].map(layout => (
+        <div class={layout} aria-hidden="true"><PluginPhoto sample="06" /><PluginPhoto sample="04" /></div>
+      ))}
+      <span data-watermark>INFINITY NIKKI · {zh ? '喵星图' : 'MeowStarMap'}</span>
+    </div>
+    <PluginControls name="watermark" label={zh ? '水印' : 'Watermark'} initial="on" options={[['off', zh ? '隐藏水印' : 'Hide watermark'], ['on', zh ? '显示水印' : 'Show watermark']]} />
+  </div>
+)}
+{id === 'footprints' && (
+  <div class="places">
+    <div class="map" data-ms-selector="pin" role="group" aria-label={zh ? '点选示意地图上的拍摄点' : 'Choose a pin on the sample map'}>
+      <svg viewBox="0 0 410 155" preserveAspectRatio="none" aria-hidden="true">
+        <rect width="410" height="155" fill="#e2e9cf"/>
+        <path d="M0 0H92Q72 38 44 36T0 89ZM204 0H410V101Q334 71 304 42T204 0M0 115Q29 138 64 123T187 155H0Z" fill="#bcd9b8"/>
+        <path d="M80 -12C186 14 97 82 196 89S318 57 416 104" fill="none" stroke="#82becf" stroke-width="17"/>
+        <path d="M-20 81L119 55Q172 41 201 65L264 116L423 124M221 -8L263 116L250 180M46 21L104 147" fill="none" stroke="#fffaf1" stroke-width="6"/>
+        <path d="M66 57l-12 -30m42 20l14 -25M277 99l11 -28m10 29l16 -23m-18 57l12 15" fill="none" stroke="#b59471" stroke-width="10"/>
+      </svg>
+      {places.map((place, i) => (
+        <label>
+          <Radio name="ms-location" value={place.key} checked={!i} controls={'ms-place-' + place.key} />
+          <MapPin size={18} aria-hidden="true" />{place.name}
+        </label>
+      ))}
+    </div>
+    <div aria-live="polite">
+      {places.map(place => (
+        <div class="location" data-place={place.key} id={'ms-place-' + place.key}>
+          <div><PluginPhoto sample={place.sample} /></div>
+          <span><b>{place.name}</b>{zh ? '游戏时间 ' : 'Game time '}{place.time}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+{id === 'yearbook' && (
+  <div class="report">
+    <PluginControls name="report" panels label={zh ? '时光绘卷示例' : 'Sample report'}
+      options={[['month', zh ? '12 月' : 'Dec'], ['year', zh ? '全年' : 'Year'], ['cover', zh ? '年度封面' : 'Cover']]} />
+    <div aria-live="polite">
+      {[month, year].map((data, index) => (
+        <div data-trend={index ? 'year' : 'month'} id={index ? 'ms-report-year' : 'ms-report-month'}>
+          <div class="result">
+            <b>{index ? (zh ? '每月拍摄量' : 'Monthly totals') : (zh ? '每日拍摄量' : 'Daily totals')}</b>
+            <span>{data.reduce((a,b) => a+b)}{zh ? ' 项' : ' items'}</span>
+          </div>
+          <div class="bars" role="img" aria-label={data.map((v,i) => (i+1) + (index ? (zh ? ' 月 ' : ' mo. ') : (zh ? ' 日 ' : ' d. ')) + v).join(', ')}>
+            {data.map((value, i) => <i class:list={{ peak: value === Math.max(...data) }}
+              style={'height:' + value / Math.max(...data) * 100 + '%;--order:' + i / (data.length - 1)} />)}
+          </div>
+          <div class="result">
+            <span>{index ? (zh ? '1 月' : 'Jan') : '1'}</span>
+            <b>{index ? (zh ? '12 月最多 · 51 项' : 'Peak in Dec · 51') : (zh ? '6 日最多 · 7 项' : 'Peak on Dec 6 · 7')}</b>
+            <span>{index ? (zh ? '12 月' : 'Dec') : '31'}</span>
+          </div>
+        </div>
+      ))}
+      <div data-cover id="ms-report-cover">
+        <PluginPhoto sample="06" />
+        <b>{zh ? '奇迹周刊' : 'Miraland'}</b>
+        <span>{zh ? '年度关键词 · 漫游' : 'My year of wandering'}</span>
+      </div>
+    </div>
+  </div>
+)}
+<style>
+  .result, .location { display: flex; align-items: center; justify-content: space-between; gap: .45rem; color: var(--ink-soft); font-size: .93rem; }
+  .result { margin-block: .45rem; font-variant-numeric: tabular-nums; }
+  .report > [aria-live], .places > [aria-live] { display: flow-root; }
+  [data-score-count] span { display: inline-block; font-variant-numeric: tabular-nums; }
+  b, output { color: var(--accent); font-weight: 630; }
+  .strip, .compare { display: grid; gap: .45rem; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .strip { grid-template-columns: repeat(4, minmax(0,1fr)); margin-top: .85rem; gap: .3rem; }
+  .shot { padding: .15rem; border-radius: .8rem; color: var(--accent); background: var(--accent-soft); }
+  .shot > div, .still { border-radius: .65rem; overflow: hidden; aspect-ratio: 9/16; }
+  .shot span, .compare span:not(.still) { display: flex; align-items: center; justify-content: center; gap: .26rem; min-height: 2.25rem; font-size: .9rem; font-weight: 620; }
+  .score:not(:has([value="70"]:checked)) .low,
+  .score:not(:has([value="80"]:checked)) .mid,
+  .score:not(:has([value="90"]:checked)) .high { display: none; }
+  .shot:last-child,
+  .score:not(:has([value="70"]:checked)) .shot:nth-child(3),
+  .score:has([value="90"]:checked) .shot:nth-child(2) { background: var(--surface-muted); color: var(--muted); --tick: none; --opacity: .48; }
+  .shot :global(svg) { display: var(--tick, block); }
+  .shot > div { opacity: var(--opacity, 1); }
+  .compare label { position: relative; padding: .27rem; background: var(--surface-muted); color: var(--muted); border-radius: .95rem; cursor: pointer; }
+  .compare label:has(:checked) { box-shadow: 0 0 0 2px var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .compare label:has(:checked) .recycle, .compare label:not(:has(:checked)) .kept { display: none; }
+  .compare label :global(input), .map label :global(input) { z-index: 1; }
+  .still { display: block; aspect-ratio: 3 / 4; }
+  .pair { position: relative; height: clamp(13rem,22vw,17rem); margin-block: .65rem; border-radius: .8rem; overflow: hidden; }
+  .pair > div { display: grid; position: absolute; inset: 0; gap: .3rem; background: var(--surface); }
+  .split { grid-template-columns: 1fr 1fr; }
+  .stack { grid-template-rows: 1fr 1fr; clip-path: inset(0 0 100%); }
+  .collage:has([value="stack"]:checked) .stack { clip-path: inset(0); }
+  [data-watermark], [data-cover] span { position: absolute; bottom: .65rem; right: .7rem; padding: .3rem .6rem; background: #15243bd6; color: white; font-size: .8rem; border-radius: .4rem; }
+  .collage:has([value="off"]:checked) [data-watermark] { display: none; }
+  .map { position: relative; height: 10rem; border-radius: 1rem; overflow: hidden; }
+  .map > svg { position: absolute; width: 100%; height: 100%; }
+  .map label { position: absolute; display: flex; align-items: center; gap: .2rem; padding: .4rem .65rem; min-height: 44px; cursor: pointer; border-radius: .75rem; box-shadow: 0 1px 7px #1233; font-weight: 600; font-size: .89rem; background: var(--surface); }
+  .map label:first-of-type { top: 15%; left: 9%; }
+  .map label:last-child { bottom: 13%; right: 8%; }
+  .map label:has(:checked) { color: var(--on-accent); background: var(--accent); }
+  .location { justify-content: start; gap: 1rem; margin-top: .85rem; }
+  .location > div { width: 28%; aspect-ratio: 4/5; max-width: 6.5rem; overflow: hidden; border-radius: .65rem; }
+  .location b { display: block; margin-bottom: .25rem; font-size: 1.05rem; }
+  .places:has([value="florawish"]:checked) [data-place="breezy"],
+  .places:has([value="breezy"]:checked) [data-place="florawish"],
+  .report:not(:has([value="month"]:checked)) [data-trend="month"],
+  .report:not(:has([value="year"]:checked)) [data-trend="year"],
+  .report:not(:has([value="cover"]:checked)) [data-cover] { display: none; }
+  [data-trend] { padding: .5rem .2rem 0; }
+  .bars { display: flex; align-items: end; gap: .22rem; height: 9rem; border-bottom: 1px solid var(--line-strong); }
+  .bars i { flex: 1; border-radius: .28rem .28rem 0 0; background: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
+  .bars .peak { background: var(--accent); }
+  [data-cover] { width: min(78%, 14rem); aspect-ratio: 3/4; position: relative; margin: 1rem auto 0; text-align: center; box-shadow: var(--shadow-card); }
+  [data-cover] b { position: absolute; inset: 0 0 auto; padding: .45rem 0 1rem; font: bold 2rem/1.4 Georgia, serif; color: white; background: linear-gradient(#110c27b8,transparent); text-shadow: 0 1px 3px #17233b; }
+  [data-cover] span { left: .7rem; }
+  @media (forced-colors: active) { .bars i { background: CanvasText; } .bars .peak { background: Highlight; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .stack { transition: clip-path var(--duration-base) var(--motion-enter); }
+    .shot, .compare label, .map label {
+      transition: color var(--duration-fast) var(--motion-ui), background-color var(--duration-fast) var(--motion-ui),
+        box-shadow var(--duration-fast) var(--motion-ui), scale var(--duration-fast) var(--motion-ui);
+    }
+    :is(.compare, .map) label:has(:active) { scale: .985; transition-duration: var(--duration-press); }
+    .still :global([data-ms-photo]) { transition: scale var(--duration-image) var(--motion-enter); }
+    @media (hover: hover) and (pointer: fine) {
+      .compare label:hover .still :global([data-ms-photo]) { scale: 1.025; }
+      .map label:not(:has(:checked)):hover :global(svg) { translate: 0 calc(-2px * var(--motion-distance)); }
+    }
+    .shot > div { transition: opacity var(--duration-base) var(--motion-ui); }
+    .map label :global(svg) { transition: translate var(--duration-base) var(--motion-enter); }
+    .map label:has(:checked) :global(svg) { translate: 0 calc(-2px * var(--motion-distance)); }
+    .bars i {
+      transform-origin: bottom;
+      transition: scale var(--duration-base) var(--motion-enter) calc(var(--duration-step) * var(--order));
+    }
+    .shot :global(svg), .compare .kept, .compare .recycle, [data-score-count] span, [data-watermark] {
+      transition: translate var(--duration-fast) var(--motion-enter), opacity var(--duration-fast) var(--motion-ui);
+    }
+    @starting-style {
+      .bars i { scale: 1 .15; }
+      .shot :global(svg), .compare .kept, .compare .recycle, [data-score-count] span, [data-watermark] {
+        opacity: .4; translate: 0 calc(4px * var(--motion-distance));
+      }
+    }
+  }
+</style>

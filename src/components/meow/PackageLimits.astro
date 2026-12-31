@@ -1,0 +1,50 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const items = [
+  { name: zh ? 'ZIP 包' : 'ZIP package', before: 20 },
+  { name: zh ? '单个文件' : 'Individual file', before: 20 },
+  { name: zh ? '解压总量' : 'Total extracted', before: 100 },
+  { name: zh ? '市场指定安装包下载' : 'Eligible market downloads', before: 20 }
+];
+---
+<figure>
+  <figcaption>
+    <strong>{zh ? '插件包容量上限' : 'Plugin size limits'}</strong>
+    <span><i></i>3.0.0</span>
+    <span><i></i>3.0.1 {zh ? '源码' : 'source'}</span>
+  </figcaption>
+  {items.map(item => (
+    <div>
+      <b>{item.name}</b>
+      {[item.before, 200].map((value, i) => (
+        <div class="bar">
+          <span class="sr-only">{i === 0 ? '3.0.0' : '3.0.1'} </span>
+          <i style={`--size:${value / 2}%`}></i>{value} MB
+        </div>
+      ))}
+    </div>
+  ))}
+  <p>{zh ? '仅指定的市场安装包可使用更高的下载上限。普通网络响应仍限 20 MB。' : 'Only designated market packages qualify for the larger downloads. Regular responses still have a 20 MB limit.'}</p>
+</figure>
+<style>
+  figure { margin: .6rem 0 1.3rem; padding: clamp(.8rem, 2vw, 1.4rem); background: var(--surface-muted); border-radius: 1rem; }
+  p { margin-top: 1rem; color: var(--muted); font-size: .87rem; line-height: 1.6; }
+  figcaption, figcaption span { display: flex; align-items: center; flex-wrap: wrap; }
+  figcaption { gap: .5rem 1.15rem; }
+  figcaption strong { margin-right: auto; font-weight: 620; }
+  figcaption span { gap: .4rem; font-size: .86rem; }
+  i { display: block; height: .55rem; border-radius: 5rem; background: var(--muted); width: .55rem; }
+  figcaption span:last-child i, .bar:last-child i { background: var(--accent); }
+  figure>div { display: grid; grid-template-columns: minmax(6.2rem, 24%) minmax(0,1fr); margin-top: 1.15rem; gap: .15rem .8rem; align-items: center; }
+  b { grid-row: span 2; font-weight: 540; font-size: .92rem; }
+  .bar { display: grid; grid-template-columns: 1fr 4rem; gap: .65rem; align-items: center; text-align: right; font-size: .83rem; font-variant-numeric: tabular-nums; }
+  .bar i { width: var(--size); }
+  @media (max-width: 540px) {
+    figure>div { grid-template-columns: 1fr; }
+    figcaption strong { width: 100%; }
+    b { grid-row: auto; }
+  }
+  @media (forced-colors: active) { i { border: 2px solid CanvasText; } .bar:last-child i, figcaption span:last-child i { border-color: Highlight; } }
+</style>

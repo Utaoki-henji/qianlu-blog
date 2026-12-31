@@ -1,0 +1,166 @@
+---
+import { ArrowRight, Check, Crop } from 'lucide-react';
+import type { Lang } from '../i18n/ui';
+import PluginPhoto from './meow/PluginPhoto.astro';
+
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const frames = [
+  { sample: '01', label: zh ? 'A · 裙摆前方有闪光' : 'A · Sparkles across the dress' },
+  { sample: '02', label: zh ? 'B · 裙摆细节更清楚' : 'B · A clearer view of the dress' }
+];
+---
+
+<div data-project-flow="flashgaze" class="rounded-card bg-surface-muted p-4 sm:p-6">
+  <h3 class="text-lg font-semibold">{zh ? '连拍去重，试选一张做头像' : 'Pick one frame from a burst for your avatar'}</h3>
+  <p class="mt-1 text-sm leading-relaxed text-ink-soft">
+    {zh ? '切换两张样片，比较方形裁切。用技能包确认选片后，可导出独立的 JPEG，原图都保留。'
+        : 'Switch between the sample shots to compare square crops. Confirm your pick in the skill to export a JPEG and keep both originals.'}
+  </p>
+  <fieldset class="mt-5 min-w-0">
+    <legend class="sr-only">{zh ? '选择要预览的样片' : 'Select a frame to preview'}</legend>
+    <div class="frames">
+      {frames.map(({ sample, label }, index) => (
+        <label class="frame">
+          <PluginPhoto sample={sample} />
+          <input type="radio" name="avatar-frame" value={sample} checked={index === 0}
+            aria-label={label} aria-controls="avatar-preview" />
+          <span class="frame-id" aria-hidden="true">
+            {index === 0 ? 'A' : 'B'}<Check size={16} strokeWidth={3} />
+          </span>
+        </label>
+      ))}
+      <ArrowRight className="w-full max-w-7 self-center justify-self-center text-accent" aria-hidden="true" />
+      <div class="preview" id="avatar-preview" aria-live="polite">
+        {frames.map(({ sample, label }) => (
+          <span class="still absolute inset-0" data-frame={sample}>
+            <PluginPhoto sample={sample} />
+            <span class="sr-only">{zh ? '头像预览' : 'Avatar preview'} · {label}</span>
+          </span>
+        ))}
+        <span class="failure" hidden>{zh ? '样片加载失败，请切换样片。' : 'Frame unavailable. Try the other shot.'}</span>
+        <span class="crop" aria-hidden="true"><Crop size={14} />1∶1</span>
+      </div>
+    </div>
+  </fieldset>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-project-flow="flashgaze"]')) {
+    const preview = root.querySelector<HTMLElement>('#avatar-preview')!;
+    const stills = [...preview.querySelectorAll<HTMLElement>('[data-frame]')];
+    const failure = preview.querySelector<HTMLElement>('.failure')!;
+    const selected = () => root.querySelector<HTMLInputElement>('input:checked')!.value;
+    let version = 0;
+    // 两张原生图片直接叠放。只改变上层透明度，来回改选能从当前混合比例接续。
+    async function update(event?: Event) {
+      const request = ++version;
+      const frame = stills.find(item => item.dataset.frame === selected())!;
+      const image = frame.querySelector('img')!;
+      if (event?.type === 'change' && !image.complete) image.loading = 'eager';
+      preview.setAttribute('aria-busy', 'true');
+      try {
+        await image.decode();
+      } catch {
+        // 响应式图片在重新选择 srcset 后会中断旧解码，交给新候选的 load/error 收尾。
+        if (!image.complete) return;
+      }
+      if (request !== version) return;
+      failure.hidden = image.naturalWidth > 0;
+      if (failure.hidden) {
+        for (const item of stills) item.ariaHidden = String(item !== frame);
+      }
+      preview.removeAttribute('aria-busy');
+    }
+    for (const item of stills) {
+      item.ariaHidden = String(item.dataset.frame !== selected());
+      const sync = () => { if (item.dataset.frame === selected()) void update(); };
+      const image = item.querySelector('img')!;
+      image.addEventListener('error', sync);
+      image.addEventListener('load', sync);
+    }
+    root.addEventListener('change', update);
+    preview.dataset.enhanced = '';
+    window.addEventListener('pageshow', update);
+  }
+</script>
+
+<style>
+  .frames {
+    --gap: clamp(.42rem, 1.2vw, 1rem);
+    --radius: clamp(.55rem, 1vw, .9rem);
+    display: grid;
+    position: relative;
+    grid-template-columns: 1fr 1fr minmax(1rem, .25fr) 1.55fr;
+    gap: var(--gap);
+  }
+  .frames::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    grid-area: 1 / 1 / 2 / 2;
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+    pointer-events: none;
+  }
+  .frames:has(label:nth-child(2) :checked)::after { translate: calc(100% + var(--gap)) 0; }
+  .frame, .preview {
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    border-radius: var(--radius);
+    background: var(--line);
+  }
+  .frame { cursor: pointer; }
+  .frame input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    cursor: inherit;
+    scroll-margin-block: 6rem 1rem;
+  }
+  .frame:has(:focus-visible) { outline: 2px dashed var(--ink); outline-offset: 5px; }
+  .frame-id, .crop {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    position: absolute;
+    bottom: .4rem;
+    left: .4rem;
+    padding: .2rem .45rem;
+    font-size: .75rem;
+    font-weight: 650;
+    color: white;
+    background: rgb(0 0 0 / 70%);
+    border-radius: 2rem;
+    pointer-events: none;
+  }
+  .preview { aspect-ratio: 1; }
+  .failure:not([hidden]) {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: .5rem;
+    color: var(--ink); background: var(--surface); font-size: .8rem; text-align: center;
+  }
+  .failure:not([hidden]) + .crop { display: none; }
+  .frames:has(label:first-child :checked) .preview:not([data-enhanced]) > :nth-child(2),
+  .frames:has(label:nth-child(2) :checked) .preview:not([data-enhanced]) > :first-child { display: none; }
+  .still[aria-hidden="true"] { visibility: hidden; }
+  .still:nth-child(2)[aria-hidden="true"], .frame:not(:has(:checked)) .frame-id :global(svg) { opacity: 0; }
+  .frame:not(:has(:checked)) .frame-id { clip-path: inset(0 1.25rem 0 0 round 2rem); }
+  @media (hover: hover) and (pointer: fine) {
+    .frame:not(:has(:checked, :focus-visible)):hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .still { transition: opacity var(--duration-base) var(--motion-ui), visibility var(--duration-base); }
+    .frames::after { transition: translate var(--duration-base) var(--motion-enter); }
+    .frame { transition: scale var(--duration-fast) var(--motion-ui); }
+    .frame-id { clip-path: inset(0 round 2rem); transition: clip-path var(--duration-fast) var(--motion-ui); }
+    .frame:has(input:active) { scale: .985; transition-duration: var(--duration-press); }
+    .frame-id :global(svg) { transition: scale var(--duration-base) var(--motion-enter), opacity var(--duration-fast) var(--motion-ui); }
+    .frame:not(:has(:checked)) .frame-id :global(svg) { scale: .65; }
+  }
+  @media (forced-colors: active) {
+    .frame:has(:checked) { outline: 2px solid Highlight; outline-offset: -3px; }
+  }
+</style>

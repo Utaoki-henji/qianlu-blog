@@ -1,6 +1,8 @@
 ---
 import { HTML_LANG, ui, type Lang } from '../i18n/ui';
+import { buttonVariants } from './portfolio/ui/button';
 import { SITE_API_BASE } from '../lib/api';
+import '../styles/formFeedback.css';
 
 interface Props {
   lang: Lang;
@@ -14,22 +16,20 @@ const t = ui[lang].comments;
 const labels = {
   loading: t.loading,
   loadFailed: t.loadFailed,
+  retry: t.retry,
   empty: t.empty,
   pending: t.pending,
   invalid: t.invalid,
   websiteInvalid: t.websiteInvalid,
   failed: t.failed,
-  submitting: t.submitting,
-  submit: t.submit,
   countLabel: t.countLabel
 };
 
-const inputClass =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition focus:border-accent focus:outline-none';
+const inputClass = 'form-field';
 ---
 
 <section
-  class="card p-5 sm:p-7"
+  class="card p-6 sm:p-8"
   data-comments
   data-api={SITE_API_BASE}
   data-target={target}
@@ -38,19 +38,22 @@ const inputClass =
   id="comments"
 >
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="widget-title mb-0">{t.title}</h2>
-    <span class="text-xs text-muted" data-comment-count />
+    <h2 class="text-ink text-xl font-semibold tracking-tight">{t.title}</h2>
+    <span class="text-xs text-muted" data-comment-count role="status" />
   </div>
-  <p class="mt-1 text-sm text-muted">{t.lead}</p>
+  <p class="text-ink/65 mt-2 text-sm leading-relaxed">{t.lead}</p>
 
-  <div class="mt-5 space-y-4" data-comment-list>
-    <p class="text-sm text-muted">{t.loading}</p>
+  <noscript><p class="mt-6 text-sm text-muted">{lang === 'zh' ? '启用 JavaScript 后可查看和提交留言。' : 'Enable JavaScript to read and post comments.'}</p></noscript>
+  <div class="mt-6 space-y-5" data-comment-list tabindex="-1" aria-busy="true">
+    <div class="comment-placeholder">
+      <p class="text-sm text-muted" role="status">{t.loading}</p>
+    </div>
   </div>
 
   <form class="mt-7 border-t border-line pt-6" data-comment-form novalidate>
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-2">
       <label class="block">
-        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.nickname}</span>
+        <span class="text-ink/80 mb-2 block text-sm font-medium">{t.nickname}</span>
         <input
           type="text"
           name="nickname"
@@ -62,7 +65,7 @@ const inputClass =
         />
       </label>
       <label class="block">
-        <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.website}</span>
+        <span class="text-ink/80 mb-2 block text-sm font-medium">{t.website}</span>
         <input
           type="url"
           name="website"
@@ -74,8 +77,8 @@ const inputClass =
       </label>
     </div>
 
-    <label class="mt-3 block">
-      <span class="mb-1.5 block text-xs font-semibold text-ink-soft">{t.content}</span>
+    <label class="mt-5 block">
+      <span class="text-ink/80 mb-2 block text-sm font-medium">{t.content}</span>
       <textarea
         name="content"
         rows="4"
@@ -95,16 +98,22 @@ const inputClass =
       <button
         type="submit"
         data-comment-submit
-        class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+        data-slot="button"
+        class={buttonVariants({ size: 'lg' })}
       >
-        {t.submit}
+        <span class="submit-label">
+          <span>{t.submit}</span>
+          <span>{t.submitting}</span>
+        </span>
       </button>
-      <p class="min-h-5 text-sm" data-comment-status role="status" aria-live="polite" />
+      <p id="comment-status" class="form-status text-sm" data-comment-status role="status" aria-live="polite" aria-atomic="true" />
     </div>
   </form>
 </section>
 
 <script>
+  import { formFeedback } from '../lib/formFeedback';
+  import { resizePanel } from '../lib/panel';
   interface CommentItem {
     id: string;
     nickname: string;
@@ -122,19 +131,10 @@ const inputClass =
     const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<string, string>;
     const list = root.querySelector<HTMLElement>('[data-comment-list]');
     const count = root.querySelector<HTMLElement>('[data-comment-count]');
-    const form = root.querySelector<HTMLFormElement>('[data-comment-form]');
-    const status = root.querySelector<HTMLElement>('[data-comment-status]');
-    const submit = root.querySelector<HTMLButtonElement>('[data-comment-submit]');
+    const form = root.querySelector<HTMLFormElement>('[data-comment-form]')!;
+    const { setStatus, setBusy, submit } = formFeedback(form);
 
     const dateFormatter = new Intl.DateTimeFormat(htmlLang, { year: 'numeric', month: 'short', day: 'numeric' });
-
-    function setStatus(text: string, kind: 'ok' | 'error' | '') {
-      if (!status) return;
-      status.textContent = text;
-      status.className = `min-h-5 text-sm ${
-        kind === 'ok' ? 'text-accent' : kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-muted'
-      }`;
-    }
 
     function renderItem(item: CommentItem): HTMLElement {
       const wrap = document.createElement('article');
@@ -153,7 +153,7 @@ const inputClass =
         link.href = item.website;
         link.target = '_blank';
         link.rel = 'noopener noreferrer nofollow';
-        link.className = 'text-accent hover:underline';
+        link.className = 'text-accent motion-link';
         link.textContent = item.website.replace(/^https?:\/\//i, '').replace(/\/$/, '');
         head.appendChild(link);
       }
@@ -174,36 +174,59 @@ const inputClass =
 
     function renderList(items: CommentItem[]) {
       if (!list) return;
-      list.replaceChildren();
+      const content = document.createDocumentFragment();
       if (items.length === 0) {
         const empty = document.createElement('p');
-        empty.className = 'text-sm text-muted';
+        empty.className = 'comment-placeholder text-sm text-muted';
         empty.textContent = labels.empty ?? '';
-        list.appendChild(empty);
+        content.appendChild(empty);
       } else {
-        for (const item of items) list.appendChild(renderItem(item));
+        for (const item of items) content.appendChild(renderItem(item));
       }
+      // 先完整构造，再一次替换。屏外评论和正在编辑的表单不额外播放高度动画。
+      const box = list.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < innerHeight && !form.contains(document.activeElement)) {
+        resizePanel(list, () => list.replaceChildren(content), list.offsetHeight);
+      } else list.replaceChildren(content);
       if (count) count.textContent = (labels.countLabel ?? '{count}').replace('{count}', String(items.length));
     }
 
-    async function loadComments() {
-      if (!list) return;
+    async function loadComments(retry?: HTMLButtonElement) {
+      if (!list || (retry && list.ariaBusy === 'true')) return;
+      list.setAttribute('aria-busy', 'true');
+      if (retry) {
+        retry.setAttribute('aria-disabled', 'true');
+        list.querySelector('p')!.textContent = labels.loading ?? '';
+      }
       try {
         const res = await fetch(`${api}/api/site/comments?target=${encodeURIComponent(target)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { items?: CommentItem[] };
-        renderList(Array.isArray(data.items) ? data.items : []);
+        if (!Array.isArray(data.items)) throw new Error('Invalid comment list');
+        const restore = document.activeElement === retry;
+        renderList(data.items);
+        if (restore) list.focus({ preventScroll: true });
       } catch {
-        list.replaceChildren();
-        const failed = document.createElement('p');
-        failed.className = 'text-sm text-muted';
+        const failed = list.querySelector('p')!;
         failed.textContent = labels.loadFailed ?? '';
-        list.appendChild(failed);
+        if (retry) {
+          retry.removeAttribute('aria-disabled');
+        } else {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'motion-link min-h-11 text-sm font-medium text-accent';
+          button.textContent = labels.retry ?? '';
+          button.addEventListener('click', () => void loadComments(button));
+          failed.parentElement!.append(button);
+        }
+      } finally {
+        list.setAttribute('aria-busy', 'false');
       }
     }
 
-    form?.addEventListener('submit', async (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (submit.disabled) return;
       const data = new FormData(form);
       const nickname = String(data.get('nickname') ?? '').trim();
       const website = String(data.get('website') ?? '').trim();
@@ -211,19 +234,15 @@ const inputClass =
       const honeypot = String(data.get('honeypot') ?? '').trim();
 
       if (!nickname || !content) {
-        setStatus(labels.invalid ?? '', 'error');
+        setStatus(labels.invalid ?? '', 'error', nickname ? 'content' : 'nickname');
         return;
       }
       if (website && !/^https?:\/\//i.test(website)) {
-        setStatus(labels.websiteInvalid ?? '', 'error');
+        setStatus(labels.websiteInvalid ?? '', 'error', 'website');
         return;
       }
 
-      if (submit) {
-        submit.disabled = true;
-        submit.textContent = labels.submitting ?? '';
-      }
-      setStatus('', '');
+      setBusy(true);
       try {
         const res = await fetch(`${api}/api/site/comments`, {
           method: 'POST',
@@ -239,7 +258,8 @@ const inputClass =
         if (res.status === 201) {
           setStatus(labels.pending ?? '', 'ok');
           const textarea = form.querySelector<HTMLTextAreaElement>('textarea[name="content"]');
-          if (textarea) textarea.value = '';
+          // 用户可能在请求返回前已经开始写下一条。
+          if (textarea && textarea.value === data.get('content')) textarea.value = '';
         } else {
           let message = labels.failed ?? '';
           try {
@@ -251,10 +271,7 @@ const inputClass =
       } catch {
         setStatus(labels.failed ?? '', 'error');
       } finally {
-        if (submit) {
-          submit.disabled = false;
-          submit.textContent = labels.submit ?? '';
-        }
+        setBusy(false);
       }
     });
 

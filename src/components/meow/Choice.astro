@@ -1,0 +1,70 @@
+---
+import type { LucideIcon } from 'lucide-react';
+import Radio from './Radio.astro';
+
+interface Props {
+  name: string;
+  value: string;
+  label: string;
+  icon?: LucideIcon;
+  selected?: boolean;
+}
+
+const { name, value, label, icon: Icon, selected } = Astro.props;
+---
+<!-- Native radio groups switch even before scripts load. The following panel
+     occupies the full second row of the parent grid. -->
+<label class="ms-choice">
+  <Radio name={name} value={value} checked={selected} controls={name + '-' + value} />
+  {Icon && <Icon size={18} aria-hidden="true" />}
+  <span>{label}</span>
+</label>
+<div class="ms-panel" id={name + '-' + value}><slot /></div>
+
+<style>
+  :global(.ms-picker) {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(var(--choices, 4), minmax(0,1fr));
+    align-items: stretch;
+    align-content: start;
+    overflow-clip-margin: 5px;
+    gap: 1rem .35rem;
+  }
+  .ms-choice {
+    display: flex;
+    grid-row: 1;
+    gap: .45rem;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.8rem;
+    padding: .55rem .25rem;
+    border-radius: .85rem;
+    font-size: .92rem;
+    text-align: center;
+    font-weight: 540;
+    color: var(--ink-soft, var(--ink));
+    cursor: pointer;
+    transition: background-color var(--duration-fast), color var(--duration-fast);
+    scroll-margin: 6rem 0 2rem;
+    position: relative;
+    isolation: isolate;
+    --choice-fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .ms-choice :global(svg) { flex: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .ms-choice:hover { background: var(--surface-muted); }
+  }
+  .ms-choice:has(:checked) {
+    color: var(--accent);
+    background: var(--choice-fill);
+    font-weight: 650;
+  }
+  .ms-panel { min-width: 0; grid-column: 1 / -1; grid-row: 2; }
+  .ms-choice:not(:has(:checked)) + .ms-panel { display: none; }
+  @media (max-width: 639px) {
+    :global(.ms-picker) { column-gap: .17rem; }
+    .ms-choice { padding-inline: .09rem; gap: .32rem; flex-direction: column; font-size: clamp(.75rem, 3vw, .88rem); line-height: 1.25; }
+  }
+</style>

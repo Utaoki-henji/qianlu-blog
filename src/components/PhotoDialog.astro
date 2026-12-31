@@ -1,0 +1,77 @@
+---
+import { X } from 'lucide-react';
+import type { GalleryLabels } from '../lib/photos';
+
+interface Props { labels: GalleryLabels }
+const { labels } = Astro.props;
+---
+<!-- The fragment never reaches SSR. Keep the native dialog outside the island so
+     its initial, dismissible picture survives a slow or failed React download. -->
+<dialog id="photo-dialog" class="site-dialog photo-dialog" aria-modal="true" aria-label={labels.title}>
+  <div hidden data-photo-preview class="photo-viewer rounded-card bg-cream shadow-e4">
+    <header class="flex min-w-0 items-center justify-between gap-3 ps-2">
+      <span class="min-w-0 truncate font-semibold"></span>
+      <button class="viewer-close grid size-11 shrink-0 place-items-center rounded-full text-ink-soft"
+        type="button" aria-label={labels.close}>
+        <X aria-hidden="true" className="size-5" />
+      </button>
+    </header>
+    <div class="relative grid min-h-0 place-items-center overflow-hidden rounded-card bg-ink/5">
+      <p hidden role="status">{labels.loadFailed}</p>
+    </div>
+    <footer class="flex min-h-11 items-center ps-2 text-sm font-medium text-ink-soft tabular-nums"></footer>
+  </div>
+</dialog>
+<slot />
+<script is:inline>
+  (() => {
+    const dialog = document.getElementById('photo-dialog');
+    const panel = dialog.querySelector('[data-photo-preview]');
+    if (!panel || dialog.open) return;
+    const id = new URLSearchParams(location.hash.slice(1)).get('photo');
+    const cards = document.querySelectorAll('[data-photo-id]');
+    const index = id ? Array.from(cards).findIndex(el => el.dataset.photoId === id) : -1;
+    const card = cards[index];
+    if (!card || !dialog.showModal || document.querySelector('dialog[open]')) {
+      panel.remove();
+      return;
+    }
+    const picture = card.querySelector('picture').cloneNode(true);
+    picture.dataset.slideId = id;
+    const image = picture.querySelector('img');
+    image.className = 'viewer-layer';
+    image.loading = 'eager';
+    image.fetchPriority = 'high';
+    image.onerror = () => {
+      picture.remove();
+      panel.querySelector('p').hidden = false;
+    };
+    panel.querySelector('p').before(picture);
+    panel.querySelector('header span').textContent = card.dataset.photoTitle;
+    panel.querySelector('footer').textContent = (index + 1) + ' / ' + cards.length;
+    dialog.setAttribute('aria-label', card.querySelector('button').getAttribute('aria-label'));
+    panel.hidden = false;
+
+    const events = new AbortController();
+    const options = { signal: events.signal };
+    const clear = () => {
+      events.abort();
+      panel.remove();
+    };
+    const dismiss = () => {
+      if (new URLSearchParams(location.hash.slice(1)).get('photo') === id) {
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+      dialog.close();
+      clear();
+      document.querySelector('.gallery-page h1')?.focus({ preventScroll: true });
+    };
+    dialog.addEventListener('photo-ready', clear, options);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); }, options);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target.closest('button')) dismiss();
+    }, options);
+    window.addEventListener('hashchange', dismiss, options);
+    dialog.showModal();
+  })();
+</script>

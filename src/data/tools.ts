@@ -1,4 +1,6 @@
 import type { Lang } from '../i18n/ui';
+import { displayVersion, doctorChanges, flashChanges, type Changelog } from './toolChanges.ts';
+import { meowTool } from './meow.ts';
 
 export interface ToolFeature {
   title: string;
@@ -9,6 +11,8 @@ export interface ToolSnippet {
   label: string;
   language: string;
   code: string;
+  /** 独立运行的示例，与在助手中安装 Skill 的步骤分开。 */
+  standalone?: boolean;
 }
 
 export interface ToolLink {
@@ -27,16 +31,18 @@ export interface ToolContent {
 }
 
 export interface Tool {
-  slug: string;
+  slug: 'meowstarmap' | 'flashgaze' | 'nikki-doctor';
   name: string;
   englishName: string;
   alias?: string;
   repoUrl: string;
-  releasesUrl?: string;
+  website?: string;
+  guideSlugs?: readonly string[];
   cover: string;
+  coverAlt?: Record<Lang, string>;
   language: string;
   license: string;
-  version: string;
+  changes: Changelog;
   platforms: string;
   keywords: string[];
   /** 最近更新时间（YYYY-MM-DD），用于 sitemap lastmod */
@@ -44,301 +50,153 @@ export interface Tool {
   content: Record<Lang, ToolContent>;
 }
 
+const flashRepo = 'https://github.com/QianQianLuLu1/FlashGaze';
+const flashVersion = displayVersion(flashChanges).version;
+const flashTag = `skill-v${flashVersion}`;
+const flashZip = `flashgaze-${flashVersion}.zip`;
+const flashDocs = `${flashRepo}/blob/${flashTag}`;
+const flashCheck = 'python -I scripts/fg.py --check';
+const flashGazeInstall = `git clone --branch ${flashTag} --depth 1 ${flashRepo}.git\ncd FlashGaze\npython -m pip install -e .`;
+const flashGazeScore = 'flashgaze score ./photos --no-vlm --json --output report.json';
+
+const doctorRepo = 'https://github.com/QianQianLuLu1/infinity-nikki-doctor';
+const doctorVersion = displayVersion(doctorChanges).version;
+const doctorZip = `infinity-nikki-doctor-${doctorVersion}`;
+const doctorDocs = `${doctorRepo}/blob/v${doctorVersion}`;
+const doctorCheck = 'python -X utf8 -B .\\scripts\\run_diagnosis.py --symptom app_hang';
+
 export const TOOLS: readonly Tool[] = [
+  meowTool,
   {
-    slug: 'meowstarmap',
-    name: '喵星图',
-    englishName: 'MeowStarMap',
-    alias: '暖暖相册 / NikkiGallery',
-    repoUrl: 'https://github.com/QianQianLuLu1/MeowStarMap',
-    releasesUrl: 'https://github.com/QianQianLuLu1/MeowStarMap/releases',
-    cover: '/projects/nikki-cover.webp',
-    language: 'TypeScript',
+    slug: 'flashgaze',
+    name: '瞬选灵眸',
+    englishName: 'FlashGaze',
+    repoUrl: flashRepo,
+    guideSlugs: ['flashgaze-scoring-cli'],
+    cover: '/projects/flashgaze-cover.webp',
+    coverAlt: {
+      zh: '瞬选灵眸对比三张照片的评分示例',
+      en: 'FlashGaze comparing sample scores for three photos'
+    },
+    language: 'Python',
     license: 'MIT',
-    version: '3.0.1',
-    platforms: 'Windows 10 / 11',
-    updatedAt: '2026-12-16',
-    keywords: ['无限暖暖', '相册管理', '桌面软件', 'Electron', '本地优先', '插件系统'],
+    changes: flashChanges,
+    updatedAt: '2026-12-30',
+    platforms: 'Windows / macOS / Linux · Python 3.10+',
+    keywords: ['选片', '连拍', '图像评分', '照片去重', '九宫格', 'AI Skill', 'CLI', '视觉大模型', 'MCP'],
     content: {
       zh: {
-        tagline: '面向《无限暖暖》打造的专属轻量化专业桌面媒体管理工具',
-        summary:
-          '喵星图（MeowStarMap，前身 NikkiGallery「暖暖图库」）是一款为《无限暖暖》玩家打造的 Windows 桌面相册管理软件：自动扫描游戏截图与录屏，提供浏览、编辑、分类、整理与同步等一站式能力，所有数据都只留在本地。',
-        description:
-          '喵星图（MeowStarMap）是面向《无限暖暖》玩家的本地桌面相册管理工具，支持游戏截图自动扫描、多视图图库、图片编辑与视频处理、分类整理、重复检测与局域网同步，数据全部存储在本机。',
+        tagline: '让 AI 助手挑连拍、找照片，排一张九宫格。',
+        summary: '告诉助手你想留下哪些照片。瞬选灵眸在本机给相似照片分组，你可以逐张比较、换片，再导出选中的照片。',
+        description: '安装瞬选灵眸 FlashGaze Skill，用现有助手筛选连拍、按画面找图、预览九宫格。也可以独立安装 CLI，在本机生成评分报告。',
         overview: [
-          '喵星图（MeowStarMap，前身 NikkiGallery「暖暖图库」）是一款 Windows 桌面端相册管理软件，为《无限暖暖》玩家而设计：自动扫描游戏截图与录屏文件，提供专业的图片浏览、编辑、分类管理与搜索能力，一站式覆盖相册生活的全流程。',
-          '所有数据都存储在本地，不上传任何云端——相册里的每一张搭配作品，都只属于你自己。'
+          '同一秒拍下的两张照片，差别可能只是一点反光。挑头像时，先把两张裁成一样大的方图，再决定留哪张。'
         ],
         features: [
-          {
-            title: '智能扫描',
-            description:
-              '自动定位游戏目录（Steam / Epic 注册表 + 全盘签名扫描），增量扫描、多盘符并发；智能区分游戏截图、启动器缓存与云相册三类来源。'
-          },
-          {
-            title: '多视图图库',
-            description:
-              '网格、列表、瀑布流、时间线、活动时间轴 5 种浏览模式，全屏查看与幻灯片播放，Ctrl / Shift 多选批量操作。'
-          },
-          {
-            title: '专业图片编辑',
-            description:
-              '14 项基础调整 + HSL 八色独立调色 + RGB 多通道曲线 + 色调分离 + 滤镜预设，完整撤销 / 重做与批量应用。'
-          },
-          {
-            title: '视频处理',
-            description: '缩略图提取、视频裁剪、0.25x–4x 调速、格式转换、Apple Live Photo 导出。'
-          },
-          {
-            title: '智能整理',
-            description:
-              '系统分类 + 三级自定义分类树（拖拽排序 / 颜色标签），标签管理，5 种智能分组维度（相册类型 / 场景 / 时段 / 套装 / 类型）。'
-          },
-          {
-            title: '重复检测',
-            description: 'SHA256 精确比对 + 感知哈希（pHash）双重检测，4 维智能评分推荐保留项。'
-          },
-          {
-            title: '分享与备份',
-            description:
-              '微信 / QQ / vivo 剪贴板分享 + WiFi 局域网传输（PIN 鉴权）；自动定时备份 + 手动备份，5 份 LRU 轮转保留。'
-          },
-          {
-            title: '插件扩展',
-            description:
-              '3.0 引入全新插件架构：插件市场、离线解码、照片与视频工坊、足迹地图、年度报告、跨网分享与设备同步均以插件形式接入。'
-          }
+          { title: '筛选连拍', description: '先在本机按清晰度和曝光初筛。遇到逆光或剪影，放大看一眼再决定。' },
+          { title: '按画面找照片', description: '试试「找出湖边能看见太阳的照片」。让助手逐张核实，把拿不准的单独列出。' },
+          { title: '预览后再导出', description: '先看九宫格的裁切效果，再换片或导出。排除只改名单，清理原图需要单独确认。' },
+          { title: '谁能看到预览图', description: 'Skill 沿用助手的视觉模型，无需额外密钥。云端助手可能接收预览图，私密照片请使用本地视觉模型或下方离线命令。' }
         ],
         quickStart: [
-          {
-            label: '下载安装包',
-            language: 'text',
-            code: '前往 GitHub Releases 下载最新版 MeowStarMap-Setup-*.exe 安装包，双击安装即可。'
-          }
+          { label: '安装技能包', language: 'text', code: `下载 ${flashZip}，解压后把整个 flashgaze 文件夹放进助手的技能目录。助手需能读取本地文件、执行命令并看图。` },
+          { label: '在 flashgaze 目录自检，缺依赖时运行 python -I scripts/install.py 后重试', language: 'bash', code: flashCheck },
+          { label: '给助手一个选片任务', language: 'text', code: '请从旅行相册里挑九张，每天至少一张，每组连拍只留一张。先让我看排版，等我确认再导出。' },
+          { label: '从仓库安装独立程序（Python 3.10+）', language: 'bash', code: flashGazeInstall, standalone: true },
+          { label: '离线评分，在照片目录中查看 report.json', language: 'bash', code: flashGazeScore, standalone: true }
         ],
         links: [
-          { label: 'GitHub 仓库', href: 'https://github.com/QianQianLuLu1/MeowStarMap' },
-          { label: '下载最新版', href: 'https://github.com/QianQianLuLu1/MeowStarMap/releases' },
-          {
-            label: '开发文档',
-            href: 'https://github.com/QianQianLuLu1/MeowStarMap/blob/main/docs/DEVELOPMENT.md'
-          }
+          { label: '选片与复选指南', href: `${flashDocs}/使用指南.md` },
+          { label: '独立程序、网页与 MCP', href: `${flashDocs}/docs/standalone.md` }
         ]
       },
       en: {
-        tagline: 'A dedicated, lightweight, professional desktop media manager built for Infinity Nikki',
-        summary:
-          'MeowStarMap (formerly NikkiGallery) is a Windows desktop album manager for Infinity Nikki players: it scans game screenshots and recordings automatically and covers browsing, editing, organizing and local-network sync — with every byte of data kept on your own machine.',
-        description:
-          'MeowStarMap is a local desktop album manager for Infinity Nikki players, with automatic screenshot scanning, multiple gallery views, photo editing, video tools, smart organizing, duplicate detection and LAN sync. All data stays on your device.',
+        tagline: 'Pick the best frame in a burst, find a scene or lay out a grid with your AI assistant.',
+        summary: 'Tell your assistant what to keep. FlashGaze groups similar frames locally so you can compare shots, swap picks and export your favorites.',
+        description: 'Install the FlashGaze Skill to review bursts, find photos by scene and preview a grid. Install the standalone CLI separately to score a folder locally.',
         overview: [
-          'MeowStarMap (formerly NikkiGallery) is a Windows desktop album management app designed for Infinity Nikki players: it automatically scans in-game screenshots and recordings and offers professional browsing, editing, categorizing and search capabilities across the whole photo-library workflow.',
-          'All data is stored locally and never uploaded to any cloud — every styling shot in your album belongs to you alone.'
+          'Two frames taken a moment apart can differ by a single glint of light. For a profile picture, compare the same square crop before picking a favorite.'
         ],
         features: [
-          {
-            title: 'Smart scanning',
-            description:
-              'Finds the game directory automatically (Steam / Epic registry + full-disk signature scan), with incremental multi-drive scanning and smart separation of game screenshots, launcher cache and cloud album sources.'
-          },
-          {
-            title: 'Multiple gallery views',
-            description:
-              'Grid, list, masonry, timeline and activity timeline — five browsing modes with fullscreen viewing, slideshow playback and Ctrl / Shift multi-select batch operations.'
-          },
-          {
-            title: 'Professional editing',
-            description:
-              '14 basic adjustments + 8-color HSL grading + RGB curves + split toning + filter presets, with full undo / redo and batch apply.'
-          },
-          {
-            title: 'Video tools',
-            description: 'Thumbnail extraction, trimming, 0.25x–4x speed control, format conversion and Apple Live Photo export.'
-          },
-          {
-            title: 'Smart organizing',
-            description:
-              'Built-in categories + a three-level custom category tree (drag to sort / color labels), tag management and 5 smart grouping dimensions.'
-          },
-          {
-            title: 'Duplicate detection',
-            description: 'SHA256 exact matching plus perceptual hash (pHash), with a 4-dimension score recommending what to keep.'
-          },
-          {
-            title: 'Sharing & backup',
-            description:
-              'Clipboard sharing for WeChat / QQ / vivo + WiFi LAN transfer with PIN auth; scheduled and manual backups with 5-copy LRU rotation.'
-          },
-          {
-            title: 'Plugin architecture',
-            description:
-              'Version 3.0 introduces a plugin architecture: plugin market, offline decoder, photo & video studio, footprint map, annual report, cross-WAN sharing and device sync all ship as plugins.'
-          }
+          { title: 'Compare a burst', description: 'Local scoring checks sharpness and exposure. Zoom in on backlit portraits and silhouettes before making your pick.' },
+          { title: 'Search by scene', description: 'Ask for photos with the sun visible over the lake. Have your assistant check each match and set uncertain ones aside.' },
+          { title: 'Preview the grid', description: 'Check the crops and swap photos before export. Excluding a shot only changes the list. Removing originals requires separate approval.' },
+          { title: 'Check who sees previews', description: 'The Skill uses your assistant’s vision model without an extra key. A cloud assistant may receive previews. For private photos, use local vision or the offline command below.' }
         ],
         quickStart: [
-          {
-            label: 'Download the installer',
-            language: 'text',
-            code: 'Download the latest MeowStarMap-Setup-*.exe from GitHub Releases and run it.'
-          }
+          { label: 'Install the Skill', language: 'text', code: `Download ${flashZip}. Extract the entire flashgaze folder into the skills directory of an assistant that can read local files, run commands and view images.` },
+          { label: 'Check inside flashgaze. For missing dependencies, run python -I scripts/install.py and retry', language: 'bash', code: flashCheck },
+          { label: 'Give your assistant a brief', language: 'text', code: 'Pick nine photos from my trip, at least one per day and only one per burst. Show me the grid and wait for my approval before exporting.' },
+          { label: 'Install the standalone program from source with Python 3.10+', language: 'bash', code: flashGazeInstall, standalone: true },
+          { label: 'Score offline and save report.json in the photo folder', language: 'bash', code: flashGazeScore, standalone: true }
         ],
         links: [
-          { label: 'GitHub repository', href: 'https://github.com/QianQianLuLu1/MeowStarMap' },
-          { label: 'Download latest release', href: 'https://github.com/QianQianLuLu1/MeowStarMap/releases' },
-          {
-            label: 'Development docs',
-            href: 'https://github.com/QianQianLuLu1/MeowStarMap/blob/main/docs/DEVELOPMENT.md'
-          }
+          { label: 'Using the Skill with your assistant', href: `${flashDocs}/README.md#ai-agent-skill` },
+          { label: 'Standalone CLI, web interface and MCP', href: `${flashDocs}/README.md#installation` }
         ]
       }
     }
   },
   {
-    slug: 'flashgaze',
-    name: '瞬选灵眸',
-    englishName: 'FlashGaze',
-    repoUrl: 'https://github.com/QianQianLuLu1/FlashGaze',
-    cover: '/projects/flashgaze-cover.webp',
+    slug: 'nikki-doctor',
+    name: '暖暖诊所',
+    englishName: 'Nikki Doctor',
+    repoUrl: doctorRepo,
+    guideSlugs: ['nikki-pc-troubleshooting', 'nikki-graphics-settings', 'nikki-shader-cache'],
+    cover: '/projects/nikki-doctor-cover.webp',
     language: 'Python',
     license: 'MIT',
-    version: '0.1.2',
-    updatedAt: '2026-11-06',
-    platforms: 'Windows / macOS / Linux · Python 3.10+',
-    keywords: ['图像评分', 'AI 选片', 'CLI', '计算机视觉', '视觉大模型', 'MCP'],
+    changes: doctorChanges,
+    updatedAt: '2026-12-30',
+    platforms: 'Windows · Python 3.10+',
+    keywords: ['无限暖暖', '暖暖诊所', '闪退', '无响应', '掉帧', '丢包', '画质', '着色器缓存', 'AI Skill'],
     content: {
       zh: {
-        tagline: 'AI 辅助的本地图像评分 CLI — CV 客观指标打底，视觉大模型按需补偿',
-        summary:
-          '瞬选灵眸（FlashGaze）把「从几百张照片里挑出最好的几十张」自动化：CV 引擎在本机客观测量清晰度与曝光度，可选的视觉大模型层判断模糊或偏暗是艺术手法还是技术失误，最终输出一份排好序、带理由的结构化报告。',
-        description:
-          '瞬选灵眸（FlashGaze）是一款 AI 辅助的本地图像评分 CLI：以计算机视觉客观指标打底，视觉大模型按需补偿，输出可解释的结构化报告，支持离线零成本模式、Gradio 图形界面与 MCP Server。',
+        tagline: '《无限暖暖》Windows 玩家的非官方 AI 排障助手',
+        summary: '传送时顿了一下，是掉帧还是网络延迟？暖暖诊所按时间对照日志和读数，也能为拍照与跑图分别保存画质建议。',
+        description: '安装暖暖诊所 Nikki Doctor，排查《无限暖暖》闪退、卡顿和掉线，比较画质方案与复测结果，查看离线向导和模拟报告。',
         overview: [
-          '从几百张照片里挑出最好的几十张，费时又主观。FlashGaze（瞬选灵眸）把这件事自动化：CV 引擎在本机客观测量清晰度与曝光度，可选的视觉大模型层判断模糊或偏暗究竟是艺术手法（背景虚化、逆光剪影、暗调氛围）还是技术失误，最终输出一份排好序、带理由的结构化报告，可以直接接入任何工作流。',
-          '它以命令行为主形态：stdout 输出干净 JSON、stderr 输出日志、标准返回码，天生适合被 AI Agent 经 subprocess 稳定调用；同时也提供基于 Gradio 的浏览器图形界面与内置 MCP Server——摄影师、开发者和 AI 助手，都能找到顺手的使用方式。',
-          '加上 --no-vlm 即完全离线运行：无需 API Key、不发送任何数据，同一张图片连续跑 10 次分数完全一致（10/10 可复现已验证）。'
+          '先说清游戏在哪一步卡住了。暖暖诊所会对照游戏日志和 Windows 事件，把有记录的线索和仍需确认的情况分开。'
         ],
         features: [
-          {
-            title: '混合评分引擎',
-            description:
-              'CV 客观分（拉普拉斯方差 + 直方图曝光）打底并主导分数，VLM 场景补偿封顶 ±10 分——审美有话语权，但不翻盘。'
-          },
-          {
-            title: '评分可解释',
-            description: '每次 VLM 补偿附带 ≤20 字中文理由与提供商标识，写进 JSON / CSV 输出，每 1 分都追溯得到。'
-          },
-          {
-            title: '场景化评分',
-            description: '--scene 在 auto / portrait / landscape / still_life 四类场景间切换差异化提示词，让补偿贴合题材。'
-          },
-          {
-            title: '多 VLM 服务商',
-            description:
-              '默认通义千问 Qwen-VL，零新增依赖；GPT-4o、Claude 3、Ollama 经 LiteLLM 统一接入，无厂商专属适配代码。'
-          },
-          {
-            title: 'Agent 友好',
-            description: 'stdout 纯 JSON、stderr 日志、标准返回码，subprocess 拿到输出即可 json.loads，批处理稳定不惊扰调用方。'
-          },
-          {
-            title: '零成本离线',
-            description: '--no-vlm 模式完全不联网、无需 API Key，适合批量初筛与隐私敏感场景。'
-          },
-          {
-            title: '优雅降级',
-            description: '坏图返回 score=0 并附 error 字段，VLM 失败自动回退纯 CV，任何单点故障都不中断批处理。'
-          },
-          {
-            title: '内置 MCP Server',
-            description: '安装 [mcp] extra 后，AI 工具加一段配置即可直接调用评分、筛选、导出与工作空间清理。'
-          }
+          { title: '核对故障时间', description: '记不清时间时，从近期记录里选一次故障。分享报告前请遮住账号、用户名和本机路径。' },
+          { title: '拍照和跑图各存一套', description: '保存两套画质建议，逐项比较阴影、反射等设置，再到游戏里手动调整。' },
+          { title: '先看修复范围', description: '诊断默认只读。联网检查、Windows 修复和缓存变更都要另行批准。清理缓存前会备份并校验。' },
+          { title: '对照复测结果', description: '选取旧摘要，比较同一场景里的改动和结果。遇到蓝屏、整机重启或严重硬件告警，请停止复测并联系设备支持。' }
         ],
         quickStart: [
-          {
-            label: '克隆仓库并本地安装（要求 Python 3.10+）',
-            language: 'bash',
-            code: 'git clone https://github.com/QianQianLuLu1/FlashGaze.git\ncd FlashGaze\npip install -e .'
-          },
-          {
-            label: '离线零成本模式给目录打分',
-            language: 'bash',
-            code: 'flashgaze score ./photos --no-vlm --output report.json'
-          }
+          { label: '选择一个安装包', language: 'text', code: `通常选 ${doctorZip}.zip。平台要求顶层版本号和双语信息时选 ${doctorZip}-marketplace.zip。两包功能相同。` },
+          { label: '在游戏电脑上启用', language: 'text', code: '将 ZIP 导入支持本地技能的助手，启用后新建对话。本机检查需要 Python 3.10+、Windows PowerShell 和 CIM。也可直接打开包内的 assets/guide.html，离线整理问题，无需 Python。' },
+          { label: '先做只读检查', language: 'text', code: '昨晚八点左右，我在花愿镇换装时窗口无响应，音乐还在播放。请只读核对当时的记录，先别改设置。' },
+          { label: '在解压后的 infinity-nikki-doctor 目录检查窗口无响应', language: 'PowerShell', code: doctorCheck, standalone: true }
         ],
         links: [
-          { label: 'GitHub 仓库', href: 'https://github.com/QianQianLuLu1/FlashGaze' },
-          { label: 'FlashGaze README', href: 'https://github.com/QianQianLuLu1/FlashGaze#readme' }
+          { label: `v${doctorVersion} 安装与使用说明`, href: `${doctorDocs}/README.md` },
+          { label: '59 份模拟诊断报告', href: `${doctorDocs}/evidence/quality-review/README.md` }
         ]
       },
       en: {
-        tagline: 'AI-assisted local image scoring CLI — CV metrics at the core, vision-LLM compensation on demand',
-        summary:
-          'FlashGaze automates picking the best dozens out of hundreds of photos: a CV engine measures sharpness and exposure locally, an optional vision-LLM layer decides whether blur or darkness is artistic intent or a mistake, and the result is a ranked, explainable structured report.',
-        description:
-          'FlashGaze is an AI-assisted local image scoring CLI: objective computer-vision metrics at the core, optional vision-LLM compensation, explainable structured reports, a zero-cost offline mode, a Gradio web UI and a built-in MCP server.',
+        tagline: 'An unofficial AI troubleshooting skill for Infinity Nikki on Windows.',
+        summary: 'Frame drop or network lag? Compare readings over time and save separate graphics profiles for photography and exploration.',
+        description: 'Install Nikki Doctor to investigate Infinity Nikki crashes, stutters and disconnects. Compare graphics profiles and retests, use the offline guide or read sample reports.',
         overview: [
-          "Picking the best dozens of photos out of hundreds is slow and subjective. FlashGaze automates it: a CV engine objectively measures sharpness and exposure on your machine, while an optional vision-LLM layer judges whether blur or darkness is an artistic choice (bokeh, backlit silhouette, moody tone) or a technical mistake — then outputs a ranked, reasoned, structured report ready for any workflow.",
-          'It is command-line first: clean JSON on stdout, logs on stderr, standard exit codes — made to be called reliably by AI agents via subprocess. It also ships a Gradio browser UI and a built-in MCP server, so photographers, developers and AI assistants each get a comfortable way in.',
-          'With --no-vlm it runs fully offline: no API key, no data sent anywhere, and the same image scores identically across 10 consecutive runs (reproducibility verified 10/10).'
+          'Describe where the game stopped. Nikki Doctor matches game logs with Windows events and separates recorded evidence from questions that still need an answer.'
         ],
         features: [
-          {
-            title: 'Hybrid scoring engine',
-            description:
-              'CV objective scores (Laplacian variance + histogram exposure) lead; VLM scene compensation is capped at ±10 points — taste has a voice, but cannot overturn the verdict.'
-          },
-          {
-            title: 'Explainable scores',
-            description:
-              'Every VLM compensation carries a ≤20-character reason and a provider tag in the JSON / CSV output, so every point can be traced.'
-          },
-          {
-            title: 'Scene-aware scoring',
-            description:
-              '--scene switches prompts across auto / portrait / landscape / still_life so compensation fits the subject.'
-          },
-          {
-            title: 'Multiple VLM providers',
-            description:
-              'Qwen-VL by default with zero extra dependencies; GPT-4o, Claude 3 and Ollama plug in through LiteLLM with no vendor-specific adapter code.'
-          },
-          {
-            title: 'Agent friendly',
-            description:
-              'Pure JSON on stdout, logs on stderr, standard exit codes — call it via subprocess and json.loads the output; batch runs stay predictable.'
-          },
-          {
-            title: 'Zero-cost offline',
-            description:
-              '--no-vlm needs no network and no API key — ideal for quick culling and privacy-sensitive shoots.'
-          },
-          {
-            title: 'Graceful degradation',
-            description:
-              'Broken images return score=0 with an error field; VLM failures fall back to pure CV; no single failure stops a batch.'
-          },
-          {
-            title: 'Built-in MCP server',
-            description:
-              'Install the [mcp] extra and AI tools can call scoring, filtering, exporting and workspace cleanup after a short config.'
-          }
+          { title: 'Find an incident', description: 'If you forgot the time, pick an incident from recent records. Hide account names, usernames and local paths before sharing a report.' },
+          { title: 'Save two graphics profiles', description: 'Compare shadows, reflections and other recommendations for photography and exploration. Apply changes in the game yourself.' },
+          { title: 'Preview each repair', description: 'Checks are read-only by default. Network tests, Windows repairs and cache changes require separate approval. Cleanup starts with a verified backup.' },
+          { title: 'Review a retest', description: 'Compare your result with a saved summary from the same scene. If the PC blue-screens, restarts unexpectedly or reports a serious hardware fault, stop testing and contact device support.' }
         ],
         quickStart: [
-          {
-            label: 'Clone and install locally (Python 3.10+)',
-            language: 'bash',
-            code: 'git clone https://github.com/QianQianLuLu1/FlashGaze.git\ncd FlashGaze\npip install -e .'
-          },
-          {
-            label: 'Score a directory offline with zero cost',
-            language: 'bash',
-            code: 'flashgaze score ./photos --no-vlm --output report.json'
-          }
+          { label: 'Choose one ZIP', language: 'text', code: `Use ${doctorZip}.zip for most assistants. Choose ${doctorZip}-marketplace.zip if your platform requires a top-level version and bilingual metadata. Both offer the same checks.` },
+          { label: 'Enable it on your gaming PC', language: 'text', code: 'Import the ZIP into an assistant that runs local skills. Enable it and start a new chat. Local checks need Python 3.10+, Windows PowerShell and CIM. To describe a problem offline without Python, open assets/guide.html in the package.' },
+          { label: 'Start with a read-only check', language: 'text', code: 'Around 8 pm yesterday the window stopped responding while I changed outfits in Florawish. The music kept playing. Please check the records from that time without changing any settings.' },
+          { label: 'Check a hang from the extracted infinity-nikki-doctor folder', language: 'PowerShell', code: doctorCheck + ' --lang en', standalone: true }
         ],
         links: [
-          { label: 'GitHub repository', href: 'https://github.com/QianQianLuLu1/FlashGaze' },
-          { label: 'FlashGaze README', href: 'https://github.com/QianQianLuLu1/FlashGaze#readme' }
+          { label: `v${doctorVersion} installation and usage`, href: `${doctorDocs}/README.en.md` },
+          { label: '59 simulated diagnostic reports', href: `${doctorDocs}/evidence/quality-review/README.md` }
         ]
       }
     }
